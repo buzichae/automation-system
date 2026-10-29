@@ -1,0 +1,29 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+.next/
+dist/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Java / Android
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+
+# Editor / OS
+.idea/
+.DS_Store
+Thumbs.db
+
+# Local runtime data
+local-data/
