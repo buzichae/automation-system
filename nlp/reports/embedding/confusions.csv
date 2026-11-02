@@ -1,0 +1,10 @@
+expected,predicted,count
+expense,business_trip,2
+education_support,business_trip,1
+expense,annual_leave,1
+expense,education_support,1
+family_event,supplies,1
+password,due_rule,1
+supplies,business_trip,1
+supplies,parcel,1
+supplies,password,1

@@ -1,0 +1,29 @@
+[
+  {
+    "engine": "keyword",
+    "top1": 0.4375,
+    "top3": 0.75,
+    "unknown_recall": 0.6666666666666666,
+    "privacy_recall": 1.0,
+    "p95_ms": 0.7018599957518742,
+    "output": "nlp\\reports\\comparison\\keyword"
+  },
+  {
+    "engine": "embedding",
+    "top1": 0.84375,
+    "top3": 0.9375,
+    "unknown_recall": 0.0,
+    "privacy_recall": 1.0,
+    "p95_ms": 51.540449999447446,
+    "output": "nlp\\reports\\comparison\\embedding"
+  },
+  {
+    "engine": "hybrid",
+    "top1": 0.71875,
+    "top3": 0.875,
+    "unknown_recall": 0.0,
+    "privacy_recall": 1.0,
+    "p95_ms": 55.0691949967586,
+    "output": "nlp\\reports\\comparison\\hybrid"
+  }
+]

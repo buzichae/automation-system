@@ -1,0 +1,9 @@
+{
+  "python": "3.13.12",
+  "machine": "AMD64",
+  "optional_packages": {
+    "numpy": true,
+    "torch": true,
+    "sentence_transformers": true
+  }
+}

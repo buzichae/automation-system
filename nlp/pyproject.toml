@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "it-lab-nlp-starter"
+version = "0.1.0"
+description = "Local intent classification and reproducible evaluation baseline"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+embedding = ["sentence-transformers>=3,<6", "numpy>=1.26,<3"]
+
+[project.scripts]
+portal-nlp = "portal_nlp.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["portal_nlp*"]
