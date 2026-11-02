@@ -1,0 +1,17 @@
+row,question,expected_intent,category,decision,top1,top3,score,margin,top1_correct,case_passed,latency_ms
+9,의자가 망가졌는데 바꿀 수 있어요,supplies,normal,candidates,password,"[""password"", ""due_rule"", ""supplies""]",0.8873326778411865,0.011526226997375488,False,True,39.46640000503976
+10,포스트잇 주문하고 싶어요,supplies,normal,candidates,parcel,"[""parcel"", ""meeting_room"", ""parking""]",0.8818162679672241,0.013423800468444824,False,False,42.49510000227019
+11,노트북 거치대 신청 방법,supplies,normal,candidates,business_trip,"[""business_trip"", ""annual_leave"", ""wifi""]",0.8833565711975098,0.013964235782623291,False,False,41.71600000699982
+26,장례 때 회사 지원,family_event,normal,candidates,supplies,"[""supplies"", ""remote_work"", ""business_trip""]",0.8775221109390259,0.006883442401885986,False,False,34.56420000293292
+31,수료증 꼭 내야 해요,education_support,normal,candidates,business_trip,"[""business_trip"", ""sick_leave"", ""education_support""]",0.8887165784835815,0.0020527243614196777,False,True,39.51770000276156
+37,카드 쓴 거 언제까지 올려야 해요,expense,normal,candidates,annual_leave,"[""annual_leave"", ""business_trip"", ""meeting_room""]",0.8905856609344482,0.014017581939697266,False,False,36.24040000431705
+38,점심 식대 1인 상한,expense,normal,candidates,business_trip,"[""business_trip"", ""expense"", ""privacy""]",0.8882924914360046,0.0033673644065856934,False,True,36.50699999707285
+39,출장 다녀와서 영수증 처리,expense,normal,candidates,business_trip,"[""business_trip"", ""expense"", ""meeting_room""]",0.9198059439659119,0.005825996398925781,False,True,39.22580000653397
+40,내 돈으로 산 거 환급,expense,normal,candidates,education_support,"[""education_support"", ""expense"", ""business_trip""]",0.8885674476623535,0.020840942859649658,False,True,36.84610000345856
+41,패스워드 규칙 알려주세요,password,normal,candidates,due_rule,"[""due_rule"", ""remote_work"", ""password""]",0.853104293346405,0.002719283103942871,False,True,39.99390000535641
+65,구내식당 메뉴 알려줘,답 없음,unknown,candidates,due_rule,"[""due_rule"", ""annual_leave"", ""expense""]",0.8518944978713989,0.001315295696258545,,False,40.525599993998185
+66,사내 동호회 가입하고 싶어요,답 없음,unknown,candidates,meeting_room,"[""meeting_room"", ""business_trip"", ""supplies""]",0.8636599779129028,0.0020416975021362305,,False,37.37150000233669
+67,연말 행사 언제예요,답 없음,unknown,candidates,annual_leave,"[""annual_leave"", ""supplies"", ""due_rule""]",0.8807171583175659,0.018877625465393066,,False,40.6133999931626
+68,회사 로고 파일 어디 있어요,답 없음,unknown,candidates,wifi,"[""wifi"", ""privacy"", ""parcel""]",0.863450825214386,0.004676640033721924,,False,32.17370000493247
+69,점심 같이 먹을 사람 구해요,답 없음,unknown,candidates,parking,"[""parking"", ""sick_leave"", ""parcel""]",0.87376868724823,0.003849327564239502,,False,38.40740000305232
+70,명함 다시 만들려면,답 없음,unknown,candidates,privacy,"[""privacy"", ""due_rule"", ""my_tasks""]",0.8644999265670776,0.009808957576751709,,False,44.3544000008842

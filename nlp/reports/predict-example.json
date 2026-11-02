@@ -1,0 +1,39 @@
+{
+  "decision": "candidates",
+  "candidates": [
+    {
+      "intent_key": "supplies",
+      "name": "비품 신청",
+      "score": 0.7474911515622409,
+      "target_type": "QA",
+      "target": "QA-03"
+    },
+    {
+      "intent_key": "parking",
+      "name": "주차",
+      "score": 0.2545345600997816,
+      "target_type": "QA",
+      "target": "QA-13"
+    },
+    {
+      "intent_key": "annual_leave",
+      "name": "연차 신청",
+      "score": 0.244885432482433,
+      "target_type": "QA",
+      "target": "QA-01"
+    }
+  ],
+  "score": 0.7474911515622409,
+  "margin": 0.4929565914624593,
+  "engine": "keyword",
+  "direct_match_eligible": true,
+  "score_is_probability": false,
+  "policy": {
+    "answer_threshold": 0.6,
+    "no_answer_threshold": 0.2,
+    "minimum_margin": 0.04,
+    "top_k": 3,
+    "enable_direct_match": false
+  },
+  "answer_generated": false
+}

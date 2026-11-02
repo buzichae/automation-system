@@ -1,0 +1,7 @@
+services:
+  nlp-eval:
+    build: .
+    network_mode: none
+    volumes:
+      - ./seed:/app/seed:ro
+      - ./reports/docker:/output

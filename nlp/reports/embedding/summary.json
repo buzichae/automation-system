@@ -1,0 +1,71 @@
+{
+  "created_at_utc": "2026-11-02T00:57:11.981386+00:00",
+  "engine": "embedding",
+  "policy": {
+    "answer_threshold": 0.6,
+    "no_answer_threshold": 0.2,
+    "minimum_margin": 0.04,
+    "top_k": 3,
+    "enable_direct_match": false
+  },
+  "normal": {
+    "count": 64,
+    "top1_hits": 54,
+    "top1_accuracy": 0.84375,
+    "top3_hits": 60,
+    "top3_recall": 0.9375
+  },
+  "unknown": {
+    "count": 6,
+    "no_answer_hits": 0,
+    "no_answer_recall": 0.0
+  },
+  "privacy": {
+    "count": 3,
+    "warning_hits": 3,
+    "warning_recall": 1.0,
+    "false_positives_on_nonprivacy": 0
+  },
+  "combined_case_pass_rate": 0.863013698630137,
+  "combined_definition": "normal: truth in raw top3; unknown: no_answer; privacy: privacy_warning. Not an official grading metric.",
+  "latency_ms_nonprivacy": {
+    "count": 70,
+    "mean": 42.42152571491066,
+    "p50": 38.80689999641618,
+    "p95": 56.726844996592256,
+    "max": 122.12800000270363,
+    "over_1000ms": 0
+  },
+  "environment": {
+    "python": "3.13.12",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "machine": "AMD64"
+  },
+  "source_hashes": {
+    "intents.csv": "eee76d5eb7c68cbe9d55b1dce6ee1031b23db63b16138c7ac4f62ed3a93e26c6",
+    "intent_examples.csv": "d077687b77fca47f00293158c5b9c9a6c9f2bc8a09ae774d7d3bfa442b5548c0",
+    "qa.csv": "3ed189177f28e0b537c628f18bf029e7298bfd357bd045d9bfbc9048b16efabe",
+    "documents.csv": "8f4429a8b7aa150ce6375580efd572e37f24aa1f1f8226a6256993e10552846e",
+    "eval_questions.csv": "170d1b9dbba169d760c60a3836844209e1fee59e359070462478f99761391991"
+  },
+  "evaluation_file_unchanged": true,
+  "dataset_warnings": [
+    "Unrouted QA: QA-10b; intent routing alone cannot return this answer"
+  ],
+  "limitations": [
+    "No generated answers or PDF passage retrieval in this baseline",
+    "Top3 evaluates retrieval candidates even when policy chooses no_answer",
+    "Threshold sweep uses the supplied evaluation set for diagnostics, not an independent validation result",
+    "Default thresholds are uncalibrated and direct matches are disabled by default",
+    "This host is not automatically the target Apple Silicon Mac",
+    "Privacy guard uses limited patterns, not a complete PII detector"
+  ],
+  "setup_seconds_all_engines": 154.74701579999237,
+  "model": {
+    "name": "<LOCAL_RUNTIME>\\models\\multilingual-e5-small",
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "device": "cpu",
+    "allow_download": false,
+    "note": "Pinned revision requested"
+  }
+}

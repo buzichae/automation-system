@@ -1,0 +1,2 @@
+ERROR: RuntimeError. Check dataset paths, policy, dependencies and local model cache.
+Embedding mode needs optional packages and a cached model. Use --allow-download only during preparation.

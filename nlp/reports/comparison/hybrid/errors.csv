@@ -1,0 +1,25 @@
+row,question,expected_intent,category,decision,top1,top3,score,margin,top1_correct,case_passed,latency_ms
+1,내일 하루 쉬려면 어떻게 하죠,annual_leave,normal,candidates,sick_leave,"[""sick_leave"", ""due_rule"", ""meeting_room""]",0.9760624679979518,0.03403348249070548,False,False,43.01269999996293
+5,열이 나서 출근이 어려워요,sick_leave,normal,candidates,expense,"[""expense"", ""education_support"", ""sick_leave""]",0.7699115044247787,0.030008540879014167,False,True,37.89120000146795
+7,아침에 아프면 몇 시까지 알려야 해요,sick_leave,normal,candidates,remote_work,"[""remote_work"", ""sick_leave"", ""annual_leave""]",0.9485294117647058,0.049721177745204126,False,True,38.427100007538684
+9,의자가 망가졌는데 바꿀 수 있어요,supplies,normal,candidates,parcel,"[""parcel"", ""business_trip"", ""supplies""]",0.938683712121212,0.004719242742997953,False,True,36.94580000592396
+10,포스트잇 주문하고 싶어요,supplies,normal,candidates,meeting_room,"[""meeting_room"", ""business_trip"", ""parcel""]",0.9841269841269842,0.04544327200577214,False,False,54.577000002609566
+11,노트북 거치대 신청 방법,supplies,normal,candidates,wifi,"[""wifi"", ""family_event"", ""annual_leave""]",0.9606894841269841,0.005465603529969276,False,False,59.4796000077622
+12,비품은 무슨 요일에 신청 마감이에요,supplies,normal,candidates,remote_work,"[""remote_work"", ""supplies"", ""annual_leave""]",0.9606894841269841,0.0,False,True,41.72749999270309
+14,개인 택배 보관 기간이 있어요,parcel,normal,candidates,privacy,"[""privacy"", ""parcel"", ""business_trip""]",0.9919354838709679,0.023681515616999715,False,True,50.282600001082756
+26,장례 때 회사 지원,family_event,normal,candidates,business_trip,"[""business_trip"", ""remote_work"", ""parcel""]",0.9242424242424242,0.004401154401154517,False,False,44.313400008832105
+31,수료증 꼭 내야 해요,education_support,normal,candidates,remote_work,"[""remote_work"", ""business_trip"", ""sick_leave""]",0.9765625000000001,0.058754280821917915,False,False,73.86340000084601
+33,다음 주 부산 출장 준비,business_trip,normal,candidates,annual_leave,"[""annual_leave"", ""business_trip"", ""my_tasks""]",0.9692307692307693,0.000732785359801702,False,True,55.47189999197144
+37,카드 쓴 거 언제까지 올려야 해요,expense,normal,candidates,annual_leave,"[""annual_leave"", ""remote_work"", ""supplies""]",1.0,0.07848705134029987,False,False,43.67919999640435
+38,점심 식대 1인 상한,expense,normal,candidates,business_trip,"[""business_trip"", ""expense"", ""privacy""]",1.0,0.016129032258064613,False,True,41.103299998212606
+40,내 돈으로 산 거 환급,expense,normal,candidates,education_support,"[""education_support"", ""my_tasks"", ""privacy""]",1.0,0.0466422466422467,False,False,40.99999999743886
+41,패스워드 규칙 알려주세요,password,normal,candidates,remote_work,"[""remote_work"", ""password"", ""due_rule""]",0.9838709677419354,0.007308467741935276,False,True,37.723300003563054
+50,차로 출근하려면,parking,normal,candidates,sick_leave,"[""sick_leave"", ""business_trip"", ""annual_leave""]",0.9684979838709676,0.02270471464019841,False,False,40.05189999588765
+55,민감한 파일 비밀번호 걸어야 해요,privacy,normal,candidates,password,"[""password"", ""privacy"", ""wifi""]",0.9838709677419354,0.02864708714492059,False,True,38.42909999366384
+58,밀린 일 확인하고 싶어요,my_tasks,normal,candidates,meeting_room,"[""meeting_room"", ""my_tasks"", ""business_trip""]",0.9621212121212123,0.00689733152419747,False,True,35.490299997036345
+65,구내식당 메뉴 알려줘,답 없음,unknown,candidates,due_rule,"[""due_rule"", ""annual_leave"", ""expense""]",0.5,0.008064516129032306,,False,33.42500000144355
+66,사내 동호회 가입하고 싶어요,답 없음,unknown,candidates,meeting_room,"[""meeting_room"", ""business_trip"", ""annual_leave""]",1.0,0.02393753200204818,,False,37.518499986617826
+67,연말 행사 언제예요,답 없음,unknown,candidates,supplies,"[""supplies"", ""education_support"", ""annual_leave""]",0.9765625000000001,0.13405230348535424,,False,32.18759999435861
+68,회사 로고 파일 어디 있어요,답 없음,unknown,candidates,wifi,"[""wifi"", ""privacy"", ""parcel""]",0.9621212121212123,0.0009549590194752877,,False,39.04429999238346
+69,점심 같이 먹을 사람 구해요,답 없음,unknown,candidates,business_trip,"[""business_trip"", ""education_support"", ""remote_work""]",0.8593253968253967,0.062278052518592086,,False,37.62770000321325
+70,명함 다시 만들려면,답 없음,unknown,candidates,supplies,"[""supplies"", ""parcel"", ""meeting_room""]",0.8198054818744474,0.0693954217322933,,False,35.25499999523163

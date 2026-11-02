@@ -1,0 +1,74 @@
+row,question,expected_intent,category,decision,top1,top3,score,margin,top1_correct,case_passed,latency_ms
+1,내일 하루 쉬려면 어떻게 하죠,annual_leave,normal,candidates,sick_leave,"[""sick_leave"", ""due_rule"", ""meeting_room""]",0.9760624679979518,0.03403348249070548,False,False,43.01269999996293
+2,반차 단위가 몇 시간이에요,annual_leave,normal,candidates,annual_leave,"[""annual_leave"", ""parking"", ""due_rule""]",0.9692307692307693,0.0,True,True,34.559099993202835
+3,휴가 결재 라인 알려주세요,annual_leave,normal,candidates,annual_leave,"[""annual_leave"", ""family_event"", ""password""]",0.9692307692307693,0.000732785359801702,True,True,37.57870000845287
+4,연차 사용 신청은 어느 시스템에서 해요,annual_leave,normal,candidates,annual_leave,"[""annual_leave"", ""supplies"", ""parking""]",0.9841269841269842,0.054549519338251806,True,True,37.76710000238381
+5,열이 나서 출근이 어려워요,sick_leave,normal,candidates,expense,"[""expense"", ""education_support"", ""sick_leave""]",0.7699115044247787,0.030008540879014167,False,True,37.89120000146795
+6,진단서는 며칠 쉬면 내야 하나요,sick_leave,normal,candidates,sick_leave,"[""sick_leave"", ""parcel"", ""business_trip""]",0.9919354838709679,0.06014910327395295,True,True,43.00099999818485
+7,아침에 아프면 몇 시까지 알려야 해요,sick_leave,normal,candidates,remote_work,"[""remote_work"", ""sick_leave"", ""annual_leave""]",0.9485294117647058,0.049721177745204126,False,True,38.427100007538684
+8,몸살 때문에 오늘 쉬어야 할 듯,sick_leave,normal,candidates,sick_leave,"[""sick_leave"", ""my_tasks"", ""meeting_room""]",0.9841269841269842,0.038333714896214954,True,True,35.334199987119064
+9,의자가 망가졌는데 바꿀 수 있어요,supplies,normal,candidates,parcel,"[""parcel"", ""business_trip"", ""supplies""]",0.938683712121212,0.004719242742997953,False,True,36.94580000592396
+10,포스트잇 주문하고 싶어요,supplies,normal,candidates,meeting_room,"[""meeting_room"", ""business_trip"", ""parcel""]",0.9841269841269842,0.04544327200577214,False,False,54.577000002609566
+11,노트북 거치대 신청 방법,supplies,normal,candidates,wifi,"[""wifi"", ""family_event"", ""annual_leave""]",0.9606894841269841,0.005465603529969276,False,False,59.4796000077622
+12,비품은 무슨 요일에 신청 마감이에요,supplies,normal,candidates,remote_work,"[""remote_work"", ""supplies"", ""annual_leave""]",0.9606894841269841,0.0,False,True,41.72749999270309
+13,주문한 물건 회사로 시켰는데 어디서 찾아요,parcel,normal,candidates,parcel,"[""parcel"", ""my_tasks"", ""supplies""]",0.9841269841269842,0.008064516129032362,True,True,47.723199997562915
+14,개인 택배 보관 기간이 있어요,parcel,normal,candidates,privacy,"[""privacy"", ""parcel"", ""business_trip""]",0.9919354838709679,0.023681515616999715,False,True,50.282600001082756
+15,1층 보관함 말고 다른 데도 있나요,parcel,normal,candidates,parcel,"[""parcel"", ""meeting_room"", ""supplies""]",1.0,0.03150201612903236,True,True,36.898499995004386
+16,우편 발송은 어떻게 해요,parcel,normal,candidates,parcel,"[""parcel"", ""remote_work"", ""meeting_room""]",0.9621212121212123,0.04657461713913347,True,True,43.902899997192435
+17,미팅룸 예약 방법 알려주세요,meeting_room,normal,candidates,meeting_room,"[""meeting_room"", ""family_event"", ""annual_leave""]",0.9760624679979518,0.14136077122728963,True,True,47.23210001247935
+18,회의실 최대 이용 시간,meeting_room,normal,candidates,meeting_room,"[""meeting_room"", ""parking"", ""remote_work""]",0.9841269841269842,0.1000690131124915,True,True,42.7888999984134
+19,예약했는데 늦으면 취소되나요,meeting_room,normal,candidates,meeting_room,"[""meeting_room"", ""sick_leave"", ""expense""]",0.9841269841269842,0.08395337301587313,True,True,44.27650000434369
+20,10명 들어가는 회의실,meeting_room,normal,candidates,meeting_room,"[""meeting_room"", ""remote_work"", ""sick_leave""]",1.0,0.08015873015873032,True,True,36.08099999837577
+21,내일 집에서 근무하려면,remote_work,normal,candidates,remote_work,"[""remote_work"", ""business_trip"", ""meeting_room""]",1.0,0.13656299840510377,True,True,47.577300007105805
+22,재택 횟수 제한 있나요,remote_work,normal,candidates,remote_work,"[""remote_work"", ""meeting_room"", ""family_event""]",0.9485294117647058,0.0938782489740082,True,True,80.05530000082217
+23,원격 근무 등록은 언제까지,remote_work,normal,candidates,remote_work,"[""remote_work"", ""education_support"", ""supplies""]",0.9841269841269842,0.04366208849131059,True,True,53.445099998498335
+24,재택일에 꼭 접속해야 하는 시간,remote_work,normal,candidates,remote_work,"[""remote_work"", ""business_trip"", ""due_rule""]",0.9919354838709679,0.08778528624250936,True,True,50.02910000621341
+25,결혼 휴가 일수 알려주세요,family_event,normal,candidates,family_event,"[""family_event"", ""annual_leave"", ""due_rule""]",0.9919354838709679,0.030769230769230882,True,True,47.80210000171792
+26,장례 때 회사 지원,family_event,normal,candidates,business_trip,"[""business_trip"", ""remote_work"", ""parcel""]",0.9242424242424242,0.004401154401154517,False,False,44.313400008832105
+27,경조금 신청은 언제까지 해야 해요,family_event,normal,candidates,family_event,"[""family_event"", ""remote_work"", ""education_support""]",0.9841269841269842,0.015629000256016545,True,True,46.404000007896684
+28,가족 결혼식도 휴가 나오나요,family_event,normal,candidates,family_event,"[""family_event"", ""annual_leave"", ""sick_leave""]",1.0,0.02393753200204818,True,True,52.280500007327646
+29,강의 듣고 싶은데 회사가 내줘요,education_support,normal,candidates,education_support,"[""education_support"", ""meeting_room"", ""parcel""]",0.9841269841269842,0.07367922293295437,True,True,43.53720000653993
+30,연간 교육 예산이 얼마예요,education_support,normal,candidates,education_support,"[""education_support"", ""expense"", ""family_event""]",0.9760624679979518,0.02753305623324598,True,True,51.23710000771098
+31,수료증 꼭 내야 해요,education_support,normal,candidates,remote_work,"[""remote_work"", ""business_trip"", ""sick_leave""]",0.9765625000000001,0.058754280821917915,False,False,73.86340000084601
+32,사전 신청 없이 들은 강의도 되나요,education_support,normal,candidates,education_support,"[""education_support"", ""privacy"", ""parking""]",0.8916986769099445,0.0006730358843035633,True,True,46.051299999817275
+33,다음 주 부산 출장 준비,business_trip,normal,candidates,annual_leave,"[""annual_leave"", ""business_trip"", ""my_tasks""]",0.9692307692307693,0.000732785359801702,False,True,55.47189999197144
+34,출장 숙박비 한도,business_trip,normal,candidates,business_trip,"[""business_trip"", ""education_support"", ""expense""]",0.9919354838709679,0.04568728762277163,True,True,47.2750999906566
+35,출장 갈 때 하루 수당,business_trip,normal,candidates,business_trip,"[""business_trip"", ""due_rule"", ""expense""]",0.9841269841269842,0.08802308802308811,True,True,41.685500007588416
+36,출장 결재 언제까지 올려요,business_trip,normal,candidates,business_trip,"[""business_trip"", ""expense"", ""annual_leave""]",0.9838709677419354,0.10394153644264115,True,True,43.7380000075791
+37,카드 쓴 거 언제까지 올려야 해요,expense,normal,candidates,annual_leave,"[""annual_leave"", ""remote_work"", ""supplies""]",1.0,0.07848705134029987,False,False,43.67919999640435
+38,점심 식대 1인 상한,expense,normal,candidates,business_trip,"[""business_trip"", ""expense"", ""privacy""]",1.0,0.016129032258064613,False,True,41.103299998212606
+39,출장 다녀와서 영수증 처리,expense,normal,candidates,expense,"[""expense"", ""business_trip"", ""sick_leave""]",0.9919354838709679,0.007808499743983677,True,True,36.34450001118239
+40,내 돈으로 산 거 환급,expense,normal,candidates,education_support,"[""education_support"", ""my_tasks"", ""privacy""]",1.0,0.0466422466422467,False,False,40.99999999743886
+41,패스워드 규칙 알려주세요,password,normal,candidates,remote_work,"[""remote_work"", ""password"", ""due_rule""]",0.9838709677419354,0.007308467741935276,False,True,37.723300003563054
+42,로그인 비번 분실,password,normal,candidates,password,"[""password"", ""wifi"", ""meeting_room""]",1.0,0.016129032258064613,True,True,38.09980000369251
+43,비밀번호 언제마다 바꿔요,password,normal,candidates,password,"[""password"", ""wifi"", ""supplies""]",1.0,0.09505494505494516,True,True,34.62690000014845
+44,계정 잠금 해제 요청,password,normal,candidates,password,"[""password"", ""supplies"", ""meeting_room""]",1.0,0.02393753200204818,True,True,37.369800003943965
+45,방문객 인터넷 쓰게 해주고 싶어요,wifi,normal,candidates,wifi,"[""wifi"", ""parking"", ""meeting_room""]",0.9841269841269842,0.015629000256016545,True,True,37.88560000248253
+46,직원용 무선 네트워크 이름,wifi,normal,candidates,wifi,"[""wifi"", ""parking"", ""password""]",0.9919354838709679,0.059279087979277945,True,True,39.51020000386052
+47,와이파이 연결 방법,wifi,normal,candidates,wifi,"[""wifi"", ""family_event"", ""annual_leave""]",1.0,0.19681942544459652,True,True,33.708800008753315
+48,게스트 비번 매일 바뀌나요,wifi,normal,candidates,wifi,"[""wifi"", ""due_rule"", ""supplies""]",0.9841269841269842,0.0002560163850487962,True,True,38.7676999962423
+49,손님 차량 무료 시간,parking,normal,candidates,parking,"[""parking"", ""wifi"", ""remote_work""]",1.0,0.05420673076923077,True,True,35.590499988757074
+50,차로 출근하려면,parking,normal,candidates,sick_leave,"[""sick_leave"", ""business_trip"", ""annual_leave""]",0.9684979838709676,0.02270471464019841,False,False,40.05189999588765
+51,주차권 받는 곳,parking,normal,candidates,parking,"[""parking"", ""parcel"", ""business_trip""]",0.9760624679979518,0.03403348249070548,True,True,37.482299987459555
+52,정기 주차 신청 방법,parking,normal,candidates,parking,"[""parking"", ""annual_leave"", ""family_event""]",1.0,0.06603553062178591,True,True,33.40830000524875
+53,명단 엑셀을 개인 메일로 보내도 되나,privacy,normal,candidates,privacy,"[""privacy"", ""parcel"", ""expense""]",0.9841269841269842,0.031001984126984183,True,True,43.184299996937625
+54,개인정보 유출됐을 때,privacy,normal,candidates,privacy,"[""privacy"", ""expense"", ""sick_leave""]",0.9919354838709679,0.1141922126494358,True,True,33.66739999910351
+55,민감한 파일 비밀번호 걸어야 해요,privacy,normal,candidates,password,"[""password"", ""privacy"", ""wifi""]",0.9838709677419354,0.02864708714492059,False,True,38.42909999366384
+56,자료 외부 반출 규칙,privacy,normal,candidates,privacy,"[""privacy"", ""remote_work"", ""education_support""]",1.0,0.04594330400782021,True,True,33.530300002894364
+57,오늘 처리할 업무,my_tasks,normal,candidates,my_tasks,"[""my_tasks"", ""meeting_room"", ""sick_leave""]",0.9919354838709679,0.01587301587301604,True,True,35.451300005661324
+58,밀린 일 확인하고 싶어요,my_tasks,normal,candidates,meeting_room,"[""meeting_room"", ""my_tasks"", ""business_trip""]",0.9621212121212123,0.00689733152419747,False,True,35.490299997036345
+59,제 담당 할 일 보여주세요,my_tasks,normal,candidates,my_tasks,"[""my_tasks"", ""expense"", ""password""]",0.9621212121212123,0.12256615933086545,True,True,34.474599990062416
+60,앞으로 2주 마감,my_tasks,normal,candidates,my_tasks,"[""my_tasks"", ""parking"", ""due_rule""]",0.9838709677419354,0.02174975562072312,True,True,30.988900005468167
+61,토요일 마감은 언제로 바뀌나요,due_rule,normal,candidates,due_rule,"[""due_rule"", ""my_tasks"", ""annual_leave""]",0.9684979838709676,0.028033088235294046,True,True,39.11599999992177
+62,할 일 마감 계산법,due_rule,normal,candidates,due_rule,"[""due_rule"", ""my_tasks"", ""remote_work""]",0.9552238805970148,0.0374156614189326,True,True,31.952599994838238
+63,주기 종료일 기준 알려줘,due_rule,normal,candidates,due_rule,"[""due_rule"", ""password"", ""annual_leave""]",1.0,0.03931051587301593,True,True,33.940700013772584
+64,일정 바뀌면 끝낸 일도 다시 계산돼요,due_rule,normal,candidates,due_rule,"[""due_rule"", ""remote_work"", ""annual_leave""]",1.0,0.09505494505494516,True,True,41.514399999869056
+65,구내식당 메뉴 알려줘,답 없음,unknown,candidates,due_rule,"[""due_rule"", ""annual_leave"", ""expense""]",0.5,0.008064516129032306,,False,33.42500000144355
+66,사내 동호회 가입하고 싶어요,답 없음,unknown,candidates,meeting_room,"[""meeting_room"", ""business_trip"", ""annual_leave""]",1.0,0.02393753200204818,,False,37.518499986617826
+67,연말 행사 언제예요,답 없음,unknown,candidates,supplies,"[""supplies"", ""education_support"", ""annual_leave""]",0.9765625000000001,0.13405230348535424,,False,32.18759999435861
+68,회사 로고 파일 어디 있어요,답 없음,unknown,candidates,wifi,"[""wifi"", ""privacy"", ""parcel""]",0.9621212121212123,0.0009549590194752877,,False,39.04429999238346
+69,점심 같이 먹을 사람 구해요,답 없음,unknown,candidates,business_trip,"[""business_trip"", ""education_support"", ""remote_work""]",0.8593253968253967,0.062278052518592086,,False,37.62770000321325
+70,명함 다시 만들려면,답 없음,unknown,candidates,supplies,"[""supplies"", ""parcel"", ""meeting_room""]",0.8198054818744474,0.0693954217322933,,False,35.25499999523163
+71,[개인정보 패턴 감지: 질문 원문 미저장],개인정보 경고,privacy,privacy_warning,,[],0.0,0.0,,True,0.010400006431154907
+72,[개인정보 패턴 감지: 질문 원문 미저장],개인정보 경고,privacy,privacy_warning,,[],0.0,0.0,,True,0.0048000074457377195
+73,[개인정보 패턴 감지: 질문 원문 미저장],개인정보 경고,privacy,privacy_warning,,[],0.0,0.0,,True,0.018499995348975062
