@@ -85,3 +85,15 @@ sh infra/scripts/check-db-restore.sh local-data/backups/<backup-file>.dump
 - 별도 예시 DB의 한글, 2행, vector(3) 데이터 왕복 비교 성공. vector(3)은 검증 전용이며 서비스 벡터 차원 결정과 무관.
 - 임시 DB 시작부터 검증까지 6초. 이미지 다운로드는 측정에 포함되지 않음.
 - 백업 실패 후 복원하는 빈 운영 장비 전체 리허설, 계정/설정 이전, 업로드 파일 복원, Mac 검증은 후속 작업.
+
+## PostgreSQL 로그 보관
+
+PostgreSQL 로그를 `local-data/postgres-logs/`에 저장하고 하루 또는 10MB마다 새 파일로 전환합니다. 시간대는 KST입니다. SQL 전체 로깅과 오류 SQL 문장 출력을 끄지만 오류 메시지에도 데이터가 포함될 수 있으므로 로그를 공개하지 않습니다.
+
+```sh
+sh infra/scripts/cleanup-db-logs.sh
+```
+
+정리 스크립트는 14일(20,160분)을 초과한 PostgreSQL 로그만 삭제하며 현재 기록 중인 파일은 제외합니다. 활성 로그 경로를 확인하지 못하면 삭제하지 않고 실패합니다. 하루 한 번 실행하면 오래된 로그는 다음 정리 시 삭제됩니다. 현재 Windows PC에는 매일 09:35 KST 작업으로 등록하며 로그인 및 Docker/DB 실행이 필요합니다. Mac의 자동 실행 설정은 별도 작업입니다.
+
+Docker 자체의 시작/종료 로그는 local 드라이버로 파일당 10MB, 3개까지 제한합니다. 이 크기 제한은 14일 보관을 보장하지 않습니다. 위 14일 정책은 PostgreSQL 수집 로그 대상이며 백엔드 등 다른 서비스 로그는 연결 시 추가합니다.
