@@ -109,4 +109,38 @@ pwsh -NoProfile -File infra/scripts/check-disk-usage.ps1 -Path 'C:\' -ThresholdP
 
 실제 볼륨의 용량과 남은 공간을 읽고 상태, 사용률, 남은 GiB, 기준값을 JSON으로 출력합니다. 반올림 전 사용률로 경고를 판정합니다. 종료 코드는 정상 0, 조회 오류 1, 기준 초과 경고 2입니다. 데이터나 디스크 설정을 변경하지 않습니다.
 
-현재는 수동 Windows 검사만 구현했습니다. Slack 전송, 중복 경고 방지, 예약 실행, Mac용 검사는 후속 작업입니다. Docker 가상 디스크 내부 용량은 호스트 볼륨과 별도이므로 추후 추가 점검이 필요합니다.
+Windows 검사와 Slack 알림은 아래 스크립트로 실행합니다. 예약 실행은 아래 등록 스크립트를 사용하며 Mac용 검사는 후속 작업입니다. Docker 가상 디스크 내부 용량은 호스트 볼륨과 별도이므로 추후 추가 점검이 필요합니다.
+
+### Slack 디스크 경고
+
+PowerShell 7에서 실행합니다. 기본은 미전송 모드이며 경고 메시지만 출력합니다.
+
+```powershell
+pwsh -NoProfile -File infra/scripts/notify-disk-usage.ps1
+# 전송 없이 경고 분기 시험
+pwsh -NoProfile -File infra/scripts/notify-disk-usage.ps1 -ThresholdPercent 1
+# 실제 연결 후 명시적으로 전송 활성화
+pwsh -NoProfile -File infra/scripts/notify-disk-usage.ps1 -SendSlack
+```
+
+실제 전송은 프로세스 환경변수 `DISK_ALERT_SLACK_WEBHOOK_URL`에 Slack Incoming Webhook을 별도로 설정해야 합니다. 이 스크립트는 `.env`를 자동으로 읽지 않습니다. URL을 채팅·커밋·명령행 인자에 넣지 않습니다. Webhook 발급 시 지정한 채널로 드라이브 문자, 사용률, 기준값, 남은 용량만 전송하며 사용자 폴더 경로나 비밀번호는 보내지 않습니다.
+
+같은 검사 경로는 전송 성공 후 기본 6시간 동안 다시 보내지 않습니다(`-CooldownHours`로 변경). 기록은 Git에서 제외된 `local-data/disk-alerts`에 저장하고 동시 실행은 잠금 파일로 제한합니다. 전송 실패 시 성공 시각을 갱신하지 않습니다. 응답 유실 또는 전송 후 상태 기록 실패 시 다음 실행에 중복이 생길 수 있어 정확히 한 번 전송을 보장하지는 않습니다.
+
+종료 코드는 정상 0, 오류 1, 경고 2입니다. 경고 억제·미전송 모드도 2입니다.
+
+2026-11-03 검증 결과: 테스트 기준을 1%로 낮춰 Slack 채널 수신을 확인했습니다. 같은 검사 경로를 재실행했을 때 `SUPPRESSED`가 출력되고 6시간 내 추가 전송이 억제되는 것을 확인했습니다. 기본 기준은 80%이며 테스트 때문에 변경하지 않았습니다. Webhook과 전송 상태 파일은 커밋에 포함하지 않습니다.
+
+### Windows 시간별 자동 검사
+
+사용자 환경변수에 Webhook을 저장한 뒤 PowerShell 7에서 한 번 등록합니다.
+
+```powershell
+pwsh -NoProfile -File infra/scripts/register-disk-alert-task.ps1
+```
+
+`AX-Portal-Team2-Disk-Alert` 작업을 1분 후부터 매시간 실행합니다. 사용률 80% 이상이면 지정된 Slack 채널로 전송하고 같은 경로는 6시간 중복 제한을 적용합니다. 현재 사용자 로그인 중 실행되며 PC가 꺼져 있으면 실행되지 않습니다. 놓친 실행은 실행 가능한 시점에 처리하도록 설정합니다. 스크립트는 등록된 저장소 경로에 계속 있어야 합니다.
+
+`run-disk-alert.ps1`은 매 실행마다 사용자 환경변수에서 URL을 다시 읽습니다. 실행 기록은 Git에서 제외된 `local-data/disk-alert-runs/YYYY-MM-DD.log`에 저장합니다. 경고 전송/중복 억제는 정상 실행(작업 종료 코드 0), 조회/전송 오류는 실패(1)로 처리합니다. 기존 이름의 작업이 있으면 자동 덮어쓰지 않습니다. Mac 등록과 실행 로그의 보관 정책은 별도 작업입니다.
+
+2026-11-03 현재 Windows PC에 등록 후 시험 실행한 결과 종료 코드 0과 기준 미만 미전송 로그를 확인했습니다. 작업 스케줄러 등록은 각 PC에서 별도로 수행해야 합니다.
