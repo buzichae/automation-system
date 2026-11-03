@@ -166,4 +166,23 @@ sh infra/scripts/check-disk-usage.sh /path/to/data 90
 
 상태·사용률·기준값·사용 가능한 GiB·전체 GiB를 출력합니다. 종료 코드는 정상 0, 오류 1, 기준 이상 경고 2입니다. Slack 전송, 예약 등록, 파일 삭제는 수행하지 않습니다. Docker 안에서 실행하면 호스트가 아닌 컨테이너 파일시스템이 측정되므로 운영 장비에서는 호스트에서 실행해야 합니다.
 
-Linux 컨테이너 검증과 실제 Apple Silicon Mac 검증은 구분해야 하며, Mac 실기기 실행·Slack 연동·자동 실행은 후속 작업입니다.
+Linux 컨테이너에서 디스크 조회·정상/경고/오류 처리를 검증했습니다. 실제 Apple Silicon Mac 검증은 별도로 필요합니다. Slack 연결 스크립트는 아래에 설명하며 자동 실행은 후속 작업입니다.
+
+### Mac/Linux Slack 연결
+
+Python 3.10 이상과 표준 라이브러리만 사용합니다. 운영 호스트에서 실행하며, 기본은 미전송 모드입니다.
+
+```sh
+python3 infra/scripts/notify-disk-usage.py
+python3 infra/scripts/notify-disk-usage.py --threshold 1
+# 호스트 프로세스 환경변수에 Webhook을 안전하게 설정한 뒤 명시적으로 활성화
+python3 infra/scripts/notify-disk-usage.py --send-slack
+```
+
+`--path`, `--threshold`(기본 80), `--cooldown-hours`(기본 6)로 변경합니다. `DISK_ALERT_SLACK_WEBHOOK_URL`을 프로세스 환경변수에서 읽으며 Windows 사용자 환경변수나 `.env`는 자동으로 읽지 않습니다. URL은 저장소·채팅·명령행 인자에 넣지 않습니다.
+
+Slack으로 사용률·기준값·사용 가능한 용량만 전송합니다. 같은 실제 경로의 전송 성공 기록을 `local-data/unix-disk-alerts`에 저장하고 파일 잠금으로 동시 전송을 제한합니다. 실패한 전송은 성공 시각을 갱신하지 않습니다. 상태 파일은 임시 파일에서 원자적으로 교체하지만, 응답 유실이나 전송 후 저장 실패 시 정확히 한 번 전송은 보장하지 않습니다.
+
+종료 코드는 정상 0, 오류 1, 경고 2이며 억제/미전송도 경고 2입니다. 스크립트 실행 시 Unix 파일 권한 마스크 077을 적용합니다. CI의 오프라인 테스트는 Slack 전송을 모의 처리합니다. 실제 Mac 실행, Mac/Linux에서의 채널 수신, 자동 실행은 아직 별도 검증이 필요합니다.
+
+2026-11-03 네트워크 차단 Linux 컨테이너에서 오프라인 테스트 5개(미전송, 정상, 중복 억제/기한 경과, 전송 실패 후 재시도, 잘못된 URL 차단)가 통과했습니다. 실제 디스크 조회를 이용한 정상 및 경고 미리보기도 통과했으며 실제 Slack 메시지는 보내지 않았습니다.
