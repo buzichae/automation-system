@@ -152,3 +152,18 @@ CI에 Linux Shell 문법 검사와 Windows PowerShell 문법/디스크 검사 �
 ```powershell
 pwsh -NoProfile -File infra/tests/test-disk-usage.ps1
 ```
+
+## Mac/Linux 디스크 사용량 검사
+
+호스트 터미널에서 실행합니다. 기본 대상인 `local-data` 폴더는 미리 존재해야 합니다. 다른 폴더를 지정하면 그 폴더가 위치한 파일시스템을 검사합니다.
+
+```sh
+sh infra/scripts/check-disk-usage.sh
+sh infra/scripts/check-disk-usage.sh /path/to/data 90
+```
+
+기본 경고 기준은 80%이며 1~100 정수로 변경합니다. BSD/GNU 공통 옵션인 `df -Pk`의 사용 블록/전체 블록으로 반올림 전 사용률을 계산합니다. 남은 공간은 현재 사용자에게 사용 가능한 용량입니다. APFS 공유 공간이나 예약 블록 때문에 전체-사용 공간과 같지 않을 수 있습니다.
+
+상태·사용률·기준값·사용 가능한 GiB·전체 GiB를 출력합니다. 종료 코드는 정상 0, 오류 1, 기준 이상 경고 2입니다. Slack 전송, 예약 등록, 파일 삭제는 수행하지 않습니다. Docker 안에서 실행하면 호스트가 아닌 컨테이너 파일시스템이 측정되므로 운영 장비에서는 호스트에서 실행해야 합니다.
+
+Linux 컨테이너 검증과 실제 Apple Silicon Mac 검증은 구분해야 하며, Mac 실기기 실행·Slack 연동·자동 실행은 후속 작업입니다.
