@@ -97,3 +97,16 @@ sh infra/scripts/cleanup-db-logs.sh
 정리 스크립트는 14일(20,160분)을 초과한 PostgreSQL 로그만 삭제하며 현재 기록 중인 파일은 제외합니다. 활성 로그 경로를 확인하지 못하면 삭제하지 않고 실패합니다. 하루 한 번 실행하면 오래된 로그는 다음 정리 시 삭제됩니다. 현재 Windows PC에는 매일 09:35 KST 작업으로 등록하며 로그인 및 Docker/DB 실행이 필요합니다. Mac의 자동 실행 설정은 별도 작업입니다.
 
 Docker 자체의 시작/종료 로그는 local 드라이버로 파일당 10MB, 3개까지 제한합니다. 이 크기 제한은 14일 보관을 보장하지 않습니다. 위 14일 정책은 PostgreSQL 수집 로그 대상이며 백엔드 등 다른 서비스 로그는 연결 시 추가합니다.
+
+## Windows 디스크 사용량 검사
+
+PowerShell에서 실행합니다. 기본 대상은 저장소의 `local-data`가 위치한 볼륨이며, 기본 경고 기준은 사용률 80% 이상입니다. 대상 폴더는 미리 존재해야 합니다.
+
+```powershell
+pwsh -NoProfile -File infra/scripts/check-disk-usage.ps1
+pwsh -NoProfile -File infra/scripts/check-disk-usage.ps1 -Path 'C:\' -ThresholdPercent 90
+```
+
+실제 볼륨의 용량과 남은 공간을 읽고 상태, 사용률, 남은 GiB, 기준값을 JSON으로 출력합니다. 반올림 전 사용률로 경고를 판정합니다. 종료 코드는 정상 0, 조회 오류 1, 기준 초과 경고 2입니다. 데이터나 디스크 설정을 변경하지 않습니다.
+
+현재는 수동 Windows 검사만 구현했습니다. Slack 전송, 중복 경고 방지, 예약 실행, Mac용 검사는 후속 작업입니다. Docker 가상 디스크 내부 용량은 호스트 볼륨과 별도이므로 추후 추가 점검이 필요합니다.
