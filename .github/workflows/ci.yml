@@ -56,3 +56,35 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
       - name: Validate NLP evaluation Compose
         run: docker compose -f nlp/compose.yaml config --quiet
+
+  infra-shell:
+    name: Infrastructure Shell syntax
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Parse all operational Shell scripts
+        run: |
+          for script in infra/scripts/*.sh; do
+            sh -n "$script"
+          done
+
+  infra-windows:
+    name: Infrastructure Windows checks
+    runs-on: windows-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v6
+      - name: Parse all operational PowerShell scripts
+        run: |
+          Get-ChildItem infra -Recurse -Filter *.ps1 | ForEach-Object {
+            $tokens = $null
+            $parseErrors = $null
+            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors)
+            if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+          }
+      - name: Test disk warning boundaries without external services
+        run: ./infra/tests/test-disk-usage.ps1

@@ -144,3 +144,11 @@ pwsh -NoProfile -File infra/scripts/register-disk-alert-task.ps1
 `run-disk-alert.ps1`은 매 실행마다 사용자 환경변수에서 URL을 다시 읽습니다. 실행 기록은 Git에서 제외된 `local-data/disk-alert-runs/YYYY-MM-DD.log`에 저장합니다. 경고 전송/중복 억제는 정상 실행(작업 종료 코드 0), 조회/전송 오류는 실패(1)로 처리합니다. 기존 이름의 작업이 있으면 자동 덮어쓰지 않습니다. Mac 등록과 실행 로그의 보관 정책은 별도 작업입니다.
 
 2026-11-03 현재 Windows PC에 등록 후 시험 실행한 결과 종료 코드 0과 기준 미만 미전송 로그를 확인했습니다. 작업 스케줄러 등록은 각 PC에서 별도로 수행해야 합니다.
+
+### 운영 스크립트 CI 검사
+
+CI에 Linux Shell 문법 검사와 Windows PowerShell 문법/디스크 검사 테스트를 추가했습니다. 디스크 테스트는 용량 조회를 예시 값으로 대체해 79%(정상), 80%(경계값 경고), 100%(경고), 없는 경로(오류)를 확인합니다. Slack 전송, 작업 스케줄러 등록, 실제 디스크 용량 변경은 수행하지 않습니다.
+
+```powershell
+pwsh -NoProfile -File infra/tests/test-disk-usage.ps1
+```
