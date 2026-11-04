@@ -1,6 +1,8 @@
 # 실행·배포·백업 설정
 
 - [보안 점검 결과와 후속 검수표](SECURITY_REVIEW.md): 2026-11-03 운영 기반 1차 점검. 전체 서비스 보안 통과를 의미하지 않습니다.
+- [장비 이전 절차서](MIGRATION_GUIDE.md): 현재 DB 기준 초안, 전체 서비스/운영 Mac 이전은 미검증.
+- [데이터 보존 업데이트 절차](UPGRADE_GUIDE.md): 백업·적용·확인·실패 시 복귀 순서, 실제 운영 업데이트는 미실행.
 
 - 담당자: 미정
 - 기술 스택: Docker Compose, PostgreSQL 16 + pgvector
