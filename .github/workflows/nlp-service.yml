@@ -1,0 +1,36 @@
+name: NLP service tests
+
+on:
+  push:
+    paths: ["nlp/**", ".github/workflows/nlp-service.yml"]
+  pull_request:
+    paths: ["nlp/**", ".github/workflows/nlp-service.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: nlp/pyproject.toml
+      - run: python -m pip install -e ".[test]"
+        working-directory: nlp
+      - run: python -m unittest discover -s tests -t . -v
+        working-directory: nlp
+      - run: python -m compileall -q portal_nlp
+        working-directory: nlp
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --check portal_nlp/web/app.js
+        working-directory: nlp
+
+# Actual model/OS latency and Docker/Mac checks are intentionally separate.
+# Unit tests use deterministic model adapters and do not download model weights.

@@ -1,0 +1,44 @@
+{
+  "users": [
+    {
+      "key": "admin",
+      "name": "합성 관리자",
+      "role": "admin",
+      "businesses": [
+        "A",
+        "B"
+      ]
+    },
+    {
+      "key": "leader",
+      "name": "합성 리더",
+      "role": "leader",
+      "businesses": [
+        "A"
+      ]
+    },
+    {
+      "key": "member",
+      "name": "합성 구성원",
+      "role": "member",
+      "businesses": [
+        "A"
+      ]
+    },
+    {
+      "key": "other",
+      "name": "다른 합성 구성원",
+      "role": "member",
+      "businesses": [
+        "B"
+      ]
+    },
+    {
+      "key": "pending",
+      "name": "합성 대기자",
+      "role": "member",
+      "status": "pending",
+      "businesses": []
+    }
+  ]
+}

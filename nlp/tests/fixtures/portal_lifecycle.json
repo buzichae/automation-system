@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "dummy_data_only": true,
+  "purpose": "New fictitious lifecycle policy, independent of official evaluation questions.",
+  "business": "사업 1",
+  "new_intent_name": "가상 제피르 실습 장비 반납 확인",
+  "question": "가상 제피르 실습 장비를 반납할 때 필요한 확인 코드는 무엇인가요?",
+  "answer": "가상 제피르 실습 장비를 반납할 때 확인 코드 ZEPHYR-VIOLET를 사용하고 장비를 보라색 반납함에 넣습니다.",
+  "answer_translation_note": "Faithful manual Korean translation of the two policy instructions in the English PDF; not a model-generated answer.",
+  "document_title": "Fictitious Zephyr equipment return policy",
+  "pdf_lines": [
+    "Fictitious Zephyr equipment return policy",
+    "This is invented dummy data for a local service self-test.",
+    "For a fictitious Zephyr lab equipment return,",
+    "use verification code ZEPHYR-VIOLET.",
+    "Place the equipment in the violet return locker."
+  ],
+  "source_page": 1,
+  "expected_text_markers": ["ZEPHYR-VIOLET", "violet return locker"],
+  "document_search_question": "For a fictitious Zephyr lab equipment return, what verification code is required?",
+  "scan_title": "Fictitious Zephyr blank scan without embedded text",
+  "scan_search_question": "Fictitious Zephyr blank scan without embedded text"
+}

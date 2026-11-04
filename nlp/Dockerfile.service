@@ -1,0 +1,25 @@
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HF_HOME=/data/model-cache \
+    TORCH_HOME=/data/torch-cache \
+    HOME=/data \
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    TOKENIZERS_PARALLELISM=false \
+    OMP_NUM_THREADS=2 \
+    MKL_NUM_THREADS=2 \
+    NLP_PORT=8765
+
+WORKDIR /app
+COPY pyproject.toml requirements-service.txt ./
+COPY portal_nlp ./portal_nlp
+COPY seed ./seed
+RUN python -m pip install --no-cache-dir -r requirements-service.txt \
+    && python -m pip install --no-cache-dir --no-deps .
+
+EXPOSE 8765
+HEALTHCHECK --interval=15s --timeout=5s --start-period=300s --retries=3 \
+    CMD ["python", "-m", "portal_nlp.healthcheck"]
+ENTRYPOINT ["python", "-m", "portal_nlp.web_server"]
+CMD ["--host", "0.0.0.0", "--port", "8765", "--data-dir", "/data", "--cache-dir", "/data/vectors"]

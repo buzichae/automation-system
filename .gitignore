@@ -27,3 +27,8 @@ Thumbs.db
 
 # Local runtime data
 local-data/
+# Portal local credentials/runtime
+local-config/
+.portal-runtime/
+client_secret*.json
+google-oauth*.json

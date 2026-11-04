@@ -41,3 +41,68 @@ services:
       retries: 20
       start_period: 10s
     restart: unless-stopped
+
+  nlp:
+    build:
+      context: ./nlp
+      dockerfile: Dockerfile.service
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    command: ["--host", "0.0.0.0", "--port", "8765", "--data-dir", "/data/state", "--cache-dir", "/data/vectors", "--allow-model-download"]
+    environment:
+      NLP_SERVICE_TOKEN: ${NLP_SERVICE_TOKEN:?Run scripts/init_portal.py to generate a server token}
+      NLP_ALLOWED_HOSTS: nlp,127.0.0.1,localhost
+      NLP_PORT: 8765
+      HF_HOME: /data/model-cache
+      TORCH_HOME: /data/torch-cache
+      HOME: /data
+    volumes:
+      - ./local-data/nlp:/data
+    healthcheck:
+      test: ["CMD", "python", "-m", "portal_nlp.healthcheck"]
+      interval: 15s
+      timeout: 5s
+      start_period: 600s
+      retries: 10
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: '3'
+    restart: unless-stopped
+
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.portal
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      PORTAL_AUTH_MODE: ${PORTAL_AUTH_MODE:-google}
+      PORTAL_PUBLIC_ORIGIN: ${PORTAL_PUBLIC_ORIGIN:-http://localhost:8080}
+      PORTAL_NLP_URL: http://nlp:8765
+      NLP_SERVICE_TOKEN: ${NLP_SERVICE_TOKEN:?Run scripts/init_portal.py to generate a server token}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:?Set DB_NAME in .env}
+      DB_USER: ${DB_USER:?Set DB_USER in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      PORTAL_GOOGLE_CLIENT_ID: ${PORTAL_GOOGLE_CLIENT_ID:-}
+      PORTAL_GOOGLE_CLIENT_SECRET: ${PORTAL_GOOGLE_CLIENT_SECRET:-}
+      PORTAL_GOOGLE_CLIENT_CONFIG_FILE: /run/portal-config/google-oauth.json
+      PORTAL_GOOGLE_ALLOWED_DOMAINS: ${PORTAL_GOOGLE_ALLOWED_DOMAINS:-}
+      PORTAL_BOOTSTRAP_ADMIN_EMAILS: ${PORTAL_BOOTSTRAP_ADMIN_EMAILS:-}
+    ports:
+      - "127.0.0.1:${PORTAL_PUBLISHED_PORT:-8080}:8080"
+    volumes:
+      - ./local-data/portal:/data
+      - ./local-data/portal-config:/run/portal-config:ro
+    depends_on:
+      db:
+        condition: service_healthy
+      nlp:
+        condition: service_started
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: '3'
+    restart: unless-stopped

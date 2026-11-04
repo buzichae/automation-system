@@ -42,6 +42,7 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install build
+      - run: python -m pip install -e ".[test]"
       - run: python -m portal_nlp validate
       - run: python -B -m unittest discover -s tests -v
       - run: python -m build
