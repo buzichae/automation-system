@@ -23,3 +23,14 @@ UI 점검 상세는 `reports/portal-ui-verification.json`, 자동 테스트와 �
 ## 이전 기록과 점수 해석
 
 이전 분류 베이스라인의 30개 테스트·패키지 설치·실험 기록은 `docs/BASELINE_VERIFICATION.md`에 보존했습니다. 이전 임베딩 Top-3 93.75%는 일반 질문 64개의 분류 시험 결과입니다. 프로젝트 완성률이나 현재 서비스의 전체 답변 정확도가 아닙니다. 당시 답 없음 0/6 역시 현재 실행 모듈의 독립 평가 결과로 재사용하지 않습니다.
+
+## 실제 백엔드-NLP API 연결 검증 (2026-11-05)
+
+- 같은 NLP 코드의 자동 테스트를 재실행해 93/93 통과했습니다. 자동 테스트에는 모델 대역을 사용하는 검사가 포함됩니다.
+- 별도의 실제 로컬 모델 HTTP 연결 검사에서 13/13 통과했습니다. 결과: [portal-roundtrip-smoke.json](reports/portal-roundtrip-smoke.json).
+- 검사용 백엔드는 FastAPI TestClient와 메모리 SQLite, 개발용 합성 계정을 사용합니다. NLP는 실제 별도 localhost HTTP 서버와 multilingual-e5-small 모델을 사용합니다.
+- 연차 질문이 시드 QA-01의 등록 답변과 문서명·1쪽 근거를 유지하고, 보호된 PDF Range 바이트가 전달되는 것을 확인했습니다.
+- 익명·승인 대기·다른 사업·관리자 API 접근 차단, 문서 허용 목록 변경 후 답변/PDF 차단, 개인정보 번호 원문 응답 차단, 로그아웃 후 접근 차단을 확인했습니다.
+- 구현 파일은 변경하지 않고 기존 인증 백엔드를 검사용 호출자로 재사용합니다. 검사 스크립트·기록·실행법만 추가합니다.
+- 실제 Google 인증, 전체 React 브라우저 흐름, 운영 PostgreSQL, Docker 실기동, 운영 Mac 성능은 이 검사의 범위가 아닙니다.
+- 실행법·데이터 보호·결과 해석은 [PORTAL_ROUNDTRIP.md](docs/PORTAL_ROUNDTRIP.md)를 참고하세요.

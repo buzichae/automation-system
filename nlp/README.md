@@ -8,6 +8,7 @@
 - [기능 설명](FEATURES.md): 각 기능이 어떻게 동작하는지
 - [검증 결과](VERIFICATION.md): 완료한 테스트와 남은 제한
 - [팀 포털 연결](docs/PORTAL_INTEGRATION.md): 인증과 API 연결 경계
+- [실제 NLP 연동 검사](docs/PORTAL_ROUNDTRIP.md): 로컬 모델 응답·PDF 근거·권한 문맥 검증
 
 ## 사용할 수 있는 기능
 
