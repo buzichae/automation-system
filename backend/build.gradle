@@ -1,7 +1,11 @@
+import org.springframework.boot.gradle.tasks.run.BootRun
+
 plugins {
 	id 'java'
 	id 'org.springframework.boot' version '4.1.2'
 	id 'io.spring.dependency-management' version '1.1.7'
+	// 테스트 커버리지 (업무 규칙 모듈 90% 이상 목표)
+	id 'jacoco'
 }
 
 group = 'com.rocket'
@@ -20,6 +24,10 @@ repositories {
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	// 인증·인가, CSRF
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 세션을 DB(PostgreSQL)에 저장 — 서버 재시작 후에도 로그인 유지
+	implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	implementation 'org.flywaydb:flyway-database-postgresql'
@@ -28,6 +36,7 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testCompileOnly 'org.projectlombok:lombok'
@@ -37,4 +46,27 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	finalizedBy 'jacocoTestReport'
 }
+
+// 커버리지 보고서: build/reports/jacoco/test/html/index.html
+tasks.named('jacocoTestReport') {
+	reports {
+		xml.required = true
+		html.required = true
+	}
+}
+
+// 예시 데이터(저장소 루트 seed/) 넣기·지우기. 일반 실행(bootRun)에서는 시드가 들어가지 않는다.
+def seedTask = { String name, String desc, List<String> seedArgs ->
+	tasks.register(name, BootRun) {
+		group = 'seed'
+		description = desc
+		classpath = sourceSets.main.runtimeClasspath
+		mainClass = 'com.rocket.portal.PortalApplication'
+		args seedArgs
+	}
+}
+seedTask('seed', '예시 데이터 넣기 (DB가 비어 있어야 함)', ['--seed'])
+seedTask('seedReset', '예시 데이터 지우기 — 업무 테이블 전체 비움, 개발·시연 환경 전용', ['--seed-reset'])
+seedTask('reseed', '예시 데이터 지우고 다시 넣기', ['--seed-reset', '--seed'])
