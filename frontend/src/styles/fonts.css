@@ -1,0 +1,19 @@
+/* 국문 본문 · Pretendard */
+@font-face { font-family: 'Pretendard'; font-weight: 400; font-style: normal; font-display: swap;
+             src: url('/fonts/Pretendard-Regular.otf') format('opentype'); }
+@font-face { font-family: 'Pretendard'; font-weight: 500; font-style: normal; font-display: swap;
+             src: url('/fonts/Pretendard-Medium.otf') format('opentype'); }
+@font-face { font-family: 'Pretendard'; font-weight: 600; font-style: normal; font-display: swap;
+             src: url('/fonts/Pretendard-SemiBold.otf') format('opentype'); }
+@font-face { font-family: 'Pretendard'; font-weight: 700; font-style: normal; font-display: swap;
+             src: url('/fonts/Pretendard-Bold.otf') format('opentype'); }
+
+/* 국문 제목 · SUITE */
+@font-face { font-family: 'SUITE'; font-weight: 500; font-style: normal; font-display: swap;
+             src: url('/fonts/SUITE-Medium.otf') format('opentype'); }
+@font-face { font-family: 'SUITE'; font-weight: 600; font-style: normal; font-display: swap;
+             src: url('/fonts/SUITE-SemiBold.otf') format('opentype'); }
+@font-face { font-family: 'SUITE'; font-weight: 700; font-style: normal; font-display: swap;
+             src: url('/fonts/SUITE-Bold.otf') format('opentype'); }
+
+/* 영문 · Gotham: 글꼴 파일을 받으면 같은 형식으로 400 · 500 · 600 · 700을 추가한다 */

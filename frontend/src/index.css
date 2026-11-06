@@ -1,1 +1,20 @@
-:root{font-family:Inter,"Pretendard","Noto Sans KR",system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#172b3b;background:#f5f7fa;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;font-weight:400;line-height:1.6}*{box-sizing:border-box}body{margin:0;min-width:320px}button,input,textarea,select{font:inherit}button,a,input,textarea,select,summary{-webkit-tap-highlight-color:transparent}a{color:#17615d;text-underline-offset:3px}button,.button{border:1px solid #17615d;background:#17615d;color:white;border-radius:8px;padding:10px 17px;cursor:pointer;font-weight:650;min-height:44px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}button:hover,.button:hover{background:#124d4a}button:disabled{opacity:.5;cursor:not-allowed}button.secondary{background:#fff;color:#284754;border-color:#cbd5df}button.secondary:hover{background:#edf4f4}input,textarea,select{width:100%;border:1px solid #b9c7d3;border-radius:7px;background:white;color:#172b3b;padding:10px 12px;min-height:44px}input[type=checkbox],input[type=radio]{width:18px;height:18px;min-height:18px;accent-color:#17615d;flex-shrink:0}input[type=file]{padding:8px;max-width:100%}textarea{resize:vertical}label{display:flex;flex-direction:column;gap:6px;font-size:.9rem;font-weight:600;margin:13px 0}fieldset{min-width:0;border:1px solid #dce4eb;border-radius:8px;padding:12px;margin:12px 0}legend{padding:0 5px;font-size:.9rem}h1,h2,h3,p{margin-top:0}h1{font-size:clamp(1.65rem,3vw,2.15rem);line-height:1.35;letter-spacing:-.04em;margin-bottom:13px}h2{font-size:1.12rem;line-height:1.5;margin-bottom:12px}p{margin-bottom:14px}small{color:#546675}strong{font-weight:650}:focus-visible{outline:3px solid #d09529;outline-offset:3px}summary{cursor:pointer;font-weight:650;min-height:44px;padding:10px 0}pre{font:inherit}::selection{background:#c9e9e3}@media(prefers-reduced-motion:no-preference){button,a{transition:background .15s,color .15s}}
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "./styles/fonts.css";
+@import "./styles/tokens.css";
+
+/* 다크 모드: <html class="dark"> 로 전환 */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+}
