@@ -5,6 +5,8 @@ type LoginCardProps = {
   onSubmit: (input: LoginInput) => void;
   /** 오류 문구. 있으면 오류 상태(시안: 라이트 rose-400 테두리·문구 / 다크 red-400 문구) */
   error?: string | null;
+  /** 세션 만료 등 안내 문구. 오류가 아니므로 중립 색으로 표시 */
+  notice?: string | null;
   /** 요청 중이면 버튼을 비활성화 */
   pending?: boolean;
   logoSrc?: string;
@@ -13,7 +15,7 @@ type LoginCardProps = {
 const PW = "font-['Pretendard']";
 const SU = "font-['SUITE']";
 
-export function LoginCard({ onSubmit, error = null, pending = false, logoSrc = '/logo.svg' }: LoginCardProps) {
+export function LoginCard({ onSubmit, error = null, notice = null, pending = false, logoSrc = '/logo.svg' }: LoginCardProps) {
   const emailId = useId();
   const pwId = useId();
   const errId = useId();
@@ -45,6 +47,11 @@ export function LoginCard({ onSubmit, error = null, pending = false, logoSrc = '
               로그인 후 인증 단계가 존재합니다.
             </p>
           </div>
+          {notice && (
+            <p role="status" className={`self-stretch justify-start text-stone-500 dark:text-stone-400 text-xs font-medium ${PW} leading-5`}>
+              {notice}
+            </p>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} noValidate className="self-stretch flex flex-col justify-start items-start gap-2">

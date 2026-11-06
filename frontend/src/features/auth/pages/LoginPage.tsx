@@ -1,15 +1,18 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { paths } from '@/app/paths';
 import { LoginCard } from '../components/LoginCard';
 import { useLogin } from '../hooks';
-import { loginErrorText } from '../messages';
+import { loginErrorText, SESSION_EXPIRED_NOTICE } from '../messages';
 import type { LoginInput } from '../api';
 
 export function LoginPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const loginMutation = useLogin();
   const [error, setError] = useState<string | null>(null);
+
+  const notice = searchParams.get('expired') ? SESSION_EXPIRED_NOTICE : null;
 
   async function handleLogin(input: LoginInput) {
     setError(null);
@@ -21,5 +24,5 @@ export function LoginPage() {
     }
   }
 
-  return <LoginCard onSubmit={handleLogin} error={error} pending={loginMutation.isPending} />;
+  return <LoginCard onSubmit={handleLogin} error={error} notice={error ? null : notice} pending={loginMutation.isPending} />;
 }
