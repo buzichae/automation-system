@@ -17,7 +17,7 @@ import static com.rocket.portal.security.TestUsers.ORG_2;
 import static com.rocket.portal.security.TestUsers.ORG_CLOSED;
 import static com.rocket.portal.security.TestUsers.admin;
 import static com.rocket.portal.security.TestUsers.areaLeader;
-import static com.rocket.portal.security.TestUsers.assignee;
+import static com.rocket.portal.security.TestUsers.assigneeIn;
 import static com.rocket.portal.security.TestUsers.orgLeader;
 import static com.rocket.portal.security.TestUsers.user;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -77,13 +77,45 @@ class TaskScopePolicyTest {
     }
 
     @Test
-    @DisplayName("담당자는 배정된 과정만 보고, 확인은 못 하며, 폐쇄된 조직 과정은 안 보인다 (17번)")
+    @DisplayName("담당자는 맡은 과정의 내 영역은 보고, 확인은 못 하며, 폐쇄된 조직 과정은 안 보인다 (17번)")
     void assignee_() {
-        CurrentUser assignee = user(ORG_1, assignee());
+        CurrentUser assignee = assigneeIn(ORG_1, false, AREA_1);
 
         assertThat(TaskScopePolicy.access(assignee, new TaskLocation(ORG_1, false, AREA_1, true))).isEqualTo(Access.VIEW);
         assertThat(TaskScopePolicy.access(assignee, new TaskLocation(ORG_1, false, AREA_1, false))).isEqualTo(Access.NONE);
         assertThat(TaskScopePolicy.access(assignee, new TaskLocation(ORG_CLOSED, true, AREA_1, true))).isEqualTo(Access.NONE);
+    }
+
+    @Test
+    @DisplayName("다른 영역 열람 허용(Y) 영역의 담당자: 맡은 과정의 다른 영역 할 일은 보기만 (영역 1·2)")
+    void assigneeCanViewOtherAreas() {
+        CurrentUser area1Assignee = assigneeIn(ORG_1, true, AREA_1);
+        TaskLocation otherArea = new TaskLocation(ORG_1, false, AREA_3, true);
+
+        assertThat(TaskScopePolicy.access(area1Assignee, otherArea)).isEqualTo(Access.VIEW);
+        assertThat(TaskScopePolicy.isMyArea(area1Assignee, otherArea)).as("완료·메모는 내 영역만").isFalse();
+        // 맡지 않은 과정은 Y 여도 안 보인다
+        assertThat(TaskScopePolicy.access(area1Assignee, new TaskLocation(ORG_1, false, AREA_3, false))).isEqualTo(Access.NONE);
+    }
+
+    @Test
+    @DisplayName("다른 영역 열람 불가(N) 영역의 담당자: 맡은 과정이어도 다른 영역 할 일은 안 보인다 (영역 3)")
+    void assigneeCannotViewOtherAreas() {
+        CurrentUser area3Assignee = assigneeIn(ORG_1, false, AREA_3);
+
+        assertThat(TaskScopePolicy.access(area3Assignee, new TaskLocation(ORG_1, false, AREA_3, true))).isEqualTo(Access.VIEW);
+        assertThat(TaskScopePolicy.access(area3Assignee, new TaskLocation(ORG_1, false, AREA_1, true))).isEqualTo(Access.NONE);
+        assertThat(TaskScopePolicy.access(area3Assignee, new TaskLocation(ORG_1, false, AREA_2, true))).isEqualTo(Access.NONE);
+    }
+
+    @Test
+    @DisplayName("소속 영역이 없는 담당자: 맡은 과정이어도 영역이 있는 할 일은 안 보인다")
+    void assigneeWithoutArea() {
+        CurrentUser noArea = assigneeIn(ORG_1, false);
+        TaskLocation area1Task = new TaskLocation(ORG_1, false, AREA_1, true);
+
+        assertThat(TaskScopePolicy.access(noArea, area1Task)).isEqualTo(Access.NONE);
+        assertThat(TaskScopePolicy.isMyArea(noArea, area1Task)).isFalse();
     }
 
     @Test

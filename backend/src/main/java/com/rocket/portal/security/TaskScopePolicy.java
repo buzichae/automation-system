@@ -19,7 +19,10 @@ import java.util.Objects;
  * </pre>
  * - 관리자: 모두 보기·확인
  * - 역할이 여러 개면 가장 넓은 결과 (합집합)
- * - 담당자: 배정된 과정만 보기, 폐쇄된 조직 과정은 안 보임 (17번). 완료·취소 권한은 따로 판정
+ * - 담당자: 맡은 과정만, 폐쇄된 조직 과정은 안 보임 (17번). 그 안에서는 영역별로 (운영 측 추가 답변)
+ *   · 내 영역 할 일 → 보기
+ *   · 다른 영역 할 일 → 내 영역이 「다른 영역 열람 허용」(Y)이면 보기만, 아니면(N) 안 보임
+ *   · 다른 영역 할 일은 완료·메모 불가. 완료·메모 권한은 할 일 API 에서 따로 판정 ({@link #isMyArea})
  */
 public final class TaskScopePolicy {
 
@@ -77,9 +80,18 @@ public final class TaskScopePolicy {
             }
         }
 
-        if (user.hasRole(Role.ASSIGNEE) && task.assignedToMe() && !task.publicOrg()) {
-            result = result.atLeastView();                                 // 17번: 폐쇄된 조직은 담당자에게 안 보임
+        if (user.hasRole(Role.ASSIGNEE) && task.assignedToMe() && !task.publicOrg()   // 17번: 폐쇄된 조직은 담당자에게 안 보임
+                && (isMyArea(user, task) || user.canViewOtherAreas())) {
+            result = result.atLeastView();
         }
         return result;
+    }
+
+    /**
+     * 할 일이 내 영역 업무인지. 담당자는 내 영역 할 일만 완료·메모할 수 있다.
+     * TODO(확인 필요): 영역이 없는 할 일(task.area_id NULL)은 과정 공통 업무로 보고 맡은 담당자 모두의 영역으로 둠
+     */
+    public static boolean isMyArea(CurrentUser user, TaskLocation task) {
+        return task.areaId() == null || user.areaIds().contains(task.areaId());
     }
 }
