@@ -1,0 +1,2 @@
+# 비밀번호가 들어가는 파일은 커밋하지 않는다
+http-client.private.env.json

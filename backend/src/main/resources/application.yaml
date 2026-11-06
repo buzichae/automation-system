@@ -26,13 +26,21 @@ server:
     # 접속 하위 경로 (프록시 뒤에서도 동작하도록 설정값으로)
     context-path: ${BASE_PATH:/portal}
     session:
-      # 미사용 기준 세션 만료 시간 (예: 8h, 12h, 30m)
-      timeout: ${SESSION_TIMEOUT:8h}
+      # 미사용 기준 세션 만료 시간 (질의응답 41번: 마지막 사용 뒤 4시간). 예: 4h, 30m
+      timeout: ${SESSION_TIMEOUT:4h}
       cookie:
         http-only: true
         same-site: lax
         # HTTPS(프록시 뒤 포함)로 운영할 때 true
         secure: ${SESSION_COOKIE_SECURE:false}
+
+auth:
+  # 로그인 방식. 해커톤은 test(시험용 로그인)만 (질의응답 40번)
+  mode: ${AUTH_MODE:test}
+  # 시험용 로그인 공통 비밀번호. 비어 있으면 모든 로그인 거부 (.env 에만, 저장소에 넣지 않음)
+  test-password: ${TEST_LOGIN_PASSWORD:}
+  # 로그인 최대 유지 시간. 계속 사용해도 지나면 다시 로그인 (질의응답 41번: 최대 12시간)
+  session-max-age: ${SESSION_MAX_AGE:12h}
 
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/

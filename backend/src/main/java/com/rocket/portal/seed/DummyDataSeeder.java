@@ -52,10 +52,11 @@ public class DummyDataSeeder {
     private final Path seedRoot;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public DummyDataSeeder(JdbcClient jdbc, CourseSeeder courseSeeder, @Value("${seed.path}") Path seedRoot) {
+    public DummyDataSeeder(JdbcClient jdbc, CourseSeeder courseSeeder, @Value("${seed.path}") String seedRoot) {
         this.jdbc = jdbc;
         this.courseSeeder = courseSeeder;
-        this.seedRoot = seedRoot.toAbsolutePath().normalize();
+        // 문자열로 받아 직접 경로로 바꾼다 (웹 서버가 뜬 상태에서는 Path 변환이 웹 루트 기준이 되어 실패함)
+        this.seedRoot = Path.of(seedRoot).toAbsolutePath().normalize();
     }
 
     @Transactional

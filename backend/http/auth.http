@@ -1,0 +1,160 @@
+# 로그인 API 확인 (IntelliJ HTTP Client)
+#
+# 준비
+#  1. 같은 폴더의 http-client.private.env.json 에 .env 의 TEST_LOGIN_PASSWORD 값을 적습니다. (커밋 안 됨)
+#  2. 더미 데이터가 들어간 DB 로 앱을 실행합니다. (./gradlew seed → ./gradlew bootRun)
+#  3. 오른쪽 위 실행 환경에서 local 을 고르고, 요청 왼쪽 ▶ 를 위에서부터 순서대로 누릅니다.
+#
+# 쿠키(SESSION, XSRF-TOKEN)는 IntelliJ 가 자동으로 저장해서 다음 요청에 보냅니다.
+# 응답의 XSRF-TOKEN 쿠키 값은 save-xsrf.js 가 {{xsrf}} 에 저장해 X-XSRF-TOKEN 헤더로 보냅니다.
+
+
+### 1. 로그인 전 내 정보 → 401 UNAUTHENTICATED (이때 XSRF-TOKEN 쿠키를 받습니다)
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 리더 로그인 (lead01) → 200, 응답 헤더에 Set-Cookie: SESSION=...; HttpOnly; SameSite=Lax
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 내 정보 → 200, lead01 의 역할(조직 단위 1 리더 + 영역 2 리더)
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 4. 로그아웃 → 204
+POST {{baseUrl}}/api/auth/logout
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 5. 로그아웃 후 내 정보 → 401
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 6. 담당자 로그인 (user01) → 200
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 7. 관리자 로그인 (admin01) → 200. 로그인한 채로 다른 사람으로 로그인하면 바뀝니다
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 8. 내 정보 → 200, admin01 (관리자)
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 9. 비활성 계정 (user14) → 403 ACCOUNT_INACTIVE
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user14@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 10. 비밀번호 틀림 → 401 INVALID_CREDENTIALS
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "wrong-password"
+}
+
+> save-xsrf.js
+
+
+### 11. 보안 토큰(X-XSRF-TOKEN) 없이 로그인 → 403 FORBIDDEN
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+
+### 12. 승인 대기 계정 (new01) 로그인 → 200, status: PENDING
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "new01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 13. 승인 대기: 내 정보는 된다 → 200
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 14. 승인 대기: 다른 API 는 안 된다 → 403 ACCOUNT_PENDING
+GET {{baseUrl}}/api/tasks/my
+
+> save-xsrf.js
+
+
+### 15. 처음 보는 이메일 → 200, 승인 대기(PENDING) 계정이 새로 생깁니다 (app_user 테이블에서 확인)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "newcomer@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 16. 로그아웃 → 204
+POST {{baseUrl}}/api/auth/logout
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js

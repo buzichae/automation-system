@@ -4,8 +4,10 @@ import com.rocket.portal.seed.SeedCommandRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 
-@SpringBootApplication
+// 로그인은 auth/ 에서 직접 처리하므로 Spring 기본 사용자(자동 생성 비밀번호)는 만들지 않는다
+@SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class PortalApplication {
 
 	public static void main(String[] args) {
