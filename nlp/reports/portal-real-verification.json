@@ -1,0 +1,2065 @@
+{
+  "schema_version": 1,
+  "started_at": "2026-11-02T04:30:07.070718+00:00",
+  "status": "passed",
+  "scope": "real_model_loopback_http_self_test_not_host_browser_ui_test",
+  "dummy_data_only": true,
+  "checks": [
+    {
+      "name": "fixture.dummy_only",
+      "ok": true
+    },
+    {
+      "name": "runtime.not_source_or_seed",
+      "ok": true
+    },
+    {
+      "name": "runtime.fresh_directory",
+      "ok": true
+    },
+    {
+      "name": "report.outside_runtime",
+      "ok": true
+    },
+    {
+      "name": "cache.outside_runtime",
+      "ok": true
+    },
+    {
+      "name": "cache.outside_source_directories",
+      "ok": true
+    },
+    {
+      "name": "runtime.real_model_loaded",
+      "ok": true
+    },
+    {
+      "name": "health.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "health.http_status",
+      "ok": true
+    },
+    {
+      "name": "health.json_object",
+      "ok": true
+    },
+    {
+      "name": "health.ready",
+      "ok": true
+    },
+    {
+      "name": "demo_users.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "demo_users.http_status",
+      "ok": true
+    },
+    {
+      "name": "demo_users.json_object",
+      "ok": true
+    },
+    {
+      "name": "demo.member_and_admin_available",
+      "ok": true
+    },
+    {
+      "name": "member_login.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "member_login.http_status",
+      "ok": true
+    },
+    {
+      "name": "member_login.json_object",
+      "ok": true
+    },
+    {
+      "name": "admin_login.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "admin_login.http_status",
+      "ok": true
+    },
+    {
+      "name": "admin_login.json_object",
+      "ok": true
+    },
+    {
+      "name": "sessions.independent_cookie_jars",
+      "ok": true
+    },
+    {
+      "name": "member_me.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "member_me.http_status",
+      "ok": true
+    },
+    {
+      "name": "member_me.json_object",
+      "ok": true
+    },
+    {
+      "name": "session.member_role",
+      "ok": true
+    },
+    {
+      "name": "admin_me.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "admin_me.http_status",
+      "ok": true
+    },
+    {
+      "name": "admin_me.json_object",
+      "ok": true
+    },
+    {
+      "name": "session.admin_role",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.question_logged",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.registered_answer",
+      "ok": true
+    },
+    {
+      "name": "seed_annual.correct_source",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.full.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.real_pdf",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.parseable_pdf",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.inline",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.range.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.byte_range",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.invalid_range.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_pdf.invalid_range_416",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.question_logged",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.registered_answer",
+      "ok": true
+    },
+    {
+      "name": "seed_refund.correct_source",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.question_logged",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.document_page_four",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.page.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.page.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.page.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_document_p4.verbatim_grounding",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.question_logged",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_screen.not_yet_team_screen",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.question_logged",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_out_of_scope.no_answer",
+      "ok": true
+    },
+    {
+      "name": "demo.actual_six_scenarios",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.result_shape",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.not_generated",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.privacy_warning",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.no_log_id",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.no_raw_echo",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.no_new_question_log",
+      "ok": true
+    },
+    {
+      "name": "seed_privacy.raw_not_persisted",
+      "ok": true
+    },
+    {
+      "name": "member_denied_knowledge.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "member_denied_knowledge.http_status",
+      "ok": true
+    },
+    {
+      "name": "member_denied_knowledge.json_object",
+      "ok": true
+    },
+    {
+      "name": "member_denied_knowledge.structured_error",
+      "ok": true
+    },
+    {
+      "name": "member_denied_inbox.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "member_denied_inbox.http_status",
+      "ok": true
+    },
+    {
+      "name": "member_denied_inbox.json_object",
+      "ok": true
+    },
+    {
+      "name": "member_denied_inbox.structured_error",
+      "ok": true
+    },
+    {
+      "name": "member_denied_write.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "member_denied_write.http_status",
+      "ok": true
+    },
+    {
+      "name": "member_denied_write.json_object",
+      "ok": true
+    },
+    {
+      "name": "member_denied_write.structured_error",
+      "ok": true
+    },
+    {
+      "name": "business_ask_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "business_ask_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "business_ask_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "business_ask_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "business_documents_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "business_documents_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "business_documents_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "business_documents_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.http_status",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.json_object",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.result_shape",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.not_generated",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "ownership_question.question_logged",
+      "ok": true
+    },
+    {
+      "name": "ownership_feedback_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "ownership_feedback_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "ownership_feedback_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "ownership_feedback_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "ownership_selection_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "ownership_selection_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "ownership_selection_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "ownership_selection_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "unoffered_selection_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "unoffered_selection_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "unoffered_selection_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "unoffered_selection_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "ownership.denied_feedback_unchanged",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.http_status",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.json_object",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.result_shape",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.not_generated",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_before.question_logged",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_inbox.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_inbox.http_status",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_inbox.json_object",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.visible_in_inbox",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.honest_feedback_state",
+      "ok": true
+    },
+    {
+      "name": "text_upload.before.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.before.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.before.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.job_identifier",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.job_state",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.job_state",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.job_state",
+      "ok": true
+    },
+    {
+      "name": "text_upload.job_succeeded",
+      "ok": true
+    },
+    {
+      "name": "text_upload.published_revision",
+      "ok": true
+    },
+    {
+      "name": "text_upload.same_runtime",
+      "ok": true
+    },
+    {
+      "name": "text_upload.same_loaded_model",
+      "ok": true
+    },
+    {
+      "name": "text_upload.member_job_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.member_job_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.member_job_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.member_job_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "text_upload.after.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.after.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.after.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.discovered_one_new_id",
+      "ok": true
+    },
+    {
+      "name": "text_upload.safe_id",
+      "ok": true
+    },
+    {
+      "name": "text_upload.revision_advanced",
+      "ok": true
+    },
+    {
+      "name": "text_upload.status_and_page_count",
+      "ok": true
+    },
+    {
+      "name": "text_upload.page.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "text_upload.page.http_status",
+      "ok": true
+    },
+    {
+      "name": "text_upload.page.json_object",
+      "ok": true
+    },
+    {
+      "name": "text_upload.page_metadata",
+      "ok": true
+    },
+    {
+      "name": "text_upload.pypdf_extracted_real_text",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.full.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.real_pdf",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.parseable_pdf",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.inline",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.range.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.byte_range",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.invalid_range.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "uploaded_pdf.invalid_range_416",
+      "ok": true
+    },
+    {
+      "name": "scope.users.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.users.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.users.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.other_business_member_available",
+      "ok": true
+    },
+    {
+      "name": "scope.other_login.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.other_login.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.other_login.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.pdf_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.pdf_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.pdf_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.pdf_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "scope.page_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.page_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.page_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.page_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "scope.document_list.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.document_list.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.document_list.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.document_not_listed",
+      "ok": true
+    },
+    {
+      "name": "scope.spoofed_business_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scope.spoofed_business_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "scope.spoofed_business_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "scope.spoofed_business_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.before.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.before.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.before.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.job_identifier",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.job_state",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.job_state",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.job_succeeded",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.published_revision",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.same_runtime",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.same_loaded_model",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.member_job_denied.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.member_job_denied.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.member_job_denied.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.member_job_denied.structured_error",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.after.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.after.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.after.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.discovered_one_new_id",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.safe_id",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.revision_advanced",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.status_and_page_count",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.page.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.page.http_status",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.page.json_object",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.page_metadata",
+      "ok": true
+    },
+    {
+      "name": "scan_upload.empty_text",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.upload_available",
+      "ok": true
+    },
+    {
+      "name": "registration.before.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.before.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.before.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.submit.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.submit.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.submit.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.job_identifier",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.job_state",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.job_state",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.job_state",
+      "ok": true
+    },
+    {
+      "name": "registration.job_succeeded",
+      "ok": true
+    },
+    {
+      "name": "registration.published_revision",
+      "ok": true
+    },
+    {
+      "name": "registration.same_runtime",
+      "ok": true
+    },
+    {
+      "name": "registration.same_loaded_model",
+      "ok": true
+    },
+    {
+      "name": "registration.after.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "registration.after.http_status",
+      "ok": true
+    },
+    {
+      "name": "registration.after.json_object",
+      "ok": true
+    },
+    {
+      "name": "registration.one_new_qa",
+      "ok": true
+    },
+    {
+      "name": "registration.safe_qa_id",
+      "ok": true
+    },
+    {
+      "name": "registration.new_intent_created",
+      "ok": true
+    },
+    {
+      "name": "registration.example_added",
+      "ok": true
+    },
+    {
+      "name": "registration.source_and_business",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.http_status",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.json_object",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.result_shape",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.not_generated",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "lifecycle_after.question_logged",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.registered_answer_now_matches",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.new_source_now_matches",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolve.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolve.http_status",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolve.json_object",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolved_inbox.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolved_inbox.http_status",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolved_inbox.json_object",
+      "ok": true
+    },
+    {
+      "name": "lifecycle.resolved_inbox_removed",
+      "ok": true
+    },
+    {
+      "name": "direct_search.uploads_available",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.http_status",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.json_object",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.result_shape",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.not_generated",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "direct_text_search.question_logged",
+      "ok": true
+    },
+    {
+      "name": "direct_search.uploaded_text_retrievable",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.http_status",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.json_object",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.result_shape",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.not_generated",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.real_engine_latency",
+      "ok": true
+    },
+    {
+      "name": "direct_scan_probe.question_logged",
+      "ok": true
+    },
+    {
+      "name": "direct_search.scan_never_a_source",
+      "ok": true
+    },
+    {
+      "name": "direct_search.no_scan_chunks",
+      "ok": true
+    },
+    {
+      "name": "direct_search.text_has_chunks",
+      "ok": true
+    },
+    {
+      "name": "settings.before.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "settings.before.http_status",
+      "ok": true
+    },
+    {
+      "name": "settings.before.json_object",
+      "ok": true
+    },
+    {
+      "name": "settings.submit.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "settings.submit.http_status",
+      "ok": true
+    },
+    {
+      "name": "settings.submit.json_object",
+      "ok": true
+    },
+    {
+      "name": "settings.job_identifier",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "settings.job_state",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.http_status",
+      "ok": true
+    },
+    {
+      "name": "settings.poll.json_object",
+      "ok": true
+    },
+    {
+      "name": "settings.job_state",
+      "ok": true
+    },
+    {
+      "name": "settings.job_succeeded",
+      "ok": true
+    },
+    {
+      "name": "settings.published_revision",
+      "ok": true
+    },
+    {
+      "name": "settings.same_runtime",
+      "ok": true
+    },
+    {
+      "name": "settings.same_loaded_model",
+      "ok": true
+    },
+    {
+      "name": "settings.after.bounded_response",
+      "ok": true
+    },
+    {
+      "name": "settings.after.http_status",
+      "ok": true
+    },
+    {
+      "name": "settings.after.json_object",
+      "ok": true
+    },
+    {
+      "name": "settings.persisted_and_published",
+      "ok": true
+    },
+    {
+      "name": "reopen.full_snapshot_equal",
+      "ok": true
+    },
+    {
+      "name": "reopen.revised_knowledge_survives",
+      "ok": true
+    },
+    {
+      "name": "reopen.uploaded_file_survives",
+      "ok": true
+    },
+    {
+      "name": "final.same_runtime",
+      "ok": true
+    },
+    {
+      "name": "final.same_loaded_model",
+      "ok": true
+    },
+    {
+      "name": "cleanup.server_thread_stopped",
+      "ok": true
+    },
+    {
+      "name": "cleanup.executor_closed",
+      "ok": true
+    },
+    {
+      "name": "seed.five_original_csvs_unchanged",
+      "ok": true
+    }
+  ],
+  "phases": [
+    {
+      "name": "seed_scenario_1",
+      "status": "checked",
+      "elapsed_ms": 3261.48
+    },
+    {
+      "name": "seed_scenario_2",
+      "status": "checked",
+      "elapsed_ms": 81.46
+    },
+    {
+      "name": "seed_scenario_3",
+      "status": "checked",
+      "elapsed_ms": 93.21
+    },
+    {
+      "name": "seed_scenario_4",
+      "status": "checked",
+      "elapsed_ms": 67.89
+    },
+    {
+      "name": "seed_scenario_5",
+      "status": "checked",
+      "elapsed_ms": 82.52
+    },
+    {
+      "name": "seed_scenario_6",
+      "status": "checked",
+      "elapsed_ms": 20.28
+    },
+    {
+      "name": "access_and_ownership",
+      "status": "checked",
+      "elapsed_ms": 99.66
+    },
+    {
+      "name": "lifecycle_before_registration",
+      "status": "checked",
+      "elapsed_ms": 78.66
+    },
+    {
+      "name": "real_text_pdf_upload",
+      "status": "checked",
+      "elapsed_ms": 637.35
+    },
+    {
+      "name": "blank_pdf_upload",
+      "status": "checked",
+      "elapsed_ms": 314.64
+    },
+    {
+      "name": "new_qa_registration",
+      "status": "checked",
+      "elapsed_ms": 585.65
+    },
+    {
+      "name": "direct_document_search",
+      "status": "checked",
+      "elapsed_ms": 117.04
+    },
+    {
+      "name": "settings_and_reopen",
+      "status": "checked",
+      "elapsed_ms": 263.95
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario": "seed_annual",
+      "initial_kind": "answer",
+      "final_kind": "answer",
+      "selection_used": [],
+      "engine_elapsed_ms": 53.53
+    },
+    {
+      "scenario": "seed_refund",
+      "initial_kind": "answer",
+      "final_kind": "answer",
+      "selection_used": [],
+      "engine_elapsed_ms": 46.36
+    },
+    {
+      "scenario": "seed_document_p4",
+      "initial_kind": "answer",
+      "final_kind": "answer",
+      "selection_used": [],
+      "engine_elapsed_ms": 44.55
+    },
+    {
+      "scenario": "seed_screen",
+      "initial_kind": "screen",
+      "final_kind": "screen",
+      "selection_used": [],
+      "engine_elapsed_ms": 42.8
+    },
+    {
+      "scenario": "seed_out_of_scope",
+      "initial_kind": "no_answer",
+      "final_kind": "no_answer",
+      "selection_used": [],
+      "engine_elapsed_ms": 45.13
+    },
+    {
+      "scenario": "seed_privacy",
+      "initial_kind": "privacy_warning",
+      "final_kind": "privacy_warning",
+      "selection_used": [],
+      "engine_elapsed_ms": 0
+    },
+    {
+      "scenario": "lifecycle_after",
+      "initial_kind": "answer",
+      "final_kind": "answer",
+      "selection_used": [],
+      "engine_elapsed_ms": 60.24
+    }
+  ],
+  "jobs": [
+    {
+      "operation": "text_upload",
+      "observed_states": [
+        "running",
+        "done"
+      ],
+      "final_state": "done",
+      "elapsed_ms": 423.63
+    },
+    {
+      "operation": "scan_upload",
+      "observed_states": [
+        "running",
+        "done"
+      ],
+      "final_state": "done",
+      "elapsed_ms": 230.97
+    },
+    {
+      "operation": "registration",
+      "observed_states": [
+        "running",
+        "done"
+      ],
+      "final_state": "done",
+      "elapsed_ms": 423.16
+    },
+    {
+      "operation": "settings",
+      "observed_states": [
+        "running",
+        "done"
+      ],
+      "final_state": "done",
+      "elapsed_ms": 217.46
+    }
+  ],
+  "http": [
+    {
+      "operation": "health",
+      "status": 200,
+      "elapsed_ms": 16.77
+    },
+    {
+      "operation": "demo_users",
+      "status": 200,
+      "elapsed_ms": 9.92
+    },
+    {
+      "operation": "member_login",
+      "status": 200,
+      "elapsed_ms": 4.89
+    },
+    {
+      "operation": "admin_login",
+      "status": 200,
+      "elapsed_ms": 3.01
+    },
+    {
+      "operation": "member_me",
+      "status": 200,
+      "elapsed_ms": 3.43
+    },
+    {
+      "operation": "admin_me",
+      "status": 200,
+      "elapsed_ms": 3.87
+    },
+    {
+      "operation": "seed_annual",
+      "status": 200,
+      "elapsed_ms": 91.24
+    },
+    {
+      "operation": "seed_annual.knowledge",
+      "status": 200,
+      "elapsed_ms": 10.42
+    },
+    {
+      "operation": "seed_pdf.full",
+      "status": 200,
+      "elapsed_ms": 98.71
+    },
+    {
+      "operation": "seed_pdf.range",
+      "status": 206,
+      "elapsed_ms": 10.64
+    },
+    {
+      "operation": "seed_pdf.invalid_range",
+      "status": 416,
+      "elapsed_ms": 10.48
+    },
+    {
+      "operation": "seed_refund",
+      "status": 200,
+      "elapsed_ms": 64.95
+    },
+    {
+      "operation": "seed_refund.knowledge",
+      "status": 200,
+      "elapsed_ms": 15.33
+    },
+    {
+      "operation": "seed_document_p4",
+      "status": 200,
+      "elapsed_ms": 83.03
+    },
+    {
+      "operation": "seed_document_p4.knowledge",
+      "status": 200,
+      "elapsed_ms": 5.59
+    },
+    {
+      "operation": "seed_document_p4.page",
+      "status": 200,
+      "elapsed_ms": 3.23
+    },
+    {
+      "operation": "seed_screen",
+      "status": 200,
+      "elapsed_ms": 60.0
+    },
+    {
+      "operation": "seed_screen.knowledge",
+      "status": 200,
+      "elapsed_ms": 6.36
+    },
+    {
+      "operation": "seed_out_of_scope",
+      "status": 200,
+      "elapsed_ms": 61.49
+    },
+    {
+      "operation": "seed_out_of_scope.knowledge",
+      "status": 200,
+      "elapsed_ms": 19.51
+    },
+    {
+      "operation": "seed_privacy",
+      "status": 200,
+      "elapsed_ms": 3.68
+    },
+    {
+      "operation": "seed_privacy.knowledge",
+      "status": 200,
+      "elapsed_ms": 4.97
+    },
+    {
+      "operation": "member_denied_knowledge",
+      "status": 403,
+      "elapsed_ms": 3.48
+    },
+    {
+      "operation": "member_denied_inbox",
+      "status": 403,
+      "elapsed_ms": 3.4
+    },
+    {
+      "operation": "member_denied_write",
+      "status": 403,
+      "elapsed_ms": 2.6
+    },
+    {
+      "operation": "business_ask_denied",
+      "status": 403,
+      "elapsed_ms": 3.14
+    },
+    {
+      "operation": "business_documents_denied",
+      "status": 403,
+      "elapsed_ms": 3.09
+    },
+    {
+      "operation": "ownership_question",
+      "status": 200,
+      "elapsed_ms": 61.01
+    },
+    {
+      "operation": "ownership_feedback_denied",
+      "status": 404,
+      "elapsed_ms": 8.14
+    },
+    {
+      "operation": "ownership_selection_denied",
+      "status": 404,
+      "elapsed_ms": 5.79
+    },
+    {
+      "operation": "unoffered_selection_denied",
+      "status": 403,
+      "elapsed_ms": 5.95
+    },
+    {
+      "operation": "lifecycle_before",
+      "status": 200,
+      "elapsed_ms": 70.65
+    },
+    {
+      "operation": "lifecycle_inbox",
+      "status": 200,
+      "elapsed_ms": 7.62
+    },
+    {
+      "operation": "text_upload.before",
+      "status": 200,
+      "elapsed_ms": 6.13
+    },
+    {
+      "operation": "text_upload",
+      "status": 202,
+      "elapsed_ms": 26.73
+    },
+    {
+      "operation": "text_upload.poll",
+      "status": 200,
+      "elapsed_ms": 4.21
+    },
+    {
+      "operation": "text_upload.poll",
+      "status": 200,
+      "elapsed_ms": 3.97
+    },
+    {
+      "operation": "text_upload.poll",
+      "status": 200,
+      "elapsed_ms": 5.19
+    },
+    {
+      "operation": "text_upload.member_job_denied",
+      "status": 404,
+      "elapsed_ms": 29.75
+    },
+    {
+      "operation": "text_upload.after",
+      "status": 200,
+      "elapsed_ms": 7.8
+    },
+    {
+      "operation": "text_upload.page",
+      "status": 200,
+      "elapsed_ms": 6.19
+    },
+    {
+      "operation": "uploaded_pdf.full",
+      "status": 200,
+      "elapsed_ms": 20.14
+    },
+    {
+      "operation": "uploaded_pdf.range",
+      "status": 206,
+      "elapsed_ms": 15.05
+    },
+    {
+      "operation": "uploaded_pdf.invalid_range",
+      "status": 416,
+      "elapsed_ms": 14.19
+    },
+    {
+      "operation": "scope.users",
+      "status": 200,
+      "elapsed_ms": 4.03
+    },
+    {
+      "operation": "scope.other_login",
+      "status": 200,
+      "elapsed_ms": 3.62
+    },
+    {
+      "operation": "scope.pdf_denied",
+      "status": 404,
+      "elapsed_ms": 2.54
+    },
+    {
+      "operation": "scope.page_denied",
+      "status": 404,
+      "elapsed_ms": 3.78
+    },
+    {
+      "operation": "scope.document_list",
+      "status": 200,
+      "elapsed_ms": 3.0
+    },
+    {
+      "operation": "scope.spoofed_business_denied",
+      "status": 403,
+      "elapsed_ms": 21.02
+    },
+    {
+      "operation": "scan_upload.before",
+      "status": 200,
+      "elapsed_ms": 6.25
+    },
+    {
+      "operation": "scan_upload",
+      "status": 202,
+      "elapsed_ms": 23.39
+    },
+    {
+      "operation": "scan_upload.poll",
+      "status": 200,
+      "elapsed_ms": 3.46
+    },
+    {
+      "operation": "scan_upload.poll",
+      "status": 200,
+      "elapsed_ms": 21.42
+    },
+    {
+      "operation": "scan_upload.member_job_denied",
+      "status": 404,
+      "elapsed_ms": 25.05
+    },
+    {
+      "operation": "scan_upload.after",
+      "status": 200,
+      "elapsed_ms": 19.61
+    },
+    {
+      "operation": "scan_upload.page",
+      "status": 200,
+      "elapsed_ms": 7.07
+    },
+    {
+      "operation": "registration.before",
+      "status": 200,
+      "elapsed_ms": 9.8
+    },
+    {
+      "operation": "registration.submit",
+      "status": 202,
+      "elapsed_ms": 18.02
+    },
+    {
+      "operation": "registration.poll",
+      "status": 200,
+      "elapsed_ms": 5.89
+    },
+    {
+      "operation": "registration.poll",
+      "status": 200,
+      "elapsed_ms": 5.1
+    },
+    {
+      "operation": "registration.poll",
+      "status": 200,
+      "elapsed_ms": 4.98
+    },
+    {
+      "operation": "registration.after",
+      "status": 200,
+      "elapsed_ms": 15.44
+    },
+    {
+      "operation": "lifecycle_after",
+      "status": 200,
+      "elapsed_ms": 76.86
+    },
+    {
+      "operation": "lifecycle.resolve",
+      "status": 200,
+      "elapsed_ms": 31.19
+    },
+    {
+      "operation": "lifecycle.resolved_inbox",
+      "status": 200,
+      "elapsed_ms": 8.88
+    },
+    {
+      "operation": "direct_text_search",
+      "status": 200,
+      "elapsed_ms": 58.28
+    },
+    {
+      "operation": "direct_scan_probe",
+      "status": 200,
+      "elapsed_ms": 58.5
+    },
+    {
+      "operation": "settings.before",
+      "status": 200,
+      "elapsed_ms": 5.7
+    },
+    {
+      "operation": "settings.submit",
+      "status": 202,
+      "elapsed_ms": 6.14
+    },
+    {
+      "operation": "settings.poll",
+      "status": 200,
+      "elapsed_ms": 5.2
+    },
+    {
+      "operation": "settings.poll",
+      "status": 200,
+      "elapsed_ms": 5.7
+    },
+    {
+      "operation": "settings.after",
+      "status": 200,
+      "elapsed_ms": 9.8
+    }
+  ],
+  "observations": [
+    "Unavailable seed screen is not a completed team-screen integration.",
+    "Latency values are actual observed HTTP, engine, and job times; no accuracy score or completion percentage is inferred.",
+    "Only the new fictitious lifecycle question is registered as an example; official evaluation questions are never added to references."
+  ],
+  "runtime": {
+    "class": "SemanticRuntime",
+    "allow_download": false,
+    "startup_elapsed_ms": 179525.75,
+    "initial_revision": 1,
+    "final_revision": 5,
+    "model_object_reused": true
+  },
+  "seed_csv_sha256_before": {
+    "documents.csv": "8f4429a8b7aa150ce6375580efd572e37f24aa1f1f8226a6256993e10552846e",
+    "eval_questions.csv": "170d1b9dbba169d760c60a3836844209e1fee59e359070462478f99761391991",
+    "intents.csv": "eee76d5eb7c68cbe9d55b1dce6ee1031b23db63b16138c7ac4f62ed3a93e26c6",
+    "intent_examples.csv": "d077687b77fca47f00293158c5b9c9a6c9f2bc8a09ae774d7d3bfa442b5548c0",
+    "qa.csv": "3ed189177f28e0b537c628f18bf029e7298bfd357bd045d9bfbc9048b16efabe"
+  },
+  "lifecycle": {
+    "initial_kind": "no_answer",
+    "feedback_sent": false,
+    "initial_no_answer": true,
+    "final_initial_kind": "answer",
+    "final_kind": "answer"
+  },
+  "seed_csv_sha256_after": {
+    "documents.csv": "8f4429a8b7aa150ce6375580efd572e37f24aa1f1f8226a6256993e10552846e",
+    "eval_questions.csv": "170d1b9dbba169d760c60a3836844209e1fee59e359070462478f99761391991",
+    "intents.csv": "eee76d5eb7c68cbe9d55b1dce6ee1031b23db63b16138c7ac4f62ed3a93e26c6",
+    "intent_examples.csv": "d077687b77fca47f00293158c5b9c9a6c9f2bc8a09ae774d7d3bfa442b5548c0",
+    "qa.csv": "3ed189177f28e0b537c628f18bf029e7298bfd357bd045d9bfbc9048b16efabe"
+  },
+  "failed_checks": [],
+  "finished_at": "2026-11-02T04:33:13.652868+00:00",
+  "elapsed_ms": 186582.07
+}

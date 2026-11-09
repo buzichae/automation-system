@@ -9,3 +9,8 @@ dist/
 .env.*
 !.env.example
 .test-work-*/
+
+var/
+runtime-data/
+.env.portal
+*.log

@@ -1,0 +1,83 @@
+{
+  "captured_at": "2026-11-02T05:04:21.923Z",
+  "method": "Manual browser interaction with the actual local embedding service",
+  "test_data": "Synthetic seed data and synthetic new-policy fixture only",
+  "not_an_accuracy_benchmark": true,
+  "cases": [
+    {
+      "case": "registered answer and PDF viewing",
+      "status": "passed"
+    },
+    {
+      "case": "PDF passage search with page source",
+      "status": "passed"
+    },
+    {
+      "case": "three ambiguity candidates and selected answer",
+      "status": "passed"
+    },
+    {
+      "case": "unknown question and feedback submission",
+      "status": "passed"
+    },
+    {
+      "case": "admin sees pending question",
+      "status": "passed"
+    },
+    {
+      "case": "admin uploads PDF and publishes index",
+      "status": "passed",
+      "documents_before": 4,
+      "documents_after": 5
+    },
+    {
+      "case": "admin registers QA, new intent, and example atomically",
+      "status": "passed",
+      "qa_before": 14,
+      "qa_after": 15
+    },
+    {
+      "case": "same question receives new grounded answer",
+      "status": "passed"
+    },
+    {
+      "case": "admin marks resolved question handled",
+      "status": "passed",
+      "pending_before": 1,
+      "pending_after": 0
+    },
+    {
+      "case": "member1 receives newly registered business1 answer",
+      "status": "passed"
+    },
+    {
+      "case": "member2 cannot see newly registered business1 PDF in document list",
+      "status": "passed"
+    },
+    {
+      "case": "member has no knowledge-management tab",
+      "status": "passed"
+    },
+    {
+      "case": "privacy warning and raw-input clearing",
+      "status": "passed"
+    },
+    {
+      "case": "restored session matches test-account chooser",
+      "status": "passed"
+    },
+    {
+      "case": "mobile layout",
+      "status": "passed",
+      "viewport_width": 390,
+      "document_width": 375,
+      "viewport_height": 844
+    }
+  ],
+  "limits": [
+    "Demo identities, not Google sign-in",
+    "Not a full team-portal integration test",
+    "Docker execution and operating Mac performance not exercised",
+    "Retrieval quality and no-answer thresholds still need independent evaluation"
+  ]
+}

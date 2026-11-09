@@ -1,6 +1,8 @@
 # 실행·배포·백업 설정
 
 - [보안 점검 결과와 후속 검수표](SECURITY_REVIEW.md): 2026-11-03 운영 기반 1차 점검. 전체 서비스 보안 통과를 의미하지 않습니다.
+- [장비 이전 절차서](MIGRATION_GUIDE.md): 현재 DB 기준 초안, 전체 서비스/운영 Mac 이전은 미검증.
+- [데이터 보존 업데이트 절차](UPGRADE_GUIDE.md): 백업·적용·확인·실패 시 복귀 순서, 실제 운영 업데이트는 미실행.
 
 - 담당자: 미정
 - 기술 스택: Docker Compose, PostgreSQL 16 + pgvector
@@ -43,7 +45,7 @@ pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 
 
 ## CI
 
-`.github/workflows/ci.yml`은 모든 push와 PR에서 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다.
+`.github/workflows/ci.yml`은 모든 push와 PR에서 운영 측 Linux ARM64 러너(`self-hosted`, `linux`, `itlab`)로 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다.
 
 - Frontend: Node.js 22에서 잠금 파일 기반 설치, lint, 운영 빌드, `npm audit` 실행. high 이상 취약점 또는 검사 오류가 있으면 실패합니다.
 - NLP: Python 3.13에서 데이터 검증, 기존 오프라인 단위 테스트, Python 패키지 빌드. 모델 다운로드와 임베딩 성능 평가는 포함하지 않습니다.
@@ -147,11 +149,17 @@ pwsh -NoProfile -File infra/scripts/register-disk-alert-task.ps1
 
 2026-11-03 현재 Windows PC에 등록 후 시험 실행한 결과 종료 코드 0과 기준 미만 미전송 로그를 확인했습니다. 작업 스케줄러 등록은 각 PC에서 별도로 수행해야 합니다.
 
-### 운영 스크립트 CI 검사
+### 운영 스크립트 검사
 
-CI에 Linux Shell 문법 검사와 Windows PowerShell 문법/디스크 검사 테스트를 추가했습니다. 디스크 테스트는 용량 조회를 예시 값으로 대체해 79%(정상), 80%(경계값 경고), 100%(경고), 없는 경로(오류)를 확인합니다. Slack 전송, 작업 스케줄러 등록, 실제 디스크 용량 변경은 수행하지 않습니다.
+CI는 Linux Shell 문법과 Unix 디스크 경고를 검사합니다. Windows 전용 스크립트를 변경했다면 저장소 루트에서 PowerShell 7로 다음 검사를 실행합니다. 디스크 테스트는 용량 조회를 예시 값으로 대체해 79%(정상), 80%(경계값 경고), 100%(경고), 없는 경로(오류)를 확인합니다. Slack 전송, 작업 스케줄러 등록, 실제 디스크 용량 변경은 수행하지 않습니다.
 
 ```powershell
+Get-ChildItem infra -Recurse -Filter *.ps1 | ForEach-Object {
+    $tokens = $null
+    $parseErrors = $null
+    [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors)
+    if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
+}
 pwsh -NoProfile -File infra/tests/test-disk-usage.ps1
 ```
 

@@ -1,0 +1,39 @@
+spring:
+  application:
+    name: portal
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:portal}
+    username: ${DB_USER:portal}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  session:
+    jdbc:
+      # 세션 테이블은 Flyway(V2__spring_session.sql)로만 관리한다
+      initialize-schema: never
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    # 접속 하위 경로 (프록시 뒤에서도 동작하도록 설정값으로)
+    context-path: ${BASE_PATH:/portal}
+    session:
+      # 미사용 기준 세션 만료 시간 (예: 8h, 12h, 30m)
+      timeout: ${SESSION_TIMEOUT:8h}
+      cookie:
+        http-only: true
+        same-site: lax
+        # HTTPS(프록시 뒤 포함)로 운영할 때 true
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+seed:
+  # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
+  path: ${SEED_PATH:../seed}

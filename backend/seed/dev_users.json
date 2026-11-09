@@ -1,0 +1,44 @@
+{
+  "users": [
+    {
+      "key": "synthetic-admin",
+      "name": "개발 전용 관리자",
+      "role": "admin",
+      "businesses": [
+        "사업 1",
+        "사업 2"
+      ]
+    },
+    {
+      "key": "synthetic-leader",
+      "name": "개발 전용 리더",
+      "role": "leader",
+      "businesses": [
+        "사업 1"
+      ]
+    },
+    {
+      "key": "synthetic-member",
+      "name": "개발 전용 구성원",
+      "role": "member",
+      "businesses": [
+        "사업 1"
+      ]
+    },
+    {
+      "key": "synthetic-pending",
+      "name": "개발 전용 승인 대기자",
+      "role": "member",
+      "status": "pending",
+      "businesses": []
+    },
+    {
+      "key": "synthetic-member-2",
+      "name": "개발 전용 구성원 2",
+      "role": "member",
+      "businesses": [
+        "사업 2"
+      ]
+    }
+  ]
+}

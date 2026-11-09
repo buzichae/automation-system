@@ -4,16 +4,22 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "it-lab-nlp-starter"
-version = "0.1.0"
-description = "Local intent classification and reproducible evaluation baseline"
+version = "0.2.0"
+description = "Local portal question-answer retrieval, document search and evaluation"
 requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
 embedding = ["sentence-transformers>=3,<6", "numpy>=1.26,<3"]
+pdf = ["pypdf==6.21.4"]
+test = ["numpy>=1.26,<3", "pypdf==6.21.4"]
 
 [project.scripts]
 portal-nlp = "portal_nlp.cli:main"
+portal-ask = "portal_nlp.web_server:main"
 
 [tool.setuptools.packages.find]
 include = ["portal_nlp*"]
+
+[tool.setuptools.package-data]
+portal_nlp = ["web/*.html", "web/*.js", "web/*.css"]
