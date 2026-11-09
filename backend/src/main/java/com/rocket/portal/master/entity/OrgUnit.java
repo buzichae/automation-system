@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 조직 단위 (org_unit). 지금은 이름 조회용으로 필요한 컬럼만 둔다.
- * TODO(기준 정보 API): GET /api/org-units, 전체 공개(is_public) 범위 판정을 만들 때 나머지 컬럼 추가
+ * 조직 단위 (org_unit) = 과정을 맡는 팀 (질의응답 3번). 목록은 GET /api/org-units.
+ * TODO(기준 정보 API): 관리자 등록·수정(POST·PATCH /api/admin/org-units)을 만들 때 변경 메서드 추가
  */
 @Entity
 @Table(name = "org_unit")
@@ -29,4 +29,11 @@ public class OrgUnit {
 
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
+
+    @Column(name = "is_active", nullable = false)
+    private boolean active;
+
+    /** 전체 공개(폐쇄된 조직). 모든 리더·관리자에게 보이고 확인까지 가능, 담당자에게는 안 보임 (질의응답 10·15·17번) */
+    @Column(name = "is_public", nullable = false)
+    private boolean publicOrg;
 }

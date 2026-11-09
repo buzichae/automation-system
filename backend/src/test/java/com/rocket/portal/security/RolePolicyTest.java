@@ -4,8 +4,11 @@ import com.rocket.portal.common.exception.BusinessException;
 import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.user.entity.Role;
 import com.rocket.portal.user.entity.ScopeType;
+import com.rocket.portal.user.entity.UserStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static com.rocket.portal.security.TestUsers.AREA_2;
 import static com.rocket.portal.security.TestUsers.ORG_1;
@@ -15,6 +18,7 @@ import static com.rocket.portal.security.TestUsers.areaLeader;
 import static com.rocket.portal.security.TestUsers.assignee;
 import static com.rocket.portal.security.TestUsers.orgLeader;
 import static com.rocket.portal.security.TestUsers.user;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -85,9 +89,11 @@ class RolePolicyTest {
     }
 
     @Test
-    @DisplayName("12번: 관리자 역할은 관리자만 줄 수 있다")
+    @DisplayName("12번: 관리자 역할은 관리자만 줄 수 있다 (리더는 403 ROLE_NOT_ALLOWED)")
     void grantAdmin() {
         assertDenied(() -> RolePolicy.requireCanGrant(org1Leader, ORG_1, Role.ADMIN, ScopeType.ALL, null),
+                ErrorCode.ROLE_NOT_ALLOWED);
+        assertDenied(() -> RolePolicy.requireCanGrant(user(ORG_1, assignee()), ORG_1, Role.ADMIN, ScopeType.ALL, null),
                 ErrorCode.FORBIDDEN);
         assertThatCode(() -> RolePolicy.requireCanGrant(user(null, admin()), ORG_2, Role.ADMIN, ScopeType.ALL, null))
                 .doesNotThrowAnyException();
@@ -119,5 +125,47 @@ class RolePolicyTest {
             assertDenied(() -> RolePolicy.requireCanApprove(u, ORG_1), ErrorCode.FORBIDDEN);
             assertDenied(() -> RolePolicy.requireCanGrant(u, ORG_1, Role.ASSIGNEE, null, null), ErrorCode.FORBIDDEN);
         }
+    }
+
+    @Test
+    @DisplayName("역할 교체: 조직 단위 1 리더는 조직 단위 1 소속 담당자를 조직 단위 1 리더로 바꿀 수 있다")
+    void replaceOwnOrg() {
+        assertThatCode(() -> RolePolicy.requireCanReplaceRoles(org1Leader, ORG_1,
+                List.of(assignee()), List.of(orgLeader(ORG_1)))).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("역할 교체: 리더는 다른 조직 단위 소속 사용자는 바꿀 수 없다 (바꾸는 줄이 없어도)")
+    void replaceOtherOrg() {
+        assertDenied(() -> RolePolicy.requireCanReplaceRoles(org1Leader, ORG_2,
+                List.of(assignee()), List.of(assignee())), ErrorCode.OUT_OF_SCOPE);
+    }
+
+    @Test
+    @DisplayName("역할 교체: 리더는 관리자 역할이나 영역 리더 역할을 뺄 수 없다, 그대로 두는 것은 괜찮다")
+    void replaceCannotRemoveHigherRoles() {
+        assertDenied(() -> RolePolicy.requireCanReplaceRoles(org1Leader, ORG_1,
+                List.of(admin()), List.of()), ErrorCode.ROLE_NOT_ALLOWED);
+        assertDenied(() -> RolePolicy.requireCanReplaceRoles(org1Leader, ORG_1,
+                List.of(areaLeader(AREA_2)), List.of()), ErrorCode.OUT_OF_SCOPE);
+        assertThatCode(() -> RolePolicy.requireCanReplaceRoles(org1Leader, ORG_1,
+                List.of(areaLeader(AREA_2)), List.of(areaLeader(AREA_2), assignee()))).doesNotThrowAnyException();
+    }
+
+    @Test
+    @DisplayName("사용자 목록: 관리자는 모든 상태, 리더는 승인 대기만, 담당자는 불가")
+    void listUsers() {
+        assertThat(RolePolicy.requireCanListUsers(user(null, admin()), null)).isNull();
+        assertThat(RolePolicy.requireCanListUsers(user(null, admin()), UserStatus.ACTIVE)).isEqualTo(UserStatus.ACTIVE);
+        assertThat(RolePolicy.requireCanListUsers(org1Leader, null)).isEqualTo(UserStatus.PENDING);
+        assertDenied(() -> RolePolicy.requireCanListUsers(org1Leader, UserStatus.INACTIVE), ErrorCode.FORBIDDEN);
+        assertDenied(() -> RolePolicy.requireCanListUsers(user(ORG_1, assignee()), null), ErrorCode.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("역할 교체: 관리자는 어느 조직 단위든 바꿀 수 있다")
+    void adminReplacesAnything() {
+        assertThatCode(() -> RolePolicy.requireCanReplaceRoles(user(null, admin()), ORG_2,
+                List.of(orgLeader(ORG_2)), List.of(admin(), areaLeader(AREA_2)))).doesNotThrowAnyException();
     }
 }

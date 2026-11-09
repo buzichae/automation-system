@@ -1,0 +1,185 @@
+# 가입 승인·역할 부여 API 확인 (IntelliJ HTTP Client)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 사용자 ID 는 시드 users.csv 순서입니다: admin01=1, lead01=2, user01=6, new01=20(승인 대기), new02=21(승인 대기)
+# 시드를 넣은 직후 기준이라, 한 번 승인한 뒤 다시 확인하려면 ./gradlew reseed 로 되돌리세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 리더 로그인 (lead01: 조직 단위 1 리더 + 영역 2 리더)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 2-1. 조직 단위 목록 (승인 화면 드롭다운용) → 200, order 순
+GET {{baseUrl}}/api/org-units
+
+> save-xsrf.js
+
+
+### 2-2. 영역 목록 → 200, canViewOtherAreas·delegationEnabled 포함
+GET {{baseUrl}}/api/areas
+
+> save-xsrf.js
+
+
+### 2-3. 리더의 사용자 목록 → 승인 대기만 (new01, new02)
+GET {{baseUrl}}/api/admin/users
+
+> save-xsrf.js
+
+
+### 2-4. 리더가 활성 사용자 목록 요청 → 403 FORBIDDEN 「승인 대기 목록만 볼 수 있습니다.」
+GET {{baseUrl}}/api/admin/users?status=ACTIVE
+
+> save-xsrf.js
+
+
+### 3. 리더가 다른 조직 단위 소속으로 승인 → 403 OUT_OF_SCOPE (질의응답 12번)
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "orgUnit": "조직 단위 2",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 4. 리더가 관리자 역할 지정 → 403 ROLE_NOT_ALLOWED
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "orgUnit": "조직 단위 1",
+  "roles": [{ "role": "ADMIN", "scopeType": "ALL", "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 5. 리더가 자기 조직 단위 소속 담당자로 승인 → 200, linkedCourseCount = 같은 이메일로 연결된 과정 담당 자리 수
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "orgUnit": "조직 단위 1",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 6. 같은 사용자를 다시 승인 → 409 USER_NOT_PENDING
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "orgUnit": "조직 단위 1",
+  "roles": [{ "role": "ASSIGNEE" }]
+}
+
+> save-xsrf.js
+
+
+### 7. 리더가 자기 조직 단위 담당자(user01)에게 조직 단위 1 리더 역할 추가 → 200
+PUT {{baseUrl}}/api/admin/users/6/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": [
+    { "role": "ASSIGNEE", "scopeType": null, "scopeValue": null },
+    { "role": "LEADER", "scopeType": "ORG_UNIT", "scopeValue": "조직 단위 1" }
+  ]
+}
+
+> save-xsrf.js
+
+
+### 8. 리더가 관리자(admin01) 역할 변경 → 403 OUT_OF_SCOPE
+PUT {{baseUrl}}/api/admin/users/1/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": []
+}
+
+> save-xsrf.js
+
+
+### 9. 관리자 로그인 (admin01)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 10. 관리자는 다른 조직 단위로도 승인 (new02 → 조직 단위 2 리더) → 200
+POST {{baseUrl}}/api/admin/users/21/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "orgUnit": "조직 단위 2",
+  "roles": [{ "role": "LEADER", "scopeType": "ORG_UNIT", "scopeValue": "조직 단위 2" }]
+}
+
+> save-xsrf.js
+
+
+### 10-1. 관리자의 사용자 목록: 이름·이메일 검색, 페이지 → { items, page, size, total }
+GET {{baseUrl}}/api/admin/users?q=user&page=1&size=5
+
+> save-xsrf.js
+
+
+### 10-2. 가입 거절 (비활성) — 앞에서 new01·new02 를 승인했다면 409 USER_NOT_PENDING, reseed 직후면 200
+POST {{baseUrl}}/api/admin/users/21/reject
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "reason": "외부 인원"
+}
+
+> save-xsrf.js
+
+
+### 11. 마지막 관리자가 자기 관리자 역할 빼기 → 422 LAST_ADMIN
+PUT {{baseUrl}}/api/admin/users/1/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": []
+}
+
+> save-xsrf.js

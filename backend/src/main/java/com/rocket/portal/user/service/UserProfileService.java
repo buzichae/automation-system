@@ -37,19 +37,38 @@ public class UserProfileService {
     public UserResponse profile(Long userId) {
         AppUser user = users.findById(userId)
                 .orElseThrow(() -> new IllegalStateException("사용자가 없습니다: " + userId));
-        List<UserRole> userRoles = roles.findByUserIdOrderById(userId);
+        return profiles(List.of(user)).getFirst();
+    }
+
+    /**
+     * 여러 사용자를 한 번에 (목록 화면). 역할·조직 단위·영역을 사용자 수와 관계없이 쿼리 몇 번으로 읽는다 (N+1 방지).
+     * 결과는 넘긴 순서 그대로.
+     */
+    @Transactional(readOnly = true)
+    public List<UserResponse> profiles(List<AppUser> list) {
+        if (list.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<UserRole>> rolesByUser = roles.findByUserIdInOrderById(
+                        list.stream().map(AppUser::getId).toList()).stream()
+                .collect(Collectors.groupingBy(UserRole::getUserId));
 
         // 이름이 필요한 ID 를 모아 한 번에 읽는다
         Set<Long> orgUnitIds = new HashSet<>();
-        Set<Long> areaIds = new HashSet<>(user.getAreaIds());
-        if (user.getOrgUnitId() != null) {
-            orgUnitIds.add(user.getOrgUnitId());
+        Set<Long> areaIds = new HashSet<>();
+        for (AppUser user : list) {
+            areaIds.addAll(user.getAreaIds());
+            if (user.getOrgUnitId() != null) {
+                orgUnitIds.add(user.getOrgUnitId());
+            }
         }
-        for (UserRole r : userRoles) {
-            if (r.getScopeType() == ScopeType.ORG_UNIT && r.getScopeValue() != null) {
-                orgUnitIds.add(r.getScopeValue());
-            } else if (r.getScopeType() == ScopeType.AREA && r.getScopeValue() != null) {
-                areaIds.add(r.getScopeValue());
+        for (List<UserRole> userRoles : rolesByUser.values()) {
+            for (UserRole r : userRoles) {
+                if (r.getScopeType() == ScopeType.ORG_UNIT && r.getScopeValue() != null) {
+                    orgUnitIds.add(r.getScopeValue());
+                } else if (r.getScopeType() == ScopeType.AREA && r.getScopeValue() != null) {
+                    areaIds.add(r.getScopeValue());
+                }
             }
         }
         Map<Long, OrgUnit> orgUnitById = orgUnits.findAllById(orgUnitIds).stream()
@@ -57,6 +76,13 @@ public class UserProfileService {
         Map<Long, Area> areaById = areas.findAllById(areaIds).stream()
                 .collect(Collectors.toMap(Area::getId, Function.identity()));
 
+        return list.stream()
+                .map(u -> toResponse(u, rolesByUser.getOrDefault(u.getId(), List.of()), orgUnitById, areaById))
+                .toList();
+    }
+
+    private static UserResponse toResponse(AppUser user, List<UserRole> userRoles,
+                                           Map<Long, OrgUnit> orgUnitById, Map<Long, Area> areaById) {
         List<String> myAreas = user.getAreaIds().stream()
                 .map(areaById::get)
                 .filter(Objects::nonNull)
