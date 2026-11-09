@@ -30,6 +30,13 @@ public final class RolePolicy {
     private RolePolicy() {
     }
 
+    /** 관리자 전용 기능 (템플릿·과정 관리 등). 아니면 403 FORBIDDEN */
+    public static void requireAdmin(CurrentUser user) {
+        if (!user.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN);
+        }
+    }
+
     /** 승인·역할 부여 화면을 쓸 수 있는 사람인지 (관리자, 조직 단위 리더). 아니면 403 FORBIDDEN */
     public static void requireApprover(CurrentUser user) {
         requireApproverRole(user);

@@ -1,141 +1,150 @@
 package com.rocket.portal.task.service;
 
-import com.rocket.portal.course.entity.LengthType;
+import com.rocket.portal.course.entity.Course;
+import com.rocket.portal.course.repository.CourseRepository;
+import com.rocket.portal.master.service.HolidayService;
 import com.rocket.portal.schedule.BusinessDayCalculator;
 import com.rocket.portal.schedule.PlannedTask;
 import com.rocket.portal.schedule.TaskPlanner;
 import com.rocket.portal.schedule.TemplateRule;
-import com.rocket.portal.template.entity.BaseDateType;
+import com.rocket.portal.task.entity.Task;
+import com.rocket.portal.task.entity.TaskStatus;
+import com.rocket.portal.task.repository.TaskRepository;
+import com.rocket.portal.template.entity.TaskTemplate;
+import com.rocket.portal.template.repository.TaskTemplateRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
-import java.util.EnumMap;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
- * 과정 하나의 할 일을 처음 만든다 (과정 등록 직후).
+ * 할 일 만들기와 다시 맞추기. 계산은 {@link TaskPlanner}(순수 클래스), 이 서비스는 DB 와 맞추는 일만 한다.
  * <p>
- * 순서: 과정 일정 읽기 → 그 사업의 사용 중인 템플릿 + 오프셋 읽기 → 공휴일 읽기
- *      → {@link TaskPlanner} 로 계산 → task INSERT (status TODO)
- * <p>
- * - 예시 데이터 넣기(2차 시드)가 처음 쓰고, 과정 등록 API·CSV 가져오기도 이 서비스를 쓴다.
- * - TODO(과정 등록 API): JPA 엔티티(Course, Task, TaskTemplate)가 생기면 리포지토리로 바꾼다. 계산은 TaskPlanner 그대로.
- * - TODO(일정 변경): 이미 할 일이 있는 과정의 재계산(미완료만 다시 계산, 사라진 주기는 OBSOLETE)은 별도 메서드로 만든다.
+ * 맞추기 규칙 (질의응답 23·26번, CLAUDE.md 「핵심 업무 규칙」). 할 일은 (템플릿, 주기 번호)로 짝을 짓는다.
+ * <pre>
+ * 새 계산에 있고 DB 에 없음         → 새로 만든다
+ * 미완료(TODO)                     → 새 계산 값으로 바꾼다 (마감·사유·영역 등)
+ * 미완료인데 새 계산에 없음          → OBSOLETE (지우지 않음)
+ * 완료(DONE)                       → 기록은 그대로. 새 계산과 다르거나 새 계산에 없으면 needs_attention
+ * </pre>
+ * 쓰는 곳: 예시 데이터 넣기·과정 등록(처음 만들기), 템플릿 등록·수정, 과정 일정 변경(다음 단계)
  */
 @Service
 @RequiredArgsConstructor
 public class TaskGenerationService {
 
-    private final JdbcClient jdbc;
+    private final CourseRepository courses;
+    private final TaskRepository tasks;
+    private final TaskTemplateRepository templates;
+    private final HolidayService holidayService;
+    private final Clock clock;
 
-    /** @return 만든 할 일 수 */
+    /**
+     * 맞추기 결과.
+     *
+     * @param created   새로 만든 할 일
+     * @param updated   새 계산 값으로 바꾼 미완료 할 일
+     * @param obsoleted 필요 없어져 OBSOLETE 로 바꾼 미완료 할 일
+     * @param flagged   새 계산과 어긋나 확인 필요가 된 완료 할 일
+     */
+    public record SyncResult(int created, int updated, int obsoleted, int flagged) {
+
+        public static final SyncResult EMPTY = new SyncResult(0, 0, 0, 0);
+
+        /** 다시 계산된 미완료 할 일 수 (만들기·바꾸기·OBSOLETE) */
+        public int recalculated() {
+            return created + updated + obsoleted;
+        }
+
+        SyncResult plus(SyncResult o) {
+            return new SyncResult(created + o.created, updated + o.updated, obsoleted + o.obsoleted, flagged + o.flagged);
+        }
+    }
+
+    /**
+     * 과정 하나의 할 일을 처음 만든다 (예시 데이터 넣기, 과정 등록). 그 사업의 사용 중인 템플릿 전부.
+     *
+     * @return 만든 할 일 수
+     */
     @Transactional
     public int generateForNewCourse(long courseId) {
-        CourseSchedule course = jdbc.sql("SELECT business_id, start_date, end_date FROM course WHERE id = :id")
-                .param("id", courseId)
-                .query((rs, n) -> new CourseSchedule(rs.getLong("business_id"),
-                        rs.getObject("start_date", LocalDate.class), rs.getObject("end_date", LocalDate.class)))
-                .optional()
+        Course course = courses.findById(courseId)
                 .orElseThrow(() -> new IllegalArgumentException("과정이 없습니다: " + courseId));
+        List<Task> existing = tasks.findByCourseIdAndStatusNot(courseId, TaskStatus.OBSOLETE);
+        if (!existing.isEmpty()) {
+            throw new IllegalStateException("이미 할 일이 있는 과정입니다 (과정 " + courseId + ", " + existing.size() + "건)");
+        }
+        List<TemplateRule> rules = templates.findByBusinessIdAndActiveTrueOrderBySortOrderAscIdAsc(course.getBusinessId())
+                .stream().map(TaskTemplate::toRule).toList();
+        return sync(course, rules, null, planner(), OffsetDateTime.now(clock)).created();
+    }
 
-        Integer existing = jdbc.sql("SELECT count(*) FROM task WHERE course_id = :id AND status <> 'OBSOLETE'")
-                .param("id", courseId).query(Integer.class).single();
-        if (existing > 0) {
-            throw new IllegalStateException("이미 할 일이 있는 과정입니다 (과정 " + courseId + ", " + existing + "건)");
+    /**
+     * 템플릿 하나가 등록·수정되었을 때 그 템플릿의 할 일만 맞춘다 (질의응답 23번: 미완료에는 적용, 완료는 어긋나면 확인 필요).
+     *
+     * @param targets 맞출 과정들 (등록은 끝나지 않은 과정, 수정은 보관되지 않은 모든 과정)
+     */
+    @Transactional
+    public SyncResult syncTemplate(TaskTemplate template, List<Course> targets) {
+        TaskPlanner planner = planner();
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        List<TemplateRule> rules = template.isActive() ? List.of(template.toRule()) : List.of();
+        SyncResult total = SyncResult.EMPTY;
+        for (Course course : targets) {
+            total = total.plus(sync(course, rules, Set.of(template.getId()), planner, now));
+        }
+        return total;
+    }
+
+    /**
+     * @param rules     이 과정에 적용할 템플릿들
+     * @param templateScope 이 템플릿들의 할 일만 맞춘다. null 이면 과정의 모든 할 일
+     */
+    private SyncResult sync(Course course, List<TemplateRule> rules, Set<Long> templateScope,
+                            TaskPlanner planner, OffsetDateTime now) {
+        Map<Key, PlannedTask> planned = new HashMap<>();
+        for (PlannedTask p : planner.plan(course.getStartDate(), course.getEndDate(), rules)) {
+            planned.put(new Key(p.templateId(), p.cycleNo()), p);
         }
 
-        TaskPlanner planner = new TaskPlanner(new BusinessDayCalculator(holidays()));
-        List<PlannedTask> planned = planner.plan(course.start(), course.end(), activeTemplates(course.businessId()));
-        for (PlannedTask t : planned) {
-            insert(courseId, t);
+        int updated = 0, obsoleted = 0, flagged = 0;
+        for (Task t : tasks.findByCourseIdAndStatusNot(course.getId(), TaskStatus.OBSOLETE)) {
+            if (templateScope != null && !templateScope.contains(t.getTemplateId())) {
+                continue;
+            }
+            PlannedTask p = planned.remove(new Key(t.getTemplateId(), t.getCycleNo()));
+            if (t.isTodo()) {
+                if (p == null) {
+                    t.obsolete(now);
+                    obsoleted++;
+                } else if (t.replan(p, now)) {
+                    updated++;
+                }
+            } else if (t.flagIfOutdated(p, now)) {
+                flagged++;
+            }
         }
-        return planned.size();
-    }
 
-    private void insert(long courseId, PlannedTask t) {
-        Map<String, Object> p = new HashMap<>();
-        p.put("courseId", courseId);
-        p.put("templateId", t.templateId());
-        p.put("areaId", t.areaId());
-        p.put("cycleNo", t.cycleNo());
-        p.put("cycleStart", t.cycleStartDate());
-        p.put("cycleEnd", t.cycleEndDate());
-        p.put("calculated", t.calculatedDate());
-        p.put("due", t.dueDate());
-        p.put("base", t.baseDate());
-        p.put("offset", t.offsetDays());
-        p.put("reason", t.shiftReason());
-        p.put("check", t.requiresLeaderCheck());
-        jdbc.sql("""
-                INSERT INTO task (course_id, template_id, area_id, cycle_no, cycle_start_date, cycle_end_date,
-                                  calculated_date, due_date, base_date, offset_days, shift_reason, requires_leader_check)
-                VALUES (:courseId, :templateId, :areaId, :cycleNo, :cycleStart, :cycleEnd,
-                        :calculated, :due, :base, :offset, :reason, :check)""")
-                .params(p).update();
-    }
-
-    /** 사업의 사용 중인 템플릿을 화면 순서(sort_order)대로 */
-    private List<TemplateRule> activeTemplates(long businessId) {
-        Map<Long, TemplateRow> rows = new LinkedHashMap<>();
-        jdbc.sql("""
-                SELECT id, area_id, base_date_type, requires_leader_check
-                  FROM task_template
-                 WHERE business_id = :biz AND is_active
-                 ORDER BY sort_order, id""")
-                .param("biz", businessId)
-                .query((rs, n) -> new TemplateRow(rs.getLong("id"), rs.getObject("area_id", Long.class),
-                        BaseDateType.valueOf(rs.getString("base_date_type")), rs.getBoolean("requires_leader_check")))
-                .list()
-                .forEach(r -> rows.put(r.id(), r));
-
-        Map<Long, Integer> defaults = new HashMap<>();
-        Map<Long, Map<LengthType, Integer>> byLength = new HashMap<>();
-        jdbc.sql("""
-                SELECT o.template_id, o.condition_type, o.condition_value, o.offset_days
-                  FROM task_template_offset o
-                  JOIN task_template t ON t.id = o.template_id
-                 WHERE t.business_id = :biz AND t.is_active""")
-                .param("biz", businessId)
-                .query(rs -> {
-                    long templateId = rs.getLong("template_id");
-                    int days = rs.getInt("offset_days");
-                    switch (rs.getString("condition_type")) {
-                        case "DEFAULT" -> defaults.put(templateId, days);
-                        case "LENGTH_TYPE" -> byLength.computeIfAbsent(templateId, k -> new EnumMap<>(LengthType.class))
-                                .put(LengthType.valueOf(rs.getString("condition_value")), days);
-                        // TODO(확인 필요): 다른 조건 종류가 생기면 여기서 처리
-                        default -> throw new IllegalStateException(
-                                "알 수 없는 오프셋 조건입니다: " + rs.getString("condition_type") + " (템플릿 " + templateId + ")");
-                    }
-                });
-
-        List<TemplateRule> rules = new ArrayList<>();
-        for (TemplateRow r : rows.values()) {
-            rules.add(new TemplateRule(r.id(), r.areaId(), r.base(), r.requiresLeaderCheck(),
-                    defaults.get(r.id()), byLength.get(r.id())));
+        // 남은 계산 결과 = 아직 없는 할 일
+        List<Task> created = new ArrayList<>();
+        for (PlannedTask p : planned.values()) {
+            created.add(Task.create(course.getId(), p));
         }
-        return rules;
+        tasks.saveAll(created);
+        return new SyncResult(created.size(), updated, obsoleted, flagged);
     }
 
-    private Map<LocalDate, String> holidays() {
-        Map<LocalDate, String> holidays = new HashMap<>();
-        jdbc.sql("SELECT holiday_date, name FROM holiday")
-                .query(rs -> {
-                    holidays.put(rs.getObject("holiday_date", LocalDate.class), rs.getString("name"));
-                });
-        return holidays;
+    private TaskPlanner planner() {
+        return new TaskPlanner(new BusinessDayCalculator(holidayService.holidays()));
     }
 
-    private record CourseSchedule(long businessId, LocalDate start, LocalDate end) {
-    }
-
-    private record TemplateRow(long id, Long areaId, BaseDateType base, boolean requiresLeaderCheck) {
+    private record Key(long templateId, int cycleNo) {
     }
 }
