@@ -1,3 +1,3 @@
 export { LoginPage } from './pages/LoginPage';
 export { LoginCard } from './components/LoginCard';
-export { useLogin } from './hooks';
+export { useLogin, useLogout, useMe } from './hooks';

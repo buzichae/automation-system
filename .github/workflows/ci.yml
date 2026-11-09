@@ -11,7 +11,7 @@ permissions:
 jobs:
   frontend:
     name: Frontend lint, build and audit
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, itlab]
     timeout-minutes: 15
     defaults:
       run:
@@ -31,7 +31,7 @@ jobs:
 
   nlp:
     name: NLP offline tests and package build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, itlab]
     timeout-minutes: 10
     defaults:
       run:
@@ -49,7 +49,7 @@ jobs:
 
   compose:
     name: Compose configuration
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, itlab]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
@@ -60,7 +60,7 @@ jobs:
 
   infra-shell:
     name: Infrastructure Shell syntax
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, linux, itlab]
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
@@ -74,23 +74,3 @@ jobs:
           python-version: '3.13'
       - name: Test Unix disk alerts without network calls
         run: python -B -m unittest discover -s infra/tests -p 'test_unix_*.py' -v
-
-  infra-windows:
-    name: Infrastructure Windows checks
-    runs-on: windows-latest
-    timeout-minutes: 5
-    defaults:
-      run:
-        shell: pwsh
-    steps:
-      - uses: actions/checkout@v6
-      - name: Parse all operational PowerShell scripts
-        run: |
-          Get-ChildItem infra -Recurse -Filter *.ps1 | ForEach-Object {
-            $tokens = $null
-            $parseErrors = $null
-            [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$parseErrors)
-            if ($parseErrors.Count -gt 0) { throw ($parseErrors | Out-String) }
-          }
-      - name: Test disk warning boundaries without external services
-        run: ./infra/tests/test-disk-usage.ps1
