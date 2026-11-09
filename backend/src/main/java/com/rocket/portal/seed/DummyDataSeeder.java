@@ -52,10 +52,11 @@ public class DummyDataSeeder {
     private final Path seedRoot;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public DummyDataSeeder(JdbcClient jdbc, CourseSeeder courseSeeder, @Value("${seed.path}") Path seedRoot) {
+    public DummyDataSeeder(JdbcClient jdbc, CourseSeeder courseSeeder, @Value("${seed.path}") String seedRoot) {
         this.jdbc = jdbc;
         this.courseSeeder = courseSeeder;
-        this.seedRoot = seedRoot.toAbsolutePath().normalize();
+        // 문자열로 받아 직접 경로로 바꾼다 (웹 서버가 뜬 상태에서는 Path 변환이 웹 루트 기준이 되어 실패함)
+        this.seedRoot = Path.of(seedRoot).toAbsolutePath().normalize();
     }
 
     @Transactional
@@ -228,6 +229,7 @@ public class DummyDataSeeder {
                     VALUES (:email, :name, :status, :orgUnitId) RETURNING id""", p);
             putUnique(ids.user, email, id, r);
 
+            // 소속 영역은 한 사람당 하나가 원칙(운영 측 답변). user13 의 「영역 1;영역 3」은 예시 오류지만 더미 팩은 고치지 않고 그대로 넣는다
             for (String area : r.getList("areas")) {
                 jdbc.sql("INSERT INTO user_area (user_id, area_id) VALUES (:user, :area)")
                         .param("user", id).param("area", ref(ids.area, area, r, "areas")).update();

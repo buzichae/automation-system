@@ -5,7 +5,7 @@
 
 ## 기준 문서 (자료끼리 다르면 위에 있는 것이 이김)
 
-1. **운영 측 질의응답(추가 답변 포함)** — 가장 최신 기준
+1. **운영 측 질의응답** — 가장 최신 기준. 최신 정리본: `로켓단_질의응답_공유본_1105.html`(11월 5일, 같은 주제는 최신 답으로 합쳐짐)
 2. **팀 API 명세서 v3** (`명세서v3/README.md`, `01-auth.md` ~ `08-admin-system.md`) — 엔드포인트, 요청/응답, 에러 코드
 3. **노션 명세서** — 기능 목록(F01~F38), 업무 규칙, 공통 테스트 세트(R/M/C/P)
 4. **공용 더미 팩** — 시드 데이터와 CSV 열 형식 (열 이름·값 형식은 바꾸지 않음)
@@ -58,7 +58,9 @@ ax-portal-team2/
 - **검증**: Spring Validation (`jakarta.validation`)
 - **보일러플레이트 축소**: Lombok
 - **테스트**: JUnit 5, `spring-boot-starter-*-test`
-- **아직 추가 안 된 것(필요 시 추가)**: Spring Security, springdoc-openapi(API 문서, 관리자만 열람), Testcontainers(PostgreSQL 테스트)
+- **보안**: Spring Security 7 (세션 + CSRF), Spring Session JDBC
+- **DB 테스트**: Testcontainers (`pgvector/pgvector:pg16`, Docker 필요)
+- **아직 추가 안 된 것(필요 시 추가)**: springdoc-openapi(API 문서, 관리자만 열람)
 - **외부 연동**: NLP 서비스(HTTP, `AI_SERVER_URL`), 공공데이터포털 특일 API, Discord Webhook(해커톤) → Slack(운영)
 - **유료 외부 AI API 금지**
 
@@ -213,7 +215,18 @@ src/main/resources/
   - 처음 보는 이메일로 로그인 → `PENDING` 계정 생성 후 200
   - `PENDING`은 `/api/me`와 로그아웃 외 모든 API에서 `403 ACCOUNT_PENDING`
   - `INACTIVE`는 로그인 거부 `403 ACCOUNT_INACTIVE`
-- 리더 범위는 `user_role` 여러 줄의 **합집합**(`ORG_UNIT` / `AREA` / `ALL`). 전체 공개 조직(`org_unit.is_public`)은 모든 리더·관리자에게 보이고 담당자에게는 안 보입니다.
+- 리더 범위는 `user_role` 여러 줄의 **합집합**(`ORG_UNIT` / `AREA` / `ALL`). 전체 공개 조직(`org_unit.is_public`)은 모든 리더·관리자에게 보이고 확인까지 가능, 담당자에게는 안 보입니다(질의응답 10·15·17번).
+- 리더 범위 표(질의응답 16번, 11월 4일 최종). 판정은 `security/TaskScopePolicy` 한 곳에 둡니다:
+  | 할 일 (리더 소속: 조직 단위 1) | 조직 단위 리더(조직 단위 1) | 영역 리더(영역 2) |
+  |---|---|---|
+  | 조직 단위 1의 영역 2 | 보기·확인 | 보기·확인 |
+  | 조직 단위 1의 다른 영역 | 보기·확인 | **보기만** |
+  | 조직 단위 2의 영역 2 | 안 보임 | 보기·확인 |
+  | 조직 단위 2의 다른 영역 | 안 보임 | 안 보임 |
+  | 폐쇄된(전체 공개) 조직 | 보기·확인 | 보기·확인 |
+  - 영역 리더의 「같은 조직」은 그 리더의 소속(`app_user.org_unit_id`) 기준
+  - 「확인 필요 항목」의 해결 표시도 같은 기준 (영역 리더는 같은 조직 다른 영역은 보기만)
+- 담당자 영역 열람 (운영 측 추가 답변, 판정은 `TaskScopePolicy`): 맡은 과정 안에서 내 영역 할 일은 보기·처리, 다른 영역 할 일은 내 영역의 `area.allow_cross_area_view`(CSV `can_view_other_areas`)가 Y면 **보기만**, N이면 안 보임. 다른 영역은 완료·메모 불가(API에서도 막음). 담당자의 소속 영역은 한 사람당 하나(운영 측 답변. 더미 데이터 user13의 영역 2개는 예시 오류, 시드는 그대로 넣음). 한 과정 영역에 담당자 여러 명 배정은 가능. 「내 영역 / 전체」 전환 버튼은 Y인 담당자에게만
 - 서비스 토큰 원문은 발급 응답에서 한 번만. DB에는 `token_hash`, `token_prefix`만.
 - API 문서(springdoc)는 **관리자만** 열람.
 - 비밀값(DB 비밀번호, 웹훅 URL, API 키, 토큰)은 환경변수·`.env`에만. 저장소·로그에 남기지 않습니다.
@@ -224,7 +237,7 @@ src/main/resources/
 
 - 설정은 프로필 분리 없이 **환경변수**로 받습니다(`application.yaml`이 `.env`, `../.env`를 optional import).
 - 컨테이너 `TZ=Asia/Seoul`. `server.servlet.context-path=${BASE_PATH:/portal}`.
-- 환경변수 목록(초안): `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD`, `SERVER_PORT`(8080), `BASE_PATH`(/portal), `AUTH_MODE`(test), `TEST_LOGIN_PASSWORD`, `SESSION_TIMEOUT`(세션 미사용 만료 시간), `HOLIDAY_API_KEY`, `ALERT_CHANNEL`(DISCORD), `ALERT_WEBHOOK_URL`, `AI_SERVER_URL`, `FILE_STORAGE_PATH`(/data/files), `TZ`.
+- 환경변수 목록(초안): `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD`, `SERVER_PORT`(8080), `BASE_PATH`(/portal), `AUTH_MODE`(test), `TEST_LOGIN_PASSWORD`, `SESSION_TIMEOUT`(미사용 만료, 4h), `SESSION_MAX_AGE`(최대 유지, 12h), `SEED_PATH`, `HOLIDAY_API_KEY`, `ALERT_CHANNEL`(DISCORD), `ALERT_WEBHOOK_URL`, `AI_SERVER_URL`, `FILE_STORAGE_PATH`(/data/files), `TZ`.
 - 새 환경변수를 추가하면 `.env.example`과 README 환경변수 표(이름·필수 여부·기본값·설명)를 함께 고칩니다.
 - 저장소에는 `.env.example`만 커밋하고 `.env`는 커밋하지 않습니다.
 
@@ -232,7 +245,8 @@ src/main/resources/
 
 - 한 명령(`./gradlew test`)으로 전체 테스트가 돌아야 하고, **공통 테스트 세트 자동 테스트가 포함**되어야 합니다.
 - **순수 로직**(`schedule/` 계산기, 상태 계산, 권한 판정): Spring 없이 JUnit 5 `@ParameterizedTest`. 업무 규칙 모듈(마감, 월 주기, 재계산, 권한) **커버리지 90% 이상** 목표.
-- **DB가 필요한 테스트**(리포지토리, 동시 완료, 가져오기): 실제 PostgreSQL + pgvector로. H2로 대체하지 않습니다.
+- **DB가 필요한 테스트**(리포지토리, 동시 완료, 가져오기, 로그인): 실제 PostgreSQL + pgvector로. H2로 대체하지 않습니다.
+  - `@Import(TestcontainersConfiguration.class)`로 테스트용 DB를 띄웁니다. **개발 DB(`portal`)에 연결하는 테스트를 만들지 않습니다.**
 - **컨트롤러 테스트**: `@WebMvcTest` + `@MockitoBean`(Spring Boot 3.4+/4.x 스타일, `@MockBean` 아님).
 - 날짜가 걸린 테스트는 고정 `Clock`을 주입합니다.
 - 동시 완료는 여러 스레드로 같은 할 일을 완료시켜 1건만 성공하는 것을 증명하는 테스트를 둡니다.
@@ -294,13 +308,15 @@ docker compose up -d db  # PostgreSQL + pgvector만
 - **Spring Boot 4.1.2** 사용
 - **로그인은 세션 방식** 사용: 서버가 로그인 상태(세션)를 저장하고 브라우저는 세션 ID 쿠키만 가짐. JWT·Redis는 쓰지 않음 (명세서 v3의 「세션 쿠키」와 일치, 장비 1대 운영이라 가장 단순)
   - **세션 저장소: DB** (`spring-session-jdbc`). 서버 재시작·업데이트 후에도 로그인이 유지되게 함. 세션 테이블은 **Flyway 마이그레이션(V2 이후)으로 추가**하고 자동 생성(`initialize-schema`)은 끔
-  - **세션 만료: 미사용 기준 8~12시간 범위에서 기본값을 정하고 환경변수(`SESSION_TIMEOUT`)로 변경 가능**하게 함. 만료되면 `401 UNAUTHENTICATED`
+  - **세션 만료 (질의응답 41번)**: 마지막 사용 뒤 **4시간**(`SESSION_TIMEOUT`), 계속 써도 로그인 후 **최대 12시간**(`SESSION_MAX_AGE`). 만료되면 `401 UNAUTHENTICATED`
+  - **비활성으로 바뀌면 바로 다음 요청부터 사용 불가**(41번) → 요청마다 계정 상태를 DB에서 다시 확인(`security/AccountStatusFilter`). 로그인만 끊는 기능은 만들지 않음
   - **CSRF: Spring Security `CookieCsrfTokenRepository`**. 서버가 `XSRF-TOKEN` 쿠키를 내려주고, 프론트는 상태 변경 요청(POST/PATCH/PUT/DELETE)에 `X-XSRF-TOKEN` 헤더로 보냄 → **프론트 담당자에게 전달 필요**. 연동 API(`/api/integration/**`, Bearer 토큰)는 CSRF 검사 제외
   - 위 세 가지는 Spring Security 의존성 추가가 먼저 필요 (`feat/auth-login`에서 함께 추가)
-- **가입 승인·역할 부여 범위** (운영 측 답변, 2026-11-05): 조직 단위 리더는 **자기 조직 단위 안에서만** 처리
+- **가입 승인·역할 부여 범위** (질의응답 12번, 11월 5일 보완, 판정은 `security/RolePolicy`): 조직 단위 리더는 **자기 조직 단위 안에서만** 처리
   - 역할 부여: 담당자·리더까지만(관리자 불가). 리더 역할은 **자기 조직 단위 범위로만** 줄 수 있음 (조직 단위 1 리더 → 조직 단위 1 리더 O, 조직 단위 2 리더 X)
   - 가입 승인: **자기 조직 단위 소속으로만** 승인 (다른 조직 단위 소속으로 승인 X)
-  - 조직 단위가 다른 경우는 상위 범위(전체 범위 리더) 또는 관리자만 처리. 범위 밖 요청은 `403 OUT_OF_SCOPE`
+  - 조직 단위가 다른 경우는 **관리자만** 처리 (12번의 「상위 역할」 = 관리자. 리더 위는 관리자이고 **전체 범위 리더는 없음**). 범위 밖 요청은 `403 OUT_OF_SCOPE`
+  - 리더 역할의 범위는 조직 단위(`ORG_UNIT`)·영역(`AREA`)만. `ALL` 범위는 관리자 역할에만 씀
 - **API 명세서 v3 기준으로 진행.** 프론트엔드 담당자에게 v3를 전달했고, 아래 미정 사항은 **지금 임시안대로 구현하고 추후 다시 논의**합니다.
 
 ### 임시안으로 진행 (추후 논의)
@@ -314,7 +330,6 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | P01~P03·P05 「거부」 HTTP 코드 | 403 (`FORBIDDEN` / `OUT_OF_SCOPE`). P03은 해당 없음 |
 | 승인 대기 계정의 `/api/me` 호출 | 가능 |
 | 영역 리더의 가입 승인·역할 부여 | 불가 (조직 단위 리더는 위 「결정됨」대로) |
-| 「상위」 범위의 뜻 | 조직 단위에 위아래 구조가 없으므로 `ALL` 범위 리더로 해석 |
 | 완료 건 어긋남(needsAttention) 알림 | 화면 표시만 (메신저 발송 안 함) |
 | 상시 업무를 하루 1회 메신저 목록에 포함 | 포함 안 함 |
 | 새 템플릿 항목을 진행 중인 과정에 적용 | 종료되지 않은 과정에 생성 |

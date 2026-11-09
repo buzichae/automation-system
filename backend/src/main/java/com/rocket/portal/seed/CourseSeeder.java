@@ -31,7 +31,6 @@ import java.util.Set;
 /**
  * 예시 데이터 2차: 과정 → 할 일 생성 → 처리 기록.
  * {@link DummyDataSeeder} 가 1차(목록·사용자·템플릿·공휴일 등)를 넣은 뒤 같은 트랜잭션 안에서 부른다.
- *
  * <pre>
  * 03_과정/courses.csv            → course, course_area_manager
  *                                  (할 일은 TaskGenerationService 로 생성 — 과정 등록과 같은 계산)
@@ -49,10 +48,11 @@ public class CourseSeeder {
     private final TaskGenerationService taskGeneration;
     private final Path seedRoot;
 
-    public CourseSeeder(JdbcClient jdbc, TaskGenerationService taskGeneration, @Value("${seed.path}") Path seedRoot) {
+    public CourseSeeder(JdbcClient jdbc, TaskGenerationService taskGeneration, @Value("${seed.path}") String seedRoot) {
         this.jdbc = jdbc;
         this.taskGeneration = taskGeneration;
-        this.seedRoot = seedRoot.toAbsolutePath().normalize();
+        // 문자열로 받아 직접 경로로 바꾼다 (웹 서버가 뜬 상태에서는 Path 변환이 웹 루트 기준이 되어 실패함)
+        this.seedRoot = Path.of(seedRoot).toAbsolutePath().normalize();
     }
 
     @Transactional

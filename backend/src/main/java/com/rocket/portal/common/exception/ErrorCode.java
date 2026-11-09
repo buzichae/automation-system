@@ -1,0 +1,38 @@
+package com.rocket.portal.common.exception;
+
+import lombok.Getter;
+import org.springframework.http.HttpStatus;
+
+/**
+ * API 오류 코드 (HTTP 상태 + 코드 + 한글 메시지).
+ * 코드·메시지는 명세서 v3 README 공통 에러와 각 문서의 Errors 표를 따른다.
+ * 새 코드가 필요하면 명세서에서 먼저 찾고, 없으면 TODO(확인 필요)로 남긴다.
+ */
+@Getter
+public enum ErrorCode {
+
+    // 공통 (README)
+    VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값 유효성 검증 실패"),
+    UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    ACCOUNT_PENDING(HttpStatus.FORBIDDEN, "승인 대기 중인 계정입니다."),
+    FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+    OUT_OF_SCOPE(HttpStatus.FORBIDDEN, "담당 범위 밖의 요청입니다."),
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류"),
+
+    // TODO(확인 필요): 명세서에 없는 코드. 없는 경로·지원하지 않는 메서드도 같은 오류 형식으로 내려 주려고 둠
+    NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
+    METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
+
+    // 01-auth.md
+    INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),
+    DOMAIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "허용되지 않은 도메인입니다."),
+    ACCOUNT_INACTIVE(HttpStatus.FORBIDDEN, "비활성화된 계정입니다.");
+
+    private final HttpStatus status;
+    private final String message;
+
+    ErrorCode(HttpStatus status, String message) {
+        this.status = status;
+        this.message = message;
+    }
+}
