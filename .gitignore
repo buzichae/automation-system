@@ -27,6 +27,9 @@ Thumbs.db
 
 # Local runtime data
 local-data/
+# Local docs (not shared)
+frontend/docs/
+frontend/CLAUDE.md
 # Portal local credentials/runtime
 local-config/
 .portal-runtime/
