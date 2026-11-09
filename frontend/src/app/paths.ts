@@ -3,4 +3,5 @@ export const paths = {
   login: '/login',
   pending: '/pending',
   myTasks: '/my-tasks',
+  adminUsers: '/admin/users',
 } as const;
