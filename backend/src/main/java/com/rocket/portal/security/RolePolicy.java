@@ -30,6 +30,33 @@ public final class RolePolicy {
     private RolePolicy() {
     }
 
+    /**
+     * 과정 담당 배정을 바꿀 수 있는지 (05-admin-courses.md PATCH, 질의응답 13번). 아니면 403.
+     * <pre>
+     * 관리자        모든 과정·영역
+     * 조직 단위 리더 자기 조직 단위 과정의 모든 영역
+     * 영역 리더      모든 조직 과정의 자기 영역만 (16번 범위 표에서 「확인」까지 되는 범위)
+     * </pre>
+     * TODO(추후 논의): 「자기 범위 과정」을 16번 확인 범위로 해석. 폐쇄된(전체 공개) 조직 과정은 관리자만 바꾼다
+     *
+     * @param areaIds 이번 요청에서 바꾸려는 영역들
+     */
+    public static void requireCanAssign(CurrentUser user, Long courseOrgUnitId, Collection<Long> areaIds) {
+        if (user.isAdmin()) {
+            return;
+        }
+        if (!user.isLeader()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "변경 권한이 없습니다.");
+        }
+        if (courseOrgUnitId != null && user.leaderOrgUnitIds().contains(courseOrgUnitId)) {
+            return;
+        }
+        if (!user.leaderAreaIds().isEmpty() && user.leaderAreaIds().containsAll(areaIds)) {
+            return;
+        }
+        throw new BusinessException(ErrorCode.OUT_OF_SCOPE);
+    }
+
     /** 관리자 전용 기능 (템플릿·과정 관리 등). 아니면 403 FORBIDDEN */
     public static void requireAdmin(CurrentUser user) {
         if (!user.isAdmin()) {

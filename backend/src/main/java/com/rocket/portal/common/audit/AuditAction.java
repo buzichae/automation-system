@@ -15,5 +15,11 @@ public enum AuditAction {
     /** 템플릿 항목 등록 (콘텐츠 수정) */
     TEMPLATE_CREATE,
     /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */
-    TEMPLATE_UPDATE
+    TEMPLATE_UPDATE,
+    /** 과정 등록 (담당 배정, 만든 할 일 수 포함) */
+    COURSE_CREATE,
+    /** 과정 담당 배정 변경 (영역별 이전·이후 이메일) */
+    COURSE_ASSIGNEES_CHANGE,
+    /** 과정 일정 변경 (이력은 course_schedule_history 에도 남음) */
+    COURSE_RESCHEDULE
 }
