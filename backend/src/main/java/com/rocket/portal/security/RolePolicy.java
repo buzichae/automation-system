@@ -4,6 +4,9 @@ import com.rocket.portal.common.exception.BusinessException;
 import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.user.entity.Role;
 import com.rocket.portal.user.entity.ScopeType;
+import com.rocket.portal.user.entity.UserStatus;
+
+import java.util.Collection;
 
 /**
  * 가입 승인과 역할 부여 판정. DB·Spring 의존 없는 순수 클래스 (가입 승인 API 가 쓴다).
@@ -19,11 +22,35 @@ import com.rocket.portal.user.entity.ScopeType;
  * 관리자 역할 주기        관리자만
  * 리더 역할의 범위        조직 단위(ORG_UNIT) 또는 영역(AREA)만. 전체(ALL)는 관리자 역할에만
  * </pre>
- * 거부 코드: 아예 권한이 없는 사람은 403 FORBIDDEN, 리더가 범위 밖을 요청하면 403 OUT_OF_SCOPE (06-admin-users-master.md)
+ * 거부 코드 (06-admin-users-master.md): 아예 권한이 없는 사람은 403 FORBIDDEN,
+ * 리더가 범위 밖을 요청하면 403 OUT_OF_SCOPE, 리더가 관리자 역할을 주거나 빼면 403 ROLE_NOT_ALLOWED
  */
 public final class RolePolicy {
 
     private RolePolicy() {
+    }
+
+    /** 승인·역할 부여 화면을 쓸 수 있는 사람인지 (관리자, 조직 단위 리더). 아니면 403 FORBIDDEN */
+    public static void requireApprover(CurrentUser user) {
+        requireApproverRole(user);
+    }
+
+    /**
+     * 사용자 목록에서 볼 수 있는 상태 (GET /api/admin/users).
+     * 관리자는 모든 상태, 조직 단위 리더는 승인 대기만 (명세서). 승인 대기는 아직 소속이 없어서 리더 범위로 나누지 않는다.
+     *
+     * @param requested 요청한 상태 (null = 전체)
+     * @return 실제로 거를 상태 (null = 전체). 리더는 항상 PENDING
+     */
+    public static UserStatus requireCanListUsers(CurrentUser viewer, UserStatus requested) {
+        requireApproverRole(viewer);
+        if (viewer.isAdmin()) {
+            return requested;
+        }
+        if (requested != null && requested != UserStatus.PENDING) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "승인 대기 목록만 볼 수 있습니다.");
+        }
+        return UserStatus.PENDING;
     }
 
     /** 신규 가입자를 이 조직 단위 소속으로 승인할 수 있는지 */
@@ -38,6 +65,41 @@ public final class RolePolicy {
     }
 
     /**
+     * 이 사용자의 역할 줄을 before → after 로 통째로 바꿀 수 있는지 (PUT /api/admin/users/{id}/roles).
+     * <p>
+     * - 대상의 소속이 내 범위여야 한다 (리더는 자기 조직 단위 소속만)
+     * - 새로 생기는 줄과 없어지는 줄 모두 「내가 줄 수 있는 역할」이어야 한다
+     *   → 리더는 관리자 역할이나 다른 조직 단위 리더 역할을 빼앗을 수도 없다
+     * - 그대로 남는 줄은 판정하지 않는다
+     * 질의응답 12번(11월 5일 보완)이 명세서(관리자 전용)보다 우선한다 → 조직 단위 리더도 자기 조직 단위 안에서 쓸 수 있다.
+     * 역할을 빼는 것도 주는 것과 같은 범위로 본다.
+     */
+    public static void requireCanReplaceRoles(CurrentUser granter, Long targetOrgUnitId,
+                                              Collection<RoleGrant> before,
+                                              Collection<RoleGrant> after) {
+        requireCanManage(granter, targetOrgUnitId);
+        for (RoleGrant added : after) {
+            if (!before.contains(added)) {
+                requireCanGrant(granter, targetOrgUnitId, added.role(), added.scopeType(), added.scopeValue());
+            }
+        }
+        for (RoleGrant removed : before) {
+            if (!after.contains(removed)) {
+                requireCanGrant(granter, targetOrgUnitId, removed.role(), removed.scopeType(), removed.scopeValue());
+            }
+        }
+    }
+
+    /** 이미 가입한 사용자(이 조직 단위 소속)를 관리할 수 있는지 */
+    private static void requireCanManage(CurrentUser granter, Long targetOrgUnitId) {
+        requireApproverRole(granter);
+        if (!granter.isAdmin()
+                && (targetOrgUnitId == null || !granter.leaderOrgUnitIds().contains(targetOrgUnitId))) {
+            throw new BusinessException(ErrorCode.OUT_OF_SCOPE, "자기 조직 단위 소속 사용자만 관리할 수 있습니다.");
+        }
+    }
+
+    /**
      * 이 조직 단위 소속 사용자에게 이 역할을 줄 수 있는지.
      *
      * @param targetOrgUnitId 역할을 받을 사람의 소속 조직 단위
@@ -47,8 +109,9 @@ public final class RolePolicy {
     public static void requireCanGrant(CurrentUser granter, Long targetOrgUnitId,
                                        Role role, ScopeType scopeType, Long scopeValue) {
         if (role == Role.ADMIN) {
+            requireApproverRole(granter);
             if (!granter.isAdmin()) {
-                throw new BusinessException(ErrorCode.FORBIDDEN, "관리자 역할은 관리자만 줄 수 있습니다.");
+                throw new BusinessException(ErrorCode.ROLE_NOT_ALLOWED);   // 12번: 리더는 담당자·리더 역할까지만
             }
             return;
         }

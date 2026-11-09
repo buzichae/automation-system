@@ -13,6 +13,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 /**
  * 사용자 역할 한 줄 (user_role). 한 사람이 여러 줄을 가질 수 있고, 리더 범위는 여러 줄의 합집합.
@@ -54,4 +55,15 @@ public class UserRole {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    /** 역할 한 줄 만들기. 범위 형식 검사는 security/RolePolicy 와 DB CHECK(ck_user_role_scope_value)가 한다 */
+    public static UserRole create(Long userId, Role role, ScopeType scopeType, Long scopeValue, Long grantedBy) {
+        UserRole r = new UserRole();
+        r.userId = Objects.requireNonNull(userId, "사용자 ID 가 없습니다");
+        r.role = Objects.requireNonNull(role, "역할이 없습니다");
+        r.scopeType = scopeType;
+        r.scopeValue = scopeValue;
+        r.grantedBy = grantedBy;
+        return r;
+    }
 }

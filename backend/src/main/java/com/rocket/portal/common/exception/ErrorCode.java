@@ -26,7 +26,12 @@ public enum ErrorCode {
     // 01-auth.md
     INVALID_CREDENTIALS(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),
     DOMAIN_NOT_ALLOWED(HttpStatus.FORBIDDEN, "허용되지 않은 도메인입니다."),
-    ACCOUNT_INACTIVE(HttpStatus.FORBIDDEN, "비활성화된 계정입니다.");
+    ACCOUNT_INACTIVE(HttpStatus.FORBIDDEN, "비활성화된 계정입니다."),
+
+    // 06-admin-users-master.md (메시지·코드는 명세서 제안 그대로)
+    ROLE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "리더는 관리자 역할을 지정할 수 없습니다."),
+    USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 상태가 아닙니다."),
+    LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

@@ -1,0 +1,15 @@
+package com.rocket.portal.common.audit;
+
+/**
+ * 감사 로그 동작 (audit_log.action). 화면의 감사 로그 조회(GET /api/admin/audit)에서 이 이름으로 거른다.
+ * 다른 동작(완료·취소·배정 변경 등)은 그 API 를 만들 때 추가한다.
+ */
+public enum AuditAction {
+
+    /** 가입 승인 (소속·영역·역할 지정) */
+    USER_APPROVE,
+    /** 가입 거절 (승인 대기 → 비활성, 사유 포함) */
+    USER_REJECT,
+    /** 역할·범위 변경 */
+    USER_ROLES_CHANGE
+}

@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 
 import java.time.OffsetDateTime;
 import java.util.HashSet;
@@ -61,6 +62,7 @@ public class AppUser {
 
     /** 소속 영역 (user_area). 담당자 홈의 「내 영역」 기본값 */
     @ElementCollection
+    @BatchSize(size = 100)   // 목록 화면에서 사용자마다 따로 읽지 않게 (N+1 방지)
     @CollectionTable(name = "user_area", joinColumns = @JoinColumn(name = "user_id"))
     @Column(name = "area_id")
     private Set<Long> areaIds = new HashSet<>();
@@ -75,6 +77,34 @@ public class AppUser {
         user.name = truncate(Objects.requireNonNull(name, "이름이 없습니다"));
         user.status = UserStatus.PENDING;
         return user;
+    }
+
+    /**
+     * 가입 승인: 승인 대기 → 활성, 소속 조직 단위·영역을 정한다 (질의응답 9·12번).
+     * 상태 확인(승인 대기인지)은 서비스에서 먼저 한다.
+     *
+     * @param areaIds 소속 영역. 한 사람당 0개 또는 1개 (운영 측 답변)
+     */
+    public void approve(Long orgUnitId, Set<Long> areaIds, OffsetDateTime at) {
+        this.status = UserStatus.ACTIVE;
+        this.orgUnitId = Objects.requireNonNull(orgUnitId, "소속 조직 단위가 없습니다");
+        this.areaIds.clear();
+        this.areaIds.addAll(areaIds);
+        this.updatedAt = at;
+    }
+
+    /** 가입 거절: 승인 대기 → 비활성 (06-admin-users reject). 상태 확인은 서비스에서 먼저 한다 */
+    public void reject(OffsetDateTime at) {
+        this.status = UserStatus.INACTIVE;
+        this.updatedAt = at;
+    }
+
+    public boolean isPending() {
+        return status == UserStatus.PENDING;
+    }
+
+    public void touch(OffsetDateTime at) {
+        this.updatedAt = at;
     }
 
     public void recordLogin(OffsetDateTime at) {

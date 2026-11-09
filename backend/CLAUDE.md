@@ -317,6 +317,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
   - 가입 승인: **자기 조직 단위 소속으로만** 승인 (다른 조직 단위 소속으로 승인 X)
   - 조직 단위가 다른 경우는 **관리자만** 처리 (12번의 「상위 역할」 = 관리자. 리더 위는 관리자이고 **전체 범위 리더는 없음**). 범위 밖 요청은 `403 OUT_OF_SCOPE`
   - 리더 역할의 범위는 조직 단위(`ORG_UNIT`)·영역(`AREA`)만. `ALL` 범위는 관리자 역할에만 씀
+  - API: `POST /api/admin/users/{id}/approve`(승인), `PUT /api/admin/users/{id}/roles`(역할 교체). 명세서는 역할 교체를 관리자 전용으로 적었지만 **12번이 우선**해 조직 단위 리더도 자기 조직 소속 사용자에게 사용. 리더는 관리자 역할·다른 조직 리더 역할을 주지도 빼지도 못함(`403 ROLE_NOT_ALLOWED` / `OUT_OF_SCOPE`). 승인·역할 변경은 `audit_log`(`USER_APPROVE`, `USER_ROLES_CHANGE`)에 남김
 - **API 명세서 v3 기준으로 진행.** 프론트엔드 담당자에게 v3를 전달했고, 아래 미정 사항은 **지금 임시안대로 구현하고 추후 다시 논의**합니다.
 
 ### 임시안으로 진행 (추후 논의)
