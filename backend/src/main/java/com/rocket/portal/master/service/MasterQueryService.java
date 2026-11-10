@@ -1,8 +1,10 @@
 package com.rocket.portal.master.service;
 
 import com.rocket.portal.master.dto.AreaResponse;
+import com.rocket.portal.master.dto.BusinessResponse;
 import com.rocket.portal.master.dto.OrgUnitResponse;
 import com.rocket.portal.master.repository.AreaRepository;
+import com.rocket.portal.master.repository.BusinessRepository;
 import com.rocket.portal.master.repository.OrgUnitRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
@@ -22,11 +24,17 @@ public class MasterQueryService {
     private static final Sort BY_ORDER = Sort.by("sortOrder", "id");
 
     private final AreaRepository areas;
+    private final BusinessRepository businesses;
     private final OrgUnitRepository orgUnits;
 
     @Transactional(readOnly = true)
     public List<AreaResponse> areas() {
         return areas.findAll(BY_ORDER).stream().map(AreaResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<BusinessResponse> businesses() {
+        return businesses.findAll(BY_ORDER).stream().map(BusinessResponse::from).toList();
     }
 
     @Transactional(readOnly = true)

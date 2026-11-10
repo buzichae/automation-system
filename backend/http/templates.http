@@ -24,6 +24,12 @@ X-XSRF-TOKEN: {{xsrf}}
 > save-xsrf.js
 
 
+### 2-1. 사업 목록 (사업 고르기용) → 200, order 순
+GET {{baseUrl}}/api/businesses
+
+> save-xsrf.js
+
+
 ### 3. 사업 1 템플릿 목록 → 200, 화면 순서대로
 GET {{baseUrl}}/api/admin/templates?business=사업 1
 

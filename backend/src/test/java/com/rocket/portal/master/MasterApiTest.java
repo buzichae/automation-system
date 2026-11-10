@@ -54,6 +54,10 @@ class MasterApiTest {
                     ('area3', '영역 3', 3, false, true, true),
                     ('area1', '영역 1', 1, true, true, true),
                     ('area2', '영역 2', 2, true, false, false);
+                INSERT INTO business (name, sort_order, is_active) VALUES
+                    ('사업 2', 2, true),
+                    ('사업 1', 1, true),
+                    ('사업 3', 3, false);
                 INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('user01@example.com', '담당자 1', 'ACTIVE', 2);
                 INSERT INTO user_role (user_id, role) VALUES (1, 'ASSIGNEE');
                 """).update();
@@ -99,9 +103,23 @@ class MasterApiTest {
     }
 
     @Test
+    @DisplayName("사업 목록: 순서대로, 사용 안 함도 준다")
+    void businesses() throws Exception {
+        mvc.perform(get("/api/businesses").cookie(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(3))
+                .andExpect(jsonPath("$.items[0].name").value("사업 1"))
+                .andExpect(jsonPath("$.items[0].order").value(1))
+                .andExpect(jsonPath("$.items[0].active").value(true))
+                .andExpect(jsonPath("$.items[1].name").value("사업 2"))
+                .andExpect(jsonPath("$.items[2].active").value(false));
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 401")
     void requiresLogin() throws Exception {
         mvc.perform(get("/api/areas")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/org-units")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/businesses")).andExpect(status().isUnauthorized());
     }
 }
