@@ -33,3 +33,73 @@ export type Area = {
   delegationEnabled: boolean;
   active: boolean;
 };
+
+/** 할 일 상태. AWAITING_REVIEW를 상태로 둘지는 질의응답 21번 기준 확인 필요 */
+export type TaskStatus = "OVERDUE" | "DUE_SOON" | "DUE_WEEK" | "PLANNED" | "AWAITING_REVIEW" | "DONE" | "ALWAYS";
+
+/** 업무 단계. 상시 업무는 stage가 "상시" */
+export type TaskStage = "준비" | "진행" | "종료" | "사후" | "상시";
+
+export type Person = { email: string; name: string };
+
+/** 할 일 (목록 한 줄). 상시 업무는 dueDate·rawDate가 null */
+export type Task = {
+  id: number;
+  courseId: number;
+  courseKey: string;
+  courseName: string;
+  templateKey: string;
+  name: string;
+  stage: TaskStage;
+  area: string;
+  tags: string[];
+  /** 월 주기 회차(1~), 그 외 0 */
+  cycleNo: number;
+  baseDate: string;
+  offsetDays: number;
+  /** 계산일(원래 날짜) */
+  rawDate: string | null;
+  /** 마감일(영업일). 상시는 null */
+  dueDate: string | null;
+  /** 당긴 사유 (토요일·일요일·공휴일 이름). 안 당겼으면 null */
+  shiftReason: string | null;
+  status: TaskStatus;
+  reviewRequired: boolean;
+  /** 담당자가 완료한 시점에 true. 리더 확인과 무관 */
+  isDone: boolean;
+  isConfirmed: boolean;
+  /** 일정·템플릿이 바뀌어 완료 건이 어긋난 경우 */
+  needsAttention: boolean;
+  /** 담당자가 없는 영역이면 [] */
+  assignees: Person[];
+};
+
+export type TaskLogAction = "COMPLETE" | "CANCEL" | "REVIEW" | "REVIEW_CANCEL" | "MEMO";
+
+export type TaskLog = {
+  id: number;
+  action: TaskLogAction;
+  actor: Person;
+  actorRole: Role;
+  /** 대신 처리한 경우 원 담당자 */
+  onBehalfOf: Person | null;
+  at: string;
+  memo: string | null;
+};
+
+/** 서버가 판단한 버튼 표시 여부. 화면은 이 값대로 보여 준다 */
+export type TaskPermissions = {
+  canComplete: boolean;
+  canCancel: boolean;
+  canConfirm: boolean;
+  canCancelReview: boolean;
+  canMemo: boolean;
+};
+
+export type TaskDetail = Task & {
+  performer: string | null;
+  system: string | null;
+  linkedDocument: { id: number; title: string } | null;
+  logs: TaskLog[];
+  permissions: TaskPermissions;
+};
