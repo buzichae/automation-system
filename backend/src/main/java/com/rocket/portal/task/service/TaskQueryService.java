@@ -160,7 +160,7 @@ public class TaskQueryService {
                 template.getName(),
                 template.getStage(),
                 task.getAreaId() == null ? null : areas.findById(task.getAreaId()).map(Area::getName).orElse(null),
-                List.copyOf(template.getTags()),
+                template.getTags() == null ? List.of() : List.copyOf(template.getTags()),   // 태그 없는 템플릿은 NULL
                 task.getCycleNo(),
                 task.getBaseDate(),
                 task.getOffsetDays(),

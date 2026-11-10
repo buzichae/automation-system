@@ -21,7 +21,7 @@ import java.util.Objects;
 /**
  * 할 일 (task). 과정 × 템플릿 × 주기 하나. 담당자 칸은 없다 (과정 × 영역 담당자 = course_area_manager).
  * <p>
- * completed_*, reviewed_* 는 처리 기록(completion_log)의 캐시다. 완료·확인 메서드는 할 일 API 를 만들 때 추가한다.
+ * completed_*, reviewed_* 는 처리 기록(completion_log)의 캐시다. 기록은 처리 서비스(TaskActionService)가 함께 남긴다.
  */
 @Entity
 @Table(name = "task")
@@ -124,6 +124,39 @@ public class Task {
         copyPlan(p);
         this.updatedAt = now;
         return true;
+    }
+
+    /** 완료 처리. 처리 기록(completion_log)은 부르는 쪽에서 남긴다. 동시 완료는 @Version 으로 하나만 성공 */
+    public void complete(long userId, OffsetDateTime now) {
+        requireTodo();
+        this.status = TaskStatus.DONE;
+        this.completedBy = userId;
+        this.completedAt = now;
+        this.updatedAt = now;
+    }
+
+    /**
+     * 완료 취소 (질의응답 22번, 테스트 C02). 리더 확인도 함께 풀고, 마감은 지금 일정으로 다시 계산한 값으로 맞춘다.
+     * 완료 뒤 어긋나 있던 확인 필요 표시도 새 계산에 맞췄으므로 해제한다.
+     *
+     * @param p 지금 일정으로 계산한 이 할 일. null 이면 지금 계산에 없음(주기가 사라짐·템플릿 사용 안 함) → OBSOLETE
+     */
+    public void cancelCompletion(PlannedTask p, OffsetDateTime now) {
+        if (status != TaskStatus.DONE) {
+            throw new IllegalStateException("완료된 할 일만 취소할 수 있습니다 (할 일 " + id + ", " + status + ")");
+        }
+        this.completedBy = null;
+        this.completedAt = null;
+        this.reviewedBy = null;
+        this.reviewedAt = null;
+        this.needsAttention = false;
+        this.updatedAt = now;
+        if (p == null) {
+            this.status = TaskStatus.OBSOLETE;
+            return;
+        }
+        this.status = TaskStatus.TODO;
+        copyPlan(p);
     }
 
     /** 미완료 할 일이 더 이상 필요 없음 (주기가 사라졌거나 템플릿이 빠짐). 지우지 않는다 */

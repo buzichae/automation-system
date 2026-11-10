@@ -40,6 +40,21 @@ public class TaskAssignment {
                 .query(Boolean.class).optional().orElse(false);
     }
 
+    /**
+     * 리더·관리자가 대신 처리할 때 기록할 원 담당자 (명세서 제안: onBehalfOf). 그 영역의 첫 담당자(배정 순서),
+     * 영역 없는 할 일은 과정의 첫 담당자. 시스템에 없는 이메일만 있거나 담당자가 없으면 null.
+     */
+    public Long firstAssigneeId(long courseId, Long areaId) {
+        String areaCondition = areaId == null ? "" : " AND area_id = :areaId";
+        var query = jdbc.sql("SELECT user_id FROM course_area_manager WHERE course_id = :courseId" + areaCondition
+                        + " AND user_id IS NOT NULL ORDER BY id LIMIT 1")
+                .param("courseId", courseId);
+        if (areaId != null) {
+            query = query.param("areaId", areaId);
+        }
+        return query.query(Long.class).optional().orElse(null);
+    }
+
     /** 이 과정의 담당자인지 (보기 권한) */
     public boolean isCourseAssignee(long courseId, long userId) {
         return jdbc.sql("SELECT " + COURSE_ASSIGNED_SQL + " FROM course c WHERE c.id = :courseId")

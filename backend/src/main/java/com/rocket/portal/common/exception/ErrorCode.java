@@ -33,6 +33,11 @@ public enum ErrorCode {
     USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 상태가 아닙니다."),
     LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다."),
 
+    // 02-tasks.md
+    TASK_ALREADY_DONE(HttpStatus.CONFLICT, "이미 완료된 할 일입니다."),
+    TASK_NOT_DONE(HttpStatus.CONFLICT, "완료 상태가 아닙니다."),
+    TASK_ALWAYS_OPEN(HttpStatus.CONFLICT, "상시 업무는 완료할 수 없습니다. 메모를 남겨주세요."),
+
     // 05-admin-courses.md
     KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),
     EXTERNAL_KEY_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 외부 키입니다."),

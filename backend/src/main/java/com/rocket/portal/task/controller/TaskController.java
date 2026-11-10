@@ -1,13 +1,17 @@
 package com.rocket.portal.task.controller;
 
 import com.rocket.portal.security.CurrentUser;
+import com.rocket.portal.task.dto.CompleteRequest;
 import com.rocket.portal.task.dto.TaskDetailResponse;
+import com.rocket.portal.task.service.TaskActionService;
 import com.rocket.portal.task.service.TaskQueryService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -18,9 +22,21 @@ import org.springframework.web.bind.annotation.RestController;
 public class TaskController {
 
     private final TaskQueryService taskQueryService;
+    private final TaskActionService taskActionService;
 
     @GetMapping("/{id}")
     public ResponseEntity<TaskDetailResponse> detail(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         return ResponseEntity.ok(taskQueryService.detail(user, id));
+    }
+
+    @PostMapping("/{id}/complete")
+    public ResponseEntity<TaskDetailResponse> complete(@AuthenticationPrincipal CurrentUser user, @PathVariable long id,
+                                                       @RequestBody(required = false) CompleteRequest body) {
+        return ResponseEntity.ok(taskActionService.complete(user, id, body == null ? null : body.memo()));
+    }
+
+    @PostMapping("/{id}/cancel")
+    public ResponseEntity<TaskDetailResponse> cancel(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        return ResponseEntity.ok(taskActionService.cancel(user, id));
     }
 }

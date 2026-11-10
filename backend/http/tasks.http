@@ -2,6 +2,7 @@
 #
 # 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
 # 할 일 ID 는 시드에서 만든 순서입니다. 다른 ID 로 바꿔 가며 상태·버튼(permissions)을 확인하세요.
+# 완료·취소는 실제 데이터를 바꾸므로, 다시 확인하려면 ./gradlew reseed 로 되돌리세요.
 
 
 ### 1. XSRF-TOKEN 쿠키 받기
@@ -31,5 +32,44 @@ GET {{baseUrl}}/api/tasks/1
 
 ### 4. 없는 할 일 → 404 NOT_FOUND
 GET {{baseUrl}}/api/tasks/999999
+
+> save-xsrf.js
+
+
+### 5. 완료 → 200, logs 에 COMPLETE. 다시 보내면 409 TASK_ALREADY_DONE
+POST {{baseUrl}}/api/tasks/1/complete
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "memo": "자료 첨부함"
+}
+
+> save-xsrf.js
+
+
+### 6. 담당자가 완료 취소 → 403 (한 단계 위 역할만 취소)
+POST {{baseUrl}}/api/tasks/1/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 7. 리더 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 8. 리더가 완료 취소 → 200, 미완료로 돌아가고 logs 에 CANCEL (리더 범위 밖이면 403)
+POST {{baseUrl}}/api/tasks/1/cancel
+X-XSRF-TOKEN: {{xsrf}}
 
 > save-xsrf.js
