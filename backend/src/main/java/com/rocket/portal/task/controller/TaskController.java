@@ -4,6 +4,7 @@ import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.task.dto.BulkReviewRequest;
 import com.rocket.portal.task.dto.BulkReviewResponse;
 import com.rocket.portal.task.dto.CompleteRequest;
+import com.rocket.portal.task.dto.MemoRequest;
 import com.rocket.portal.task.dto.TaskDetailResponse;
 import com.rocket.portal.task.service.TaskActionService;
 import com.rocket.portal.task.service.TaskQueryService;
@@ -52,6 +53,12 @@ public class TaskController {
     public ResponseEntity<TaskDetailResponse> cancelReview(@AuthenticationPrincipal CurrentUser user,
                                                            @PathVariable long id) {
         return ResponseEntity.ok(taskActionService.cancelReview(user, id));
+    }
+
+    @PostMapping("/{id}/memo")
+    public ResponseEntity<TaskDetailResponse> memo(@AuthenticationPrincipal CurrentUser user, @PathVariable long id,
+                                                   @Valid @RequestBody MemoRequest body) {
+        return ResponseEntity.ok(taskActionService.memo(user, id, body.memo()));
     }
 
     /** 일부가 실패해도 항상 200 */

@@ -150,6 +150,24 @@ public class TaskActionService {
         return respond(user, ctx);
     }
 
+    /**
+     * 상시 업무 메모 (24번, 추가 답변). 상태는 바뀌지 않고 MEMO 기록만 쌓인다.
+     * 권한은 완료와 같은 범위 (운영 측 추가 답변: 다른 영역 할 일은 메모 불가).
+     */
+    @Transactional
+    public TaskDetailResponse memo(CurrentUser user, long id, String memo) {
+        TaskContext ctx = query.load(user, id);
+        if (!ctx.always()) {
+            throw new BusinessException(ErrorCode.TASK_NOT_ALWAYS);
+        }
+        if (!TaskActionPolicy.canMemo(ctx.access(), ctx.assignedHere(), ctx.facts())) {
+            throw new BusinessException(ErrorCode.OUT_OF_SCOPE, TaskQueryService.OUT_OF_SCOPE_MESSAGE);
+        }
+        logs.save(CompletionLog.of(ctx.task().getId(), CompletionAction.MEMO, user.id(),
+                TaskActionPolicy.actingRole(user, ctx.assignedHere()), null, OffsetDateTime.now(clock), memo.strip()));
+        return respond(user, ctx);
+    }
+
     private TaskContext reviewOne(CurrentUser user, long id) {
         TaskContext ctx = query.load(user, id);
         Task task = ctx.task();

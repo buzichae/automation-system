@@ -747,6 +747,59 @@ class TaskApiTest {
         }
     }
 
+    @Nested
+    @DisplayName("상시 업무 메모 POST /api/tasks/{id}/memo (24번)")
+    class Memo {
+
+        @Test
+        @DisplayName("담당자 메모: 상태는 그대로(ALWAYS), MEMO 기록이 쌓인다")
+        void byAssignee() throws Exception {
+            long id = taskId(COURSE_1, T_ALWAYS);
+            action(USER01, id, "memo", "{\"memo\":\"  11/3 주간 공지 확인함 \"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ALWAYS"))
+                    .andExpect(jsonPath("$.isDone").value(false))
+                    .andExpect(jsonPath("$.logs[0].action").value("MEMO"))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ASSIGNEE"))
+                    .andExpect(jsonPath("$.logs[0].memo").value("11/3 주간 공지 확인함"));
+            action(ORG_LEADER, id, "memo", "{\"memo\":\"리더 확인\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[*].action", contains("MEMO", "MEMO")))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"));
+
+            assertThat(jdbc.sql("SELECT status FROM task WHERE id = :id").param("id", id).query(String.class).single())
+                    .isEqualTo("TODO");
+        }
+
+        @Test
+        @DisplayName("상시 업무가 아니면 409 TASK_NOT_ALWAYS")
+        void notAlways() throws Exception {
+            action(USER01, taskId(COURSE_1, T_REVIEW), "memo", "{\"memo\":\"메모\"}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_ALWAYS"))
+                    .andExpect(jsonPath("$.error.message").value("상시 업무에만 메모를 남길 수 있습니다."));
+        }
+
+        @Test
+        @DisplayName("다른 영역 상시 업무는 보기만 되는 담당자도 메모 불가 → 403 (운영 측 추가 답변)")
+        void otherArea() throws Exception {
+            action(USER02, taskId(COURSE_1, T_ALWAYS), "memo", "{\"memo\":\"메모\"}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+        }
+
+        @Test
+        @DisplayName("빈 메모 → 400 VALIDATION_FAILED")
+        void blank() throws Exception {
+            long id = taskId(COURSE_1, T_ALWAYS);
+            action(USER01, id, "memo", "{\"memo\":\"  \"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            action(USER01, id, "memo", "{}").andExpect(status().isBadRequest());
+            assertThat(logCount(id)).isZero();
+        }
+    }
+
     /** 운영 측 공통 테스트 세트 P01·P02 를 API 로 (거부 = 403, CLAUDE.md 임시안) */
     @Nested
     @DisplayName("공통 테스트 P01·P02")
