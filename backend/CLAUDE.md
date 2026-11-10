@@ -326,7 +326,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 
 | 항목 | 임시안 |
 |---|---|
-| `GET /api/tasks/my`의 `date`·`scope` 의미 | 명세서 v3의 현재 설명대로 |
+| `GET /api/tasks/my`의 `date`·`scope` 의미 | `date`는 상태(OVERDUE 등) 계산 기준일(없으면 오늘). `scope=area`(기본)는 내가 담당인 할 일, `scope=all`은 맡은 과정의 모든 영역이며 내 영역이 다른 영역 열람 허용(Y)일 때만 넓어짐(N이면 area와 같음, 400 아님). 폐쇄된 조직 과정은 리더·관리자 역할이 없으면 빠짐 |
 | 가져오기 `dryRun=false` 동작 | 명세서 v3의 현재 설명대로 |
 | P01~P03·P05 「거부」 HTTP 코드 | 403 (`FORBIDDEN` / `OUT_OF_SCOPE`). P03은 해당 없음 |
 | 승인 대기 계정의 `/api/me` 호출 | 가능 |
@@ -344,6 +344,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 완료 취소 뒤 할 일 (C02) | 미완료로, 리더 확인 해제, 마감은 지금 일정으로 재계산, needsAttention 해제. 지금 계산에 없으면(템플릿 사용 안 함·주기 사라짐) OBSOLETE |
 | 처리 API 판정 순서 | 404·403(볼 수 없음) → 409 상시 업무 → 409 상태 → 403 권한 |
 | 리더 확인 일괄 (명세서 제안) | 리더·관리자만(아니면 403). 할 일마다 따로 처리해 성공 건은 반영, 실패 코드는 단건과 같음. 같은 ID는 한 번만 |
+| 목록 상태 필터·정렬 | 상태는 SQL에서 계산해 필터·페이지가 맞게 함. 이름 정렬은 ICU 정렬(`und-x-icu`, 가나다순). 상시 업무는 어떤 정렬이든 맨 뒤 |
 
 ### 아직 논의 중
 - FastAPI BFF(#25)와 Spring의 역할 분담(로그인·세션·사용자 승인·NLP 프록시·compose `portal` 서비스). 결정 전까지 FastAPI 코드는 건드리지 않고, Spring은 명세서 v3대로 구현합니다.
