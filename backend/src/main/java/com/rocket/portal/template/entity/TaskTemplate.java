@@ -113,6 +113,21 @@ public class TaskTemplate {
         return t;
     }
 
+    /**
+     * 사용 / 사용 안 함. 지우지 않고 꺼 둔다 (처리 기록과 연결이 남아야 함).
+     * 꺼진 항목은 새 과정에 할 일을 만들지 않고, 할 일 맞추기에서 「새 계산에 없음」으로 처리된다.
+     *
+     * @return 값이 바뀌었으면 true
+     */
+    public boolean changeActive(boolean active, OffsetDateTime now) {
+        if (this.active == active) {
+            return false;
+        }
+        this.active = active;
+        this.updatedAt = now;
+        return true;
+    }
+
     /** 내용 바꾸기. 오프셋은 통째로 교체한다. 상시 업무는 오프셋을 두지 않는다 */
     public void apply(Content c, OffsetDateTime now) {
         this.templateKey = c.templateKey();

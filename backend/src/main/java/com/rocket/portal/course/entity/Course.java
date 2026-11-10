@@ -1,5 +1,6 @@
 package com.rocket.portal.course.entity;
 
+import com.rocket.portal.schedule.LengthTypeCalculator;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,7 +18,7 @@ import java.time.OffsetDateTime;
 
 /**
  * 교육 과정 (course). 외부 키는 시스템 전체에서 유일 (질의응답 45번).
- * TODO(과정 등록 API): 등록·수정·보관 도메인 메서드는 과정 API 를 만들 때 추가
+ * TODO(삭제·복원 API): 보관·복원 도메인 메서드는 삭제 API 를 만들 때 추가
  */
 @Entity
 @Table(name = "course")
@@ -70,4 +71,33 @@ public class Course {
 
     @Column(name = "deleted_by")
     private Long deletedBy;
+
+    /** 새 과정. 길이 구분은 서버가 날짜로 계산한다 (180일 이상 LONG) */
+    public static Course create(long businessId, String externalKey, String name, LocalDate startDate,
+                                LocalDate endDate, Integer capacity, Long orgUnitId) {
+        Course c = new Course();
+        c.businessId = businessId;
+        c.externalKey = externalKey;
+        c.name = name;
+        c.capacity = capacity;
+        c.orgUnitId = orgUnitId;
+        c.setPeriod(startDate, endDate);
+        return c;
+    }
+
+    /** 일정 변경. 길이 구분도 다시 계산한다 (바뀌면 미완료 할 일은 새 길이의 오프셋으로) */
+    public void reschedule(LocalDate startDate, LocalDate endDate, OffsetDateTime now) {
+        setPeriod(startDate, endDate);
+        this.updatedAt = now;
+    }
+
+    public boolean isDeleted() {
+        return deletedAt != null;
+    }
+
+    private void setPeriod(LocalDate startDate, LocalDate endDate) {
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.lengthType = LengthTypeCalculator.of(startDate, endDate);
+    }
 }

@@ -107,3 +107,27 @@ X-XSRF-TOKEN: {{xsrf}}
 }
 
 > save-xsrf.js
+
+
+### 9. 템플릿 사용 안 함 → 200, active=false. 미완료 할 일은 사라지고(OBSOLETE) 완료 건은 확인 필요
+PATCH {{baseUrl}}/api/admin/templates/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "active": false
+}
+
+> save-xsrf.js
+
+
+### 10. 다시 사용 → 200, 끝나지 않은 과정에만 할 일이 다시 생김
+PATCH {{baseUrl}}/api/admin/templates/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "active": true
+}
+
+> save-xsrf.js

@@ -34,7 +34,9 @@ public enum ErrorCode {
     LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다."),
 
     // 05-admin-courses.md
-    KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다.");
+    KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),
+    EXTERNAL_KEY_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 외부 키입니다."),
+    EXTERNAL_KEY_ARCHIVED(HttpStatus.CONFLICT, "보관된 과정의 외부 키입니다. 먼저 복원하세요.");
 
     private final HttpStatus status;
     private final String message;

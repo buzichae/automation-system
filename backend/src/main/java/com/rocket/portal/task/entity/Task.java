@@ -115,10 +115,6 @@ public class Task {
         return status == TaskStatus.TODO;
     }
 
-    public boolean isDone() {
-        return status == TaskStatus.DONE;
-    }
-
     /** 미완료 할 일을 새 계산 결과로 맞춘다. @return 바뀐 값이 있으면 true */
     public boolean replan(PlannedTask p, OffsetDateTime now) {
         requireTodo();
@@ -144,12 +140,42 @@ public class Task {
      * @return 이번에 새로 확인 필요가 된 경우 true
      */
     public boolean flagIfOutdated(PlannedTask p, OffsetDateTime now) {
-        if (!isDone() || needsAttention || (p != null && samePlan(p))) {
+        if (status != TaskStatus.DONE || needsAttention || !planDiffers(p)) {
             return false;
         }
         this.needsAttention = true;
         this.updatedAt = now;
         return true;
+    }
+
+    /**
+     * 일정 변경 때의 완료 할 일 판정 (질의응답 26번, 테스트 C01). 완료 기록은 그대로 두고,
+     * <b>월 주기 기간이 달라졌거나 그 주기가 없어진 경우만</b> 확인 필요로 표시한다.
+     * 주기가 아닌 할 일(시작일·종료일 기준)은 마감이 달라져도 완료 기록 그대로 (C01: needsAttentionCount 0).
+     *
+     * @return 이번에 새로 확인 필요가 된 경우 true
+     */
+    public boolean flagIfCycleChanged(PlannedTask p, OffsetDateTime now) {
+        if (status != TaskStatus.DONE || needsAttention || !cycleDiffers(p)) {
+            return false;
+        }
+        this.needsAttention = true;
+        this.updatedAt = now;
+        return true;
+    }
+
+    /** 새 계산과 값이 다른지 (미리보기·템플릿 변경 판정). p 가 null 이면 새 계산에 없음 */
+    public boolean planDiffers(PlannedTask p) {
+        return p == null || !samePlan(p);
+    }
+
+    /** 일정 변경 기준으로 어긋났는지: 새 계산에 없거나, 월 주기 할 일의 주기 기간이 달라짐 */
+    public boolean cycleDiffers(PlannedTask p) {
+        if (p == null) {
+            return true;
+        }
+        return cycleNo > 0 && !(Objects.equals(cycleStartDate, p.cycleStartDate())
+                && Objects.equals(cycleEndDate, p.cycleEndDate()));
     }
 
     private boolean samePlan(PlannedTask p) {

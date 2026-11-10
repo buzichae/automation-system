@@ -188,7 +188,8 @@ class TemplateApiTest {
                     .andExpect(jsonPath("$.items[0].offsets.default").value(7))
                     .andExpect(jsonPath("$.items[0].offsets.long").value(nullValue()))
                     .andExpect(jsonPath("$.items[0].performer").value(nullValue()))
-                    .andExpect(jsonPath("$.items[0].needsReview").value(true));
+                    .andExpect(jsonPath("$.items[0].needsReview").value(true))
+                    .andExpect(jsonPath("$.items[0].active").value(true));
         }
 
         @Test
@@ -324,6 +325,18 @@ class TemplateApiTest {
         }
 
         @Test
+        @DisplayName("프론트가 화면 값 전체(id·affected 등 모르는 필드 포함)를 그대로 보내도 200, 같은 사업명은 괜찮다")
+        void fullFormWithUnknownFields() throws Exception {
+            patchTemplate(ADMIN, TEMPLATE_1, """
+                    {"id":1,"business":"사업 1","templateKey":"T1","name":"할 일 1","stage":"운영","area":"영역 1",
+                     "tags":["태그 1"],"baseDate":"START_DATE","offsets":{"default":7,"long":null,"short":null},
+                     "needsReview":true,"documentId":null,"performer":null,"system":null,
+                     "affected":{"recalculatedCount":0},"somethingNew":"x"}""")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.affected.recalculatedCount").value(0));
+        }
+
+        @Test
         @DisplayName("영역 변경은 미완료 할 일의 영역도 바꾼다")
         void areaChange() throws Exception {
             patchTemplate(ADMIN, TEMPLATE_1, "{\"area\":\"영역 2\"}")
@@ -348,6 +361,71 @@ class TemplateApiTest {
             patchTemplate(ADMIN, TEMPLATE_1, "{\"offsets\":null}").andExpect(status().isBadRequest());
             patchTemplate(ADMIN, TEMPLATE_1, "{\"business\":\"사업 2\"}").andExpect(status().isBadRequest());
             patchTemplate(LEADER, TEMPLATE_1, "{\"name\":\"x\"}").andExpect(status().isForbidden());
+        }
+    }
+
+    // ------------------------------------------------------------------ 사용 안 함
+
+    @Nested
+    @DisplayName("사용 안 함 PATCH /api/admin/templates/{id} active")
+    class Active {
+
+        private int count(long courseId, String status) {
+            return jdbc.sql("SELECT count(*) FROM task WHERE course_id = :c AND template_id = :t AND status = :s")
+                    .param("c", courseId).param("t", TEMPLATE_1).param("s", status).query(Integer.class).single();
+        }
+
+        @Test
+        @DisplayName("끄기: 미완료는 OBSOLETE, 완료는 기록 그대로 + 확인 필요, 목록에는 active=false 로 남음, 새 과정에는 안 생김")
+        void deactivate() throws Exception {
+            patchTemplate(ADMIN, TEMPLATE_1, "{\"active\":false}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.active").value(false))
+                    .andExpect(jsonPath("$.affected.recalculatedCount").value(1))
+                    .andExpect(jsonPath("$.affected.needsAttentionCount").value(1));
+
+            assertThat(count(RUNNING, "OBSOLETE")).isEqualTo(1);
+            assertThat(count(RUNNING, "TODO")).isZero();
+            Map<String, Object> done = task(ENDED, TEMPLATE_1);
+            assertThat(done.get("status")).isEqualTo("DONE");
+            assertThat(done.get("needs_attention")).isEqualTo(true);
+
+            mvc.perform(get("/api/admin/templates").param("business", "사업 1").cookie(loginAs(ADMIN)))
+                    .andExpect(jsonPath("$.items[0].id").value(TEMPLATE_1))
+                    .andExpect(jsonPath("$.items[0].active").value(false));
+
+            jdbc.sql("""
+                    INSERT INTO course (business_id, external_key, name, start_date, end_date, length_type, org_unit_id)
+                        VALUES (1, 'C-5', '새 과정', '2026-12-01', '2026-12-31', 'SHORT', 1)""").update();
+            assertThat(taskGeneration.generateForNewCourse(5)).isZero();
+            assertThat(auditCount("TEMPLATE_UPDATE", TEMPLATE_1)).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("다시 켜기: 끝나지 않은 과정에만 다시 생김, 끝난 과정의 완료 기록은 그대로")
+        void reactivate() throws Exception {
+            patchTemplate(ADMIN, TEMPLATE_1, "{\"active\":false}").andExpect(status().isOk());
+            patchTemplate(ADMIN, TEMPLATE_1, "{\"active\":true}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.active").value(true))
+                    .andExpect(jsonPath("$.affected.recalculatedCount").value(1));
+
+            assertThat(count(RUNNING, "TODO")).isEqualTo(1);
+            assertThat(count(RUNNING, "OBSOLETE")).isEqualTo(1);   // 끌 때 정리된 행은 그대로 남음
+            assertThat(count(ENDED, "DONE")).isEqualTo(1);
+            assertThat(count(ENDED, "TODO")).isZero();
+        }
+
+        @Test
+        @DisplayName("active 에 null → 400, 같은 값으로 보내면 재계산 0건")
+        void validation() throws Exception {
+            patchTemplate(ADMIN, TEMPLATE_1, "{\"active\":null}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            patchTemplate(ADMIN, TEMPLATE_1, "{\"active\":true}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.affected.recalculatedCount").value(0))
+                    .andExpect(jsonPath("$.affected.needsAttentionCount").value(0));
         }
     }
 

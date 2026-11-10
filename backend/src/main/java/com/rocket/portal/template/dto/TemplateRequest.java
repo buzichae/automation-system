@@ -12,6 +12,7 @@ import java.util.List;
  * @param area        영역 이름
  * @param needsReview 리더 확인 필요 (상시 업무는 켜도 확인 대상 아님)
  * @param system      관련 시스템 (task_template.system_name)
+ * @param active      사용 여부. 수정(PATCH)에서만 쓴다 (false = 사용 안 함, 등록은 항상 사용)
  */
 public record TemplateRequest(
         String business,
@@ -25,6 +26,7 @@ public record TemplateRequest(
         Boolean needsReview,
         Long documentId,
         String performer,
-        String system
+        String system,
+        Boolean active
 ) {
 }
