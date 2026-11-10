@@ -1,10 +1,13 @@
 package com.rocket.portal.task.controller;
 
 import com.rocket.portal.security.CurrentUser;
+import com.rocket.portal.task.dto.BulkReviewRequest;
+import com.rocket.portal.task.dto.BulkReviewResponse;
 import com.rocket.portal.task.dto.CompleteRequest;
 import com.rocket.portal.task.dto.TaskDetailResponse;
 import com.rocket.portal.task.service.TaskActionService;
 import com.rocket.portal.task.service.TaskQueryService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,5 +41,23 @@ public class TaskController {
     @PostMapping("/{id}/cancel")
     public ResponseEntity<TaskDetailResponse> cancel(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         return ResponseEntity.ok(taskActionService.cancel(user, id));
+    }
+
+    @PostMapping("/{id}/review")
+    public ResponseEntity<TaskDetailResponse> review(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        return ResponseEntity.ok(taskActionService.review(user, id));
+    }
+
+    @PostMapping("/{id}/review/cancel")
+    public ResponseEntity<TaskDetailResponse> cancelReview(@AuthenticationPrincipal CurrentUser user,
+                                                           @PathVariable long id) {
+        return ResponseEntity.ok(taskActionService.cancelReview(user, id));
+    }
+
+    /** 일부가 실패해도 항상 200 */
+    @PostMapping("/review")
+    public ResponseEntity<BulkReviewResponse> reviewAll(@AuthenticationPrincipal CurrentUser user,
+                                                        @Valid @RequestBody BulkReviewRequest body) {
+        return ResponseEntity.ok(taskActionService.reviewAll(user, body.taskIds()));
     }
 }

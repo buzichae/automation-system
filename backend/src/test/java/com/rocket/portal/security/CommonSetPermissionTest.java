@@ -22,8 +22,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * 운영 측 공통 테스트 세트 P01~P05 (권한). 기대값은 세트 그대로 두고 구현을 맞춘다.
  * <p>
- * 지금은 권한 판정({@link TaskScopePolicy}) 단위로 확인한다. 「거부」는 볼 수 없음(NONE) 또는 확인 불가(VIEW 이하).
- * TODO(할 일 API): 요약·할 일·확인 API 가 생기면 같은 번호로 API 테스트도 붙인다 (거부 = 403, CLAUDE.md 임시안)
+ * 여기서는 권한 판정({@link TaskScopePolicy}) 단위로 확인한다. 「거부」는 볼 수 없음(NONE) 또는 확인 불가(VIEW 이하).
+ * P01·P02 의 할 일·확인 API 테스트는 TaskApiTest.CommonSet (거부 = 403, CLAUDE.md 임시안).
+ * TODO(과정 요약 API): P01 의 「요약」 API 가 생기면 같은 번호로 API 테스트를 더한다
  */
 class CommonSetPermissionTest {
 

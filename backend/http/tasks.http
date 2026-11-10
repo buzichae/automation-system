@@ -73,3 +73,36 @@ POST {{baseUrl}}/api/tasks/1/cancel
 X-XSRF-TOKEN: {{xsrf}}
 
 > save-xsrf.js
+
+
+### 9. 리더 대신 완료 → 200, logs 에 COMPLETE (actorRole LEADER, onBehalfOf 원 담당자)
+POST {{baseUrl}}/api/tasks/1/complete
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 10. 리더 확인 → 200, isConfirmed true. 확인 대상이 아니거나 이미 확인이면 409 TASK_NOT_CONFIRMABLE
+POST {{baseUrl}}/api/tasks/1/review
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 11. 리더 확인 일괄 → 항상 200, succeeded·failed 로 나눠서
+POST {{baseUrl}}/api/tasks/review
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "taskIds": [1, 2, 3]
+}
+
+> save-xsrf.js
+
+
+### 12. 리더가 확인 취소 → 403 (관리자만)
+POST {{baseUrl}}/api/tasks/1/review/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js

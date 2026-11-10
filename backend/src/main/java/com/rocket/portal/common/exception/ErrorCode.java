@@ -37,6 +37,8 @@ public enum ErrorCode {
     TASK_ALREADY_DONE(HttpStatus.CONFLICT, "이미 완료된 할 일입니다."),
     TASK_NOT_DONE(HttpStatus.CONFLICT, "완료 상태가 아닙니다."),
     TASK_ALWAYS_OPEN(HttpStatus.CONFLICT, "상시 업무는 완료할 수 없습니다. 메모를 남겨주세요."),
+    TASK_NOT_CONFIRMABLE(HttpStatus.CONFLICT, "확인할 수 없는 할 일입니다."),
+    TASK_NOT_CONFIRMED(HttpStatus.CONFLICT, "확인된 할 일이 아닙니다."),
 
     // 05-admin-courses.md
     KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),

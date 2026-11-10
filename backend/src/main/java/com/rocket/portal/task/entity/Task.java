@@ -159,6 +159,26 @@ public class Task {
         copyPlan(p);
     }
 
+    /** 리더 확인 (질의응답 21번). 완료 상태는 그대로이고 「확인했다」는 기록만 더한다 */
+    public void review(long userId, OffsetDateTime now) {
+        if (status != TaskStatus.DONE || !requiresLeaderCheck || reviewedAt != null) {
+            throw new IllegalStateException("확인할 수 없는 할 일입니다 (할 일 " + id + ")");
+        }
+        this.reviewedBy = userId;
+        this.reviewedAt = now;
+        this.updatedAt = now;
+    }
+
+    /** 리더 확인만 취소. 완료는 그대로 두고 다시 확인 대기가 된다 */
+    public void cancelReview(OffsetDateTime now) {
+        if (reviewedAt == null) {
+            throw new IllegalStateException("확인된 할 일이 아닙니다 (할 일 " + id + ")");
+        }
+        this.reviewedBy = null;
+        this.reviewedAt = null;
+        this.updatedAt = now;
+    }
+
     /** 미완료 할 일이 더 이상 필요 없음 (주기가 사라졌거나 템플릿이 빠짐). 지우지 않는다 */
     public void obsolete(OffsetDateTime now) {
         requireTodo();
