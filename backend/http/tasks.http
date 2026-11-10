@@ -1,0 +1,35 @@
+# 할 일 API 확인 (IntelliJ HTTP Client)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 할 일 ID 는 시드에서 만든 순서입니다. 다른 ID 로 바꿔 가며 상태·버튼(permissions)을 확인하세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 담당자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 할 일 상세 → 200 (내 영역), 403 OUT_OF_SCOPE (볼 수 없는 할 일), 404 (없거나 없어진 할 일)
+GET {{baseUrl}}/api/tasks/1
+
+> save-xsrf.js
+
+
+### 4. 없는 할 일 → 404 NOT_FOUND
+GET {{baseUrl}}/api/tasks/999999
+
+> save-xsrf.js
