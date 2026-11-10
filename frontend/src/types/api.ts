@@ -103,3 +103,32 @@ export type TaskDetail = Task & {
   logs: TaskLog[];
   permissions: TaskPermissions;
 };
+
+/** 과정 길이 구분. 시작일~종료일 포함 일수 180일 이상이 LONG (서버가 계산) */
+export type LengthType = "LONG" | "SHORT";
+
+/** 과정 상태. 저장하지 않고 오늘 날짜로 서버가 계산한다 */
+export type CourseStatus = "UPCOMING" | "ONGOING" | "ENDED";
+
+/** 과정 담당자 한 명. 시스템에 없는 이메일이면 name이 null, exists가 false */
+export type CourseAssignee = { email: string; name: string | null; exists: boolean };
+
+export type Course = {
+  id: number;
+  /** 시스템 전체에서 유일한 외부 키 */
+  externalKey: string;
+  business: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  capacity: number | null;
+  lengthType: LengthType;
+  orgUnit: string;
+  status: CourseStatus;
+  /** 0~100. 지난 마감 중 완료 비율 (상시 업무 제외) */
+  progress: number;
+  /** 영역 이름 → 담당자 (영역 순서대로, 담당자 없는 영역은 []) */
+  assignees: Record<string, CourseAssignee[]>;
+  /** 예: UNASSIGNED_AREA:영역 1 / UNKNOWN_USER:이메일 / INACTIVE_USER:이메일 */
+  warnings: string[];
+};
