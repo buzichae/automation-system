@@ -1,0 +1,870 @@
+package com.rocket.portal.task;
+
+import com.rocket.portal.common.time.ClockConfig;
+import com.rocket.portal.seed.SeedResetService;
+import com.rocket.portal.support.MutableClock;
+import com.rocket.portal.support.TestcontainersConfiguration;
+import com.rocket.portal.task.service.TaskGenerationService;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * 할 일 상세 API (02-tasks.md GET /api/tasks/{id}, 질의응답 10·15·16·17·20·21·22번).
+ * 오늘은 2026-11-09(월) KST.
+ * <pre>
+ * 조직 단위 1 · 2 · 3(폐쇄)      영역 1(다른 영역 열람 N) · 영역 2(열람 Y)
+ * 과정 1 (조직 1)  영역 1 담당 user01, 영역 2 담당 user02
+ * 과정 2 (조직 3, 폐쇄)  영역 1 담당 user01
+ * 과정 3 (조직 2)  담당자 없음 (P01·P02)
+ * </pre>
+ */
+@SpringBootTest(properties = {
+        "auth.mode=test",
+        "auth.test-password=" + TaskApiTest.PASSWORD
+})
+@AutoConfigureMockMvc
+@Import({TestcontainersConfiguration.class, TaskApiTest.ClockOverride.class})
+class TaskApiTest {
+
+    /** 테스트 전용 값 (실제 비밀번호 아님) */
+    static final String PASSWORD = "test-only-password";
+    private static final Instant TODAY = Instant.parse("2026-11-09T00:00:00Z");
+
+    private static final long COURSE_1 = 1, COURSE_CLOSED = 2, COURSE_ORG2 = 3;
+    private static final long T_REVIEW = 1, T_AREA2 = 2, T_ALWAYS = 3, T_NO_AREA = 4;
+    private static final String ADMIN = "admin01@example.com", ORG_LEADER = "lead01@example.com",
+            OTHER_AREA_LEADER = "alead02@example.com", OTHER_ORG_LEADER = "lead02@example.com",
+            USER01 = "user01@example.com", USER02 = "user02@example.com";
+
+    @Autowired
+    private MockMvc mvc;
+    @Autowired
+    private JdbcClient jdbc;
+    @Autowired
+    private SeedResetService reset;
+    @Autowired
+    private TaskGenerationService taskGeneration;
+    @Autowired
+    private MutableClock clock;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockOverride {
+        @Bean
+        @Primary
+        MutableClock testClock() {
+            return new MutableClock(TODAY, ClockConfig.KST);
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        clock.set(TODAY);
+        reset.reset();
+        jdbc.sql("""
+                INSERT INTO org_unit (name, sort_order, is_public) VALUES
+                    ('조직 단위 1', 1, false), ('조직 단위 2', 2, false), ('조직 단위 3 (폐쇄)', 3, true);
+                INSERT INTO area (code, name, sort_order, allow_cross_area_view) VALUES
+                    ('area1', '영역 1', 1, false), ('area2', '영역 2', 2, true);
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES
+                    ('admin01@example.com', '관리자 1', 'ACTIVE', NULL),
+                    ('lead01@example.com', '리더 1', 'ACTIVE', 1),
+                    ('alead02@example.com', '영역 리더 2', 'ACTIVE', 2),
+                    ('user01@example.com', '담당자 1', 'ACTIVE', 1),
+                    ('user02@example.com', '담당자 2', 'ACTIVE', 1),
+                    ('lead02@example.com', '리더 2', 'ACTIVE', 2);
+                INSERT INTO user_area (user_id, area_id) VALUES (4, 1), (5, 2);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES
+                    (1, 'ADMIN', 'ALL', NULL),
+                    (2, 'LEADER', 'ORG_UNIT', 1),
+                    (3, 'LEADER', 'AREA', 2),
+                    (4, 'ASSIGNEE', NULL, NULL),
+                    (5, 'ASSIGNEE', NULL, NULL),
+                    (6, 'LEADER', 'ORG_UNIT', 2);
+                INSERT INTO business (name) VALUES ('사업 1');
+                INSERT INTO task_template (business_id, template_key, name, stage, area_id, tags, base_date_type,
+                                           requires_leader_check, performer, system_name, sort_order) VALUES
+                    (1, 'T1', '확인 필요 할 일', '준비', 1, '["행정"]', 'START_DATE', true, '담당자', '시스템 B', 1),
+                    (1, 'T2', '영역 2 할 일', '운영', 2, '[]', 'END_DATE', false, NULL, NULL, 2),
+                    (1, 'TA', '상시 할 일', '상시', 1, '[]', 'ALWAYS', false, NULL, NULL, 3),
+                    (1, 'TN', '공통 할 일', '종료', NULL, '[]', 'END_DATE', false, NULL, NULL, 4);
+                INSERT INTO task_template_offset (template_id, condition_type, condition_value, offset_days) VALUES
+                    (1, 'DEFAULT', '', 0), (2, 'DEFAULT', '', 0), (4, 'DEFAULT', '', 0);
+                INSERT INTO course (business_id, external_key, name, start_date, end_date, capacity, length_type, org_unit_id)
+                    VALUES (1, 'C-1', '과정 1', '2026-11-02', '2026-12-31', 20, 'SHORT', 1),
+                           (1, 'C-CLOSED', '폐쇄 과정', '2026-11-02', '2026-12-31', 20, 'SHORT', 3),
+                           (1, 'C-ORG2', '조직 2 과정', '2026-11-02', '2026-12-31', 20, 'SHORT', 2);
+                INSERT INTO course_area_manager (course_id, area_id, email, user_id) VALUES
+                    (1, 1, 'user01@example.com', 4),
+                    (1, 2, 'user02@example.com', 5),
+                    (2, 1, 'user01@example.com', 4);
+                """).update();
+        taskGeneration.generateForNewCourse(COURSE_1);
+        taskGeneration.generateForNewCourse(COURSE_CLOSED);
+        taskGeneration.generateForNewCourse(COURSE_ORG2);
+    }
+
+    // ------------------------------------------------------------------ 도우미
+
+    private static RequestPostProcessor xsrf() {
+        return request -> {
+            String token = UUID.randomUUID().toString();
+            List<Cookie> cookies = new ArrayList<>(request.getCookies() == null ? List.of() : Arrays.asList(request.getCookies()));
+            cookies.add(new Cookie("XSRF-TOKEN", token));
+            request.setCookies(cookies.toArray(Cookie[]::new));
+            request.addHeader("X-XSRF-TOKEN", token);
+            return request;
+        };
+    }
+
+    private Cookie loginAs(String email) throws Exception {
+        return mvc.perform(post("/api/auth/login").with(xsrf())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + PASSWORD + "\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getCookie("SESSION");
+    }
+
+    private ResultActions detail(String as, long taskId) throws Exception {
+        return mvc.perform(get("/api/tasks/{id}", taskId).cookie(loginAs(as)));
+    }
+
+    private ResultActions action(String as, long taskId, String action, String body) throws Exception {
+        return action(loginAs(as), taskId, action, body);
+    }
+
+    private ResultActions action(Cookie session, long taskId, String action, String body) throws Exception {
+        var request = post("/api/tasks/{id}/" + action, taskId).cookie(session).with(xsrf());
+        if (body != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        return mvc.perform(request);
+    }
+
+    private int logCount(long taskId) {
+        return jdbc.sql("SELECT count(*) FROM completion_log WHERE task_id = :id").param("id", taskId)
+                .query(Integer.class).single();
+    }
+
+    private long taskId(long courseId, long templateId) {
+        return jdbc.sql("SELECT id FROM task WHERE course_id = :c AND template_id = :t AND status <> 'OBSOLETE'")
+                .param("c", courseId).param("t", templateId).query(Long.class).single();
+    }
+
+    /** 담당자가 완료한 상태로 만든다 (처리 기록 + task 캐시) */
+    private void completedByUser01(long taskId) {
+        jdbc.sql("""
+                UPDATE task SET status = 'DONE', completed_by = 4, completed_at = '2026-11-05T01:00:00Z' WHERE id = :id;
+                INSERT INTO completion_log (task_id, action, actor_id, actor_role, acted_at, memo)
+                    VALUES (:id, 'COMPLETE', 4, 'ASSIGNEE', '2026-11-05T01:00:00Z', '자료 첨부함');
+                """).param("id", taskId).update();
+    }
+
+    private void reviewedByLeader(long taskId) {
+        jdbc.sql("""
+                UPDATE task SET reviewed_by = 2, reviewed_at = '2026-11-06T02:00:00Z' WHERE id = :id;
+                INSERT INTO completion_log (task_id, action, actor_id, actor_role, acted_at, memo)
+                    VALUES (:id, 'REVIEW', 2, 'LEADER', '2026-11-06T02:00:00Z', '');
+                """).param("id", taskId).update();
+    }
+
+    // ------------------------------------------------------------------ 상세
+
+    @Nested
+    @DisplayName("담당자")
+    class Assignee {
+
+        @Test
+        @DisplayName("자기 영역 할 일: 상세 값과 완료 버튼")
+        void ownTask() throws Exception {
+            detail(USER01, taskId(COURSE_1, T_REVIEW))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.courseId").value(COURSE_1))
+                    .andExpect(jsonPath("$.courseKey").value("C-1"))
+                    .andExpect(jsonPath("$.courseName").value("과정 1"))
+                    .andExpect(jsonPath("$.templateKey").value("T1"))
+                    .andExpect(jsonPath("$.name").value("확인 필요 할 일"))
+                    .andExpect(jsonPath("$.stage").value("준비"))
+                    .andExpect(jsonPath("$.area").value("영역 1"))
+                    .andExpect(jsonPath("$.tags", contains("행정")))
+                    .andExpect(jsonPath("$.cycleNo").value(0))
+                    .andExpect(jsonPath("$.baseDate").value("2026-11-02"))
+                    .andExpect(jsonPath("$.offsetDays").value(0))
+                    .andExpect(jsonPath("$.rawDate").value("2026-11-02"))
+                    .andExpect(jsonPath("$.dueDate").value("2026-11-02"))
+                    .andExpect(jsonPath("$.shiftReason").value(nullValue()))
+                    .andExpect(jsonPath("$.status").value("OVERDUE"))
+                    .andExpect(jsonPath("$.reviewRequired").value(true))
+                    .andExpect(jsonPath("$.isDone").value(false))
+                    .andExpect(jsonPath("$.isConfirmed").value(false))
+                    .andExpect(jsonPath("$.needsAttention").value(false))
+                    .andExpect(jsonPath("$.assignees.length()").value(1))
+                    .andExpect(jsonPath("$.assignees[0].email").value(USER01))
+                    .andExpect(jsonPath("$.assignees[0].name").value("담당자 1"))
+                    .andExpect(jsonPath("$.performer").value("담당자"))
+                    .andExpect(jsonPath("$.system").value("시스템 B"))
+                    .andExpect(jsonPath("$.linkedDocument").value(nullValue()))
+                    .andExpect(jsonPath("$.logs", empty()))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(true))
+                    .andExpect(jsonPath("$.permissions.canCancel").value(false))
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(false))
+                    .andExpect(jsonPath("$.permissions.canCancelReview").value(false))
+                    .andExpect(jsonPath("$.permissions.canMemo").value(false));
+        }
+
+        @Test
+        @DisplayName("다른 영역 할 일: 내 영역이 열람 N 이면 403 OUT_OF_SCOPE")
+        void otherAreaHidden() throws Exception {
+            detail(USER01, taskId(COURSE_1, T_AREA2))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"))
+                    .andExpect(jsonPath("$.error.message").value("담당 범위 밖의 할 일입니다."));
+        }
+
+        @Test
+        @DisplayName("다른 영역 할 일: 내 영역이 열람 Y 면 보기만 (완료 불가)")
+        void otherAreaViewOnly() throws Exception {
+            detail(USER02, taskId(COURSE_1, T_REVIEW))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permissions.canComplete").value(false));
+        }
+
+        @Test
+        @DisplayName("영역 없는 할 일: 과정 담당자 모두가 담당, 누구나 완료 가능")
+        void noArea() throws Exception {
+            detail(USER02, taskId(COURSE_1, T_NO_AREA))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.area").value(nullValue()))
+                    .andExpect(jsonPath("$.assignees[*].email", contains(USER01, USER02)))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(true));
+        }
+
+        @Test
+        @DisplayName("상시 업무: 마감 없음, 메모만 (24번)")
+        void always() throws Exception {
+            detail(USER01, taskId(COURSE_1, T_ALWAYS))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ALWAYS"))
+                    .andExpect(jsonPath("$.dueDate").value(nullValue()))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(false))
+                    .andExpect(jsonPath("$.permissions.canMemo").value(true));
+        }
+
+        @Test
+        @DisplayName("폐쇄된 조직의 과정은 담당자라도 403 (17번)")
+        void closedOrg() throws Exception {
+            detail(USER01, taskId(COURSE_CLOSED, T_REVIEW))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+        }
+    }
+
+    @Nested
+    @DisplayName("완료·확인 기록이 있는 할 일")
+    class WithLogs {
+
+        @Test
+        @DisplayName("담당자 완료 뒤: 확인 대기, 리더는 확인·취소 가능, 기록은 KST")
+        void awaitingReview() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+
+            detail(ORG_LEADER, id)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AWAITING_REVIEW"))
+                    .andExpect(jsonPath("$.isDone").value(true))
+                    .andExpect(jsonPath("$.isConfirmed").value(false))
+                    .andExpect(jsonPath("$.logs.length()").value(1))
+                    .andExpect(jsonPath("$.logs[0].action").value("COMPLETE"))
+                    .andExpect(jsonPath("$.logs[0].actor.email").value(USER01))
+                    .andExpect(jsonPath("$.logs[0].actor.name").value("담당자 1"))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ASSIGNEE"))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf").value(nullValue()))
+                    .andExpect(jsonPath("$.logs[0].at").value("2026-11-05T10:00:00+09:00"))
+                    .andExpect(jsonPath("$.logs[0].memo").value("자료 첨부함"))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(false))
+                    .andExpect(jsonPath("$.permissions.canCancel").value(true))
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(true))
+                    .andExpect(jsonPath("$.permissions.canCancelReview").value(false));
+
+            // 담당자 본인은 취소할 수 없다 (한 단계 위만)
+            detail(USER01, id)
+                    .andExpect(jsonPath("$.permissions.canCancel").value(false));
+        }
+
+        @Test
+        @DisplayName("리더 확인 뒤: 리더는 취소 불가, 관리자만 완료 취소·확인 취소 (22번)")
+        void reviewed() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            reviewedByLeader(id);
+
+            detail(ORG_LEADER, id)
+                    .andExpect(jsonPath("$.status").value("DONE"))
+                    .andExpect(jsonPath("$.isConfirmed").value(true))
+                    .andExpect(jsonPath("$.logs[*].action", contains("REVIEW", "COMPLETE")))
+                    .andExpect(jsonPath("$.permissions.canCancel").value(false))
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(false))
+                    .andExpect(jsonPath("$.permissions.canCancelReview").value(false));
+
+            detail(ADMIN, id)
+                    .andExpect(jsonPath("$.permissions.canCancel").value(true))
+                    .andExpect(jsonPath("$.permissions.canCancelReview").value(true));
+        }
+    }
+
+    @Nested
+    @DisplayName("리더 범위 (10·15·16번)")
+    class LeaderScope {
+
+        @Test
+        @DisplayName("폐쇄된 조직의 과정은 다른 조직 리더도 확인까지")
+        void closedOrgAnyLeader() throws Exception {
+            long id = taskId(COURSE_CLOSED, T_REVIEW);
+            completedByUser01(id);
+            detail(OTHER_ORG_LEADER, id)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(true));
+        }
+
+        @Test
+        @DisplayName("다른 조직 과정: 내 영역이 아니면 403, 내 영역이면 대신 완료까지")
+        void areaLeaderOtherOrg() throws Exception {
+            detail(OTHER_AREA_LEADER, taskId(COURSE_1, T_REVIEW))
+                    .andExpect(status().isForbidden());
+            detail(OTHER_AREA_LEADER, taskId(COURSE_1, T_AREA2))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permissions.canComplete").value(true));
+        }
+
+        @Test
+        @DisplayName("다른 조직 리더는 일반 과정을 볼 수 없다")
+        void otherOrgLeader() throws Exception {
+            detail(OTHER_ORG_LEADER, taskId(COURSE_1, T_REVIEW))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("완료 POST /api/tasks/{id}/complete (11·18·20번)")
+    class Complete {
+
+        @Test
+        @DisplayName("담당자 완료: 기록(담당자, 메모)이 남고 확인이 필요한 할 일은 확인 대기")
+        void byAssignee() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            action(USER01, id, "complete", "{\"memo\":\"자료 첨부함\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AWAITING_REVIEW"))
+                    .andExpect(jsonPath("$.isDone").value(true))
+                    .andExpect(jsonPath("$.logs.length()").value(1))
+                    .andExpect(jsonPath("$.logs[0].action").value("COMPLETE"))
+                    .andExpect(jsonPath("$.logs[0].actor.email").value(USER01))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ASSIGNEE"))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf").value(nullValue()))
+                    .andExpect(jsonPath("$.logs[0].at").value("2026-11-09T09:00:00+09:00"))
+                    .andExpect(jsonPath("$.logs[0].memo").value("자료 첨부함"))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(false));
+
+            var row = jdbc.sql("SELECT status, completed_by FROM task WHERE id = :id").param("id", id).query().singleRow();
+            assertThat(row).containsEntry("status", "DONE").containsEntry("completed_by", 4L);
+        }
+
+        @Test
+        @DisplayName("본문 없이 보내도 된다")
+        void withoutBody() throws Exception {
+            action(USER01, taskId(COURSE_1, T_NO_AREA), "complete", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("DONE"))
+                    .andExpect(jsonPath("$.logs[0].memo").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("리더가 대신 완료: 역할 LEADER, onBehalfOf 에 그 영역 담당자")
+        void onBehalf() throws Exception {
+            action(ORG_LEADER, taskId(COURSE_1, T_AREA2), "complete", "{}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf.email").value(USER02))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf.name").value("담당자 2"));
+        }
+
+        @Test
+        @DisplayName("담당자가 없는 영역은 리더가 완료하고 onBehalfOf 는 비운다 (20번)")
+        void noAssigneeArea() throws Exception {
+            jdbc.sql("DELETE FROM course_area_manager WHERE course_id = 1 AND area_id = 2").update();
+            action(ADMIN, taskId(COURSE_1, T_AREA2), "complete", "{}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ADMIN"))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("이미 완료 → 409 TASK_ALREADY_DONE")
+        void alreadyDone() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(ORG_LEADER, id, "complete", "{}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALREADY_DONE"))
+                    .andExpect(jsonPath("$.error.message").value("이미 완료된 할 일입니다."));
+        }
+
+        @Test
+        @DisplayName("보기만 되는 다른 영역 할 일 → 403 FORBIDDEN")
+        void viewOnly() throws Exception {
+            action(USER02, taskId(COURSE_1, T_REVIEW), "complete", "{}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                    .andExpect(jsonPath("$.error.message").value("완료 권한이 없습니다."));
+        }
+
+        @Test
+        @DisplayName("상시 업무 → 409 TASK_ALWAYS_OPEN")
+        void always() throws Exception {
+            action(USER01, taskId(COURSE_1, T_ALWAYS), "complete", "{}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALWAYS_OPEN"))
+                    .andExpect(jsonPath("$.error.message").value("상시 업무는 완료할 수 없습니다. 메모를 남겨주세요."));
+        }
+
+        @Test
+        @DisplayName("두 사람이 동시에 완료하면 하나만 성공하고 나머지는 409, 기록도 1건")
+        void concurrent() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            Cookie assignee = loginAs(USER01);
+            Cookie leader = loginAs(ORG_LEADER);
+
+            CountDownLatch start = new CountDownLatch(1);
+            try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+                List<Future<Integer>> results = new ArrayList<>();
+                for (Cookie session : List.of(assignee, leader)) {
+                    results.add(pool.submit(() -> {
+                        start.await();
+                        return action(session, id, "complete", "{}").andReturn().getResponse().getStatus();
+                    }));
+                }
+                start.countDown();
+                List<Integer> statuses = new ArrayList<>();
+                for (Future<Integer> f : results) {
+                    statuses.add(f.get(30, TimeUnit.SECONDS));
+                }
+                assertThat(statuses).containsExactlyInAnyOrder(200, 409);
+            }
+            assertThat(logCount(id)).isEqualTo(1);
+        }
+    }
+
+    @Nested
+    @DisplayName("완료 취소 POST /api/tasks/{id}/cancel (22번)")
+    class Cancel {
+
+        @Test
+        @DisplayName("담당자의 완료는 리더가 취소: 미완료로, 원래 기록은 두고 취소 기록을 더함")
+        void leaderCancelsAssignee() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(ORG_LEADER, id, "cancel", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("OVERDUE"))
+                    .andExpect(jsonPath("$.isDone").value(false))
+                    .andExpect(jsonPath("$.logs[*].action", contains("CANCEL", "COMPLETE")))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(true));
+
+            var row = jdbc.sql("SELECT status, completed_by, completed_at FROM task WHERE id = :id").param("id", id)
+                    .query().singleRow();
+            assertThat(row).containsEntry("status", "TODO").containsEntry("completed_by", null)
+                    .containsEntry("completed_at", null);
+        }
+
+        @Test
+        @DisplayName("담당자는 자기 완료를 취소할 수 없다 → 403")
+        void assigneeCannot() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(USER01, id, "cancel", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.message").value("취소 권한이 없습니다."));
+        }
+
+        @Test
+        @DisplayName("리더가 확인한 뒤에는 관리자만 취소, 확인도 함께 풀림")
+        void reviewedNeedsAdmin() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            reviewedByLeader(id);
+            action(ORG_LEADER, id, "cancel", null).andExpect(status().isForbidden());
+
+            action(ADMIN, id, "cancel", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.isConfirmed").value(false))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ADMIN"));
+            var row = jdbc.sql("SELECT reviewed_by, reviewed_at FROM task WHERE id = :id").param("id", id)
+                    .query().singleRow();
+            assertThat(row).containsEntry("reviewed_by", null).containsEntry("reviewed_at", null);
+        }
+
+        @Test
+        @DisplayName("리더가 대신 한 완료는 관리자만 취소")
+        void leaderCompletionNeedsAdmin() throws Exception {
+            long id = taskId(COURSE_1, T_AREA2);
+            action(ORG_LEADER, id, "complete", "{}").andExpect(status().isOk());
+            action(ORG_LEADER, id, "cancel", null).andExpect(status().isForbidden());
+            action(ADMIN, id, "cancel", null).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("취소하면 마감은 지금 일정으로 다시 계산되고 확인 필요 표시는 풀린다")
+        void replansAndClearsAttention() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            jdbc.sql("UPDATE task SET due_date = '2026-10-01', needs_attention = true WHERE id = :id").param("id", id).update();
+
+            action(ORG_LEADER, id, "cancel", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.dueDate").value("2026-11-02"))
+                    .andExpect(jsonPath("$.needsAttention").value(false));
+        }
+
+        @Test
+        @DisplayName("템플릿이 사용 안 함이면 취소한 할 일은 없어진 할 일(OBSOLETE)이 된다")
+        void inactiveTemplate() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            jdbc.sql("UPDATE task_template SET is_active = false WHERE id = :t").param("t", T_REVIEW).update();
+
+            action(ADMIN, id, "cancel", null).andExpect(status().isOk());
+            assertThat(jdbc.sql("SELECT status FROM task WHERE id = :id").param("id", id).query(String.class).single())
+                    .isEqualTo("OBSOLETE");
+            detail(ADMIN, id).andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("완료 상태가 아니면 409 TASK_NOT_DONE, 상시 업무는 409 TASK_ALWAYS_OPEN")
+        void conflicts() throws Exception {
+            action(ADMIN, taskId(COURSE_1, T_REVIEW), "cancel", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_DONE"))
+                    .andExpect(jsonPath("$.error.message").value("완료 상태가 아닙니다."));
+            action(ADMIN, taskId(COURSE_1, T_ALWAYS), "cancel", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALWAYS_OPEN"))
+                    .andExpect(jsonPath("$.error.message").value("상시 업무는 완료·취소·확인 대상이 아닙니다. 메모를 남겨주세요."));
+        }
+    }
+
+    @Nested
+    @DisplayName("리더 확인 POST /api/tasks/{id}/review (10·15·16·21번)")
+    class Review {
+
+        @Test
+        @DisplayName("리더 확인: 완료는 그대로, 확인 기록(LEADER)이 남고 상태는 DONE")
+        void byLeader() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(ORG_LEADER, id, "review", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("DONE"))
+                    .andExpect(jsonPath("$.isDone").value(true))
+                    .andExpect(jsonPath("$.isConfirmed").value(true))
+                    .andExpect(jsonPath("$.logs[*].action", contains("REVIEW", "COMPLETE")))
+                    .andExpect(jsonPath("$.logs[0].actor.email").value(ORG_LEADER))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"))
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(false));
+
+            var row = jdbc.sql("SELECT status, reviewed_by FROM task WHERE id = :id").param("id", id).query().singleRow();
+            assertThat(row).containsEntry("status", "DONE").containsEntry("reviewed_by", 2L);
+        }
+
+        @Test
+        @DisplayName("미완료 · 확인 대상 아님 · 이미 확인 → 409 TASK_NOT_CONFIRMABLE")
+        void notConfirmable() throws Exception {
+            long reviewTask = taskId(COURSE_1, T_REVIEW);
+            action(ORG_LEADER, reviewTask, "review", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_CONFIRMABLE"))
+                    .andExpect(jsonPath("$.error.message").value("확인할 수 없는 할 일입니다."));
+
+            long noReview = taskId(COURSE_1, T_AREA2);
+            action(ORG_LEADER, noReview, "complete", "{}").andExpect(status().isOk());
+            action(ORG_LEADER, noReview, "review", null).andExpect(status().isConflict());
+
+            completedByUser01(reviewTask);
+            reviewedByLeader(reviewTask);
+            action(ADMIN, reviewTask, "review", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_CONFIRMABLE"));
+        }
+
+        @Test
+        @DisplayName("담당자는 확인할 수 없다 → 403 OUT_OF_SCOPE")
+        void assigneeCannot() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(USER01, id, "review", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"))
+                    .andExpect(jsonPath("$.error.message").value("담당 범위 밖의 할 일입니다."));
+        }
+
+        @Test
+        @DisplayName("폐쇄된 조직의 과정은 다른 조직 리더도 확인한다 (10·15번)")
+        void closedOrg() throws Exception {
+            long id = taskId(COURSE_CLOSED, T_REVIEW);
+            completedByUser01(id);
+            action(OTHER_ORG_LEADER, id, "review", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.isConfirmed").value(true));
+        }
+
+        @Test
+        @DisplayName("상시 업무 → 409 TASK_ALWAYS_OPEN")
+        void always() throws Exception {
+            action(ORG_LEADER, taskId(COURSE_1, T_ALWAYS), "review", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALWAYS_OPEN"));
+        }
+    }
+
+    @Nested
+    @DisplayName("리더 확인 취소 POST /api/tasks/{id}/review/cancel")
+    class ReviewCancel {
+
+        @Test
+        @DisplayName("관리자: 확인만 풀리고 완료는 그대로 → 다시 확인 대기")
+        void byAdmin() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            reviewedByLeader(id);
+            action(ADMIN, id, "review/cancel", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("AWAITING_REVIEW"))
+                    .andExpect(jsonPath("$.isDone").value(true))
+                    .andExpect(jsonPath("$.isConfirmed").value(false))
+                    .andExpect(jsonPath("$.logs[*].action", contains("REVIEW_CANCEL", "REVIEW", "COMPLETE")))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ADMIN"));
+
+            var row = jdbc.sql("SELECT status, reviewed_by FROM task WHERE id = :id").param("id", id).query().singleRow();
+            assertThat(row).containsEntry("status", "DONE").containsEntry("reviewed_by", null);
+        }
+
+        @Test
+        @DisplayName("리더는 확인 취소 불가 → 403, 확인 전이면 409 TASK_NOT_CONFIRMED")
+        void rules() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(ADMIN, id, "review/cancel", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_CONFIRMED"))
+                    .andExpect(jsonPath("$.error.message").value("확인된 할 일이 아닙니다."));
+
+            reviewedByLeader(id);
+            action(ORG_LEADER, id, "review/cancel", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                    .andExpect(jsonPath("$.error.message").value("확인 취소 권한이 없습니다."));
+        }
+    }
+
+    @Nested
+    @DisplayName("리더 확인 일괄 POST /api/tasks/review")
+    class BulkReview {
+
+        private ResultActions bulk(String as, String body) throws Exception {
+            return mvc.perform(post("/api/tasks/review").cookie(loginAs(as)).with(xsrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body));
+        }
+
+        @Test
+        @DisplayName("일부 실패해도 200, 성공한 건은 반영, 실패는 단건과 같은 코드. 같은 ID 는 한 번만")
+        void partial() throws Exception {
+            long ok = taskId(COURSE_1, T_REVIEW);
+            long notDone = taskId(COURSE_1, T_NO_AREA);
+            long outOfScope = taskId(COURSE_ORG2, T_REVIEW);
+            completedByUser01(ok);
+            completedByUser01(outOfScope);
+
+            bulk(ORG_LEADER, "{\"taskIds\":[" + ok + "," + notDone + "," + outOfScope + ",99999," + ok + "]}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.succeeded", contains((int) ok)))
+                    .andExpect(jsonPath("$.failed.length()").value(3))
+                    .andExpect(jsonPath("$.failed[0].id").value(notDone))
+                    .andExpect(jsonPath("$.failed[0].code").value("TASK_NOT_CONFIRMABLE"))
+                    .andExpect(jsonPath("$.failed[1].id").value(outOfScope))
+                    .andExpect(jsonPath("$.failed[1].code").value("OUT_OF_SCOPE"))
+                    .andExpect(jsonPath("$.failed[2].id").value(99999))
+                    .andExpect(jsonPath("$.failed[2].code").value("NOT_FOUND"));
+
+            assertThat(jdbc.sql("SELECT reviewed_by FROM task WHERE id = :id").param("id", ok).query(Long.class).single())
+                    .isEqualTo(2L);
+            assertThat(logCount(ok)).isEqualTo(2);   // COMPLETE + REVIEW 1건
+        }
+
+        @Test
+        @DisplayName("담당자 → 403, 빈 목록 → 400")
+        void rules() throws Exception {
+            bulk(USER01, "{\"taskIds\":[1]}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+            bulk(ORG_LEADER, "{\"taskIds\":[]}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        }
+    }
+
+    @Nested
+    @DisplayName("상시 업무 메모 POST /api/tasks/{id}/memo (24번)")
+    class Memo {
+
+        @Test
+        @DisplayName("담당자 메모: 상태는 그대로(ALWAYS), MEMO 기록이 쌓인다")
+        void byAssignee() throws Exception {
+            long id = taskId(COURSE_1, T_ALWAYS);
+            action(USER01, id, "memo", "{\"memo\":\"  11/3 주간 공지 확인함 \"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value("ALWAYS"))
+                    .andExpect(jsonPath("$.isDone").value(false))
+                    .andExpect(jsonPath("$.logs[0].action").value("MEMO"))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ASSIGNEE"))
+                    .andExpect(jsonPath("$.logs[0].memo").value("11/3 주간 공지 확인함"));
+            action(ORG_LEADER, id, "memo", "{\"memo\":\"리더 확인\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[*].action", contains("MEMO", "MEMO")))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"));
+
+            assertThat(jdbc.sql("SELECT status FROM task WHERE id = :id").param("id", id).query(String.class).single())
+                    .isEqualTo("TODO");
+        }
+
+        @Test
+        @DisplayName("상시 업무가 아니면 409 TASK_NOT_ALWAYS")
+        void notAlways() throws Exception {
+            action(USER01, taskId(COURSE_1, T_REVIEW), "memo", "{\"memo\":\"메모\"}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_ALWAYS"))
+                    .andExpect(jsonPath("$.error.message").value("상시 업무에만 메모를 남길 수 있습니다."));
+        }
+
+        @Test
+        @DisplayName("다른 영역 상시 업무는 보기만 되는 담당자도 메모 불가 → 403 (운영 측 추가 답변)")
+        void otherArea() throws Exception {
+            action(USER02, taskId(COURSE_1, T_ALWAYS), "memo", "{\"memo\":\"메모\"}")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+        }
+
+        @Test
+        @DisplayName("빈 메모 → 400 VALIDATION_FAILED")
+        void blank() throws Exception {
+            long id = taskId(COURSE_1, T_ALWAYS);
+            action(USER01, id, "memo", "{\"memo\":\"  \"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            action(USER01, id, "memo", "{}").andExpect(status().isBadRequest());
+            assertThat(logCount(id)).isZero();
+        }
+    }
+
+    /** 운영 측 공통 테스트 세트 P01·P02 를 API 로 (거부 = 403, CLAUDE.md 임시안) */
+    @Nested
+    @DisplayName("공통 테스트 P01·P02")
+    class CommonSet {
+
+        @Test
+        @DisplayName("P01 조직 단위 1 리더가 조직 단위 2 과정의 할 일·확인 API 호출 → 거부 (폐쇄된 조직은 허용)")
+        void p01() throws Exception {
+            long id = taskId(COURSE_ORG2, T_REVIEW);
+            completedByUser01(id);
+
+            detail(ORG_LEADER, id).andExpect(status().isForbidden());
+            action(ORG_LEADER, id, "review", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+            action(ORG_LEADER, taskId(COURSE_ORG2, T_AREA2), "complete", "{}").andExpect(status().isForbidden());
+
+            long closed = taskId(COURSE_CLOSED, T_REVIEW);
+            completedByUser01(closed);
+            action(ORG_LEADER, closed, "review", null).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("P02 영역 2 리더가 영역 1 할 일을 확인 처리 → 거부 (같은 조직이면 보기만)")
+        void p02() throws Exception {
+            long sameOrg = taskId(COURSE_ORG2, T_REVIEW);    // 조직 2 과정의 영역 1
+            completedByUser01(sameOrg);
+            detail(OTHER_AREA_LEADER, sameOrg)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.permissions.canConfirm").value(false));
+            action(OTHER_AREA_LEADER, sameOrg, "review", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+
+            long otherOrg = taskId(COURSE_1, T_REVIEW);       // 조직 1 과정의 영역 1
+            completedByUser01(otherOrg);
+            action(OTHER_AREA_LEADER, otherOrg, "review", null).andExpect(status().isForbidden());
+        }
+    }
+
+    @Test
+    @DisplayName("없는 할 일·없어진 할 일(OBSOLETE)은 404")
+    void notFound() throws Exception {
+        detail(ADMIN, 99_999)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error.code").value("NOT_FOUND"))
+                .andExpect(jsonPath("$.error.message").value("할 일을 찾을 수 없습니다."));
+
+        long id = taskId(COURSE_1, T_AREA2);
+        jdbc.sql("UPDATE task SET status = 'OBSOLETE' WHERE id = :id").param("id", id).update();
+        detail(ADMIN, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("보관된 과정의 할 일은 404")
+    void archivedCourse() throws Exception {
+        long id = taskId(COURSE_1, T_REVIEW);
+        jdbc.sql("UPDATE course SET deleted_at = now() WHERE id = :id").param("id", COURSE_1).update();
+        detail(ADMIN, id).andExpect(status().isNotFound());
+    }
+
+    @Test
+    @DisplayName("로그인하지 않으면 401")
+    void requiresLogin() throws Exception {
+        mvc.perform(get("/api/tasks/{id}", taskId(COURSE_1, T_REVIEW))).andExpect(status().isUnauthorized());
+    }
+
+}

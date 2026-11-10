@@ -168,6 +168,19 @@ public class TaskGenerationService {
     }
 
     /**
+     * 할 일 하나를 지금 일정·템플릿으로 다시 계산한다 (완료 취소 C02). 템플릿이 사용 안 함이거나
+     * 그 주기가 지금 일정에 없으면 null.
+     */
+    @Transactional(readOnly = true)
+    public PlannedTask currentPlan(Course course, TaskTemplate template, int cycleNo) {
+        if (!template.isActive()) {
+            return null;
+        }
+        return plan(planner(), course.getStartDate(), course.getEndDate(), List.of(template.toRule()))
+                .get(new Key(template.getId(), cycleNo));
+    }
+
+    /**
      * @param templateScope 이 템플릿들의 할 일만 맞춘다. null 이면 과정의 모든 할 일
      */
     private SyncResult sync(Course course, List<TemplateRule> rules, Set<Long> templateScope, FlagRule flagRule,

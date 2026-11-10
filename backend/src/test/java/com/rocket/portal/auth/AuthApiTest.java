@@ -311,10 +311,9 @@ class AuthApiTest {
             Cookie session = loginCookie("wait01@example.com");
             setStatus("wait01@example.com", "ACTIVE");
 
-            // 아직 없는 API 라서 404 — 승인 대기 차단(403)을 통과했다는 뜻
-            mvc.perform(get("/api/tasks/my").cookie(session))
-                    .andExpect(status().isNotFound())
-                    .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+            // 200 — 승인 대기 차단(403)을 통과했다는 뜻
+            mvc.perform(get("/api/areas").cookie(session))
+                    .andExpect(status().isOk());
         }
 
         @Test

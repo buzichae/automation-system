@@ -440,6 +440,36 @@ class CourseApiTest {
         }
 
         @Test
+        @DisplayName("C02 C01의 완료 건을 완료 취소: 리더 확인도 해제, 취소 기록 남음, 마감은 새 일정 기준 12/31")
+        void c02() throws Exception {
+            long doneId = ((Number) task(C01_COURSE, C1_DONE, 0).get("id")).longValue();
+            // 담당자 완료 + 리더 확인이 있었던 것으로
+            jdbc.sql("""
+                    UPDATE task SET requires_leader_check = true, reviewed_by = 2, reviewed_at = now() WHERE id = :id;
+                    INSERT INTO completion_log (task_id, action, actor_id, actor_role, acted_at) VALUES
+                        (:id, 'COMPLETE', 5, 'ASSIGNEE', '2026-11-05T01:00:00Z'),
+                        (:id, 'REVIEW', 2, 'LEADER', '2026-11-06T01:00:00Z');
+                    """).param("id", doneId).update();
+            patchCourse(ADMIN, C01_COURSE, "{\"endDate\":\"2026-12-30\"}").andExpect(status().isOk());
+
+            postJson(ADMIN, "/api/tasks/" + doneId + "/cancel", "")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.isDone").value(false))
+                    .andExpect(jsonPath("$.isConfirmed").value(false))
+                    .andExpect(jsonPath("$.dueDate").value("2026-12-31"))
+                    .andExpect(jsonPath("$.status").value("PLANNED"))
+                    .andExpect(jsonPath("$.logs[*].action", contains("CANCEL", "REVIEW", "COMPLETE")))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ADMIN"));
+
+            Map<String, Object> row = jdbc.sql("SELECT status, reviewed_by, completed_by, due_date FROM task WHERE id = :id")
+                    .param("id", doneId).query().singleRow();
+            assertThat(row.get("status")).isEqualTo("TODO");
+            assertThat(row.get("reviewed_by")).isNull();
+            assertThat(row.get("completed_by")).isNull();
+            assertThat(row.get("due_date")).isEqualTo(date("2026-12-31"));
+        }
+
+        @Test
         @DisplayName("26번: 시작일이 바뀌어 월 주기가 달라지면 완료한 주기는 그대로 두고 확인 필요, 미완료는 새 주기로")
         void monthlyCycleShift() throws Exception {
             jdbc.sql("UPDATE task SET status = 'DONE' WHERE course_id = 1 AND template_id = :t AND cycle_no = 1")

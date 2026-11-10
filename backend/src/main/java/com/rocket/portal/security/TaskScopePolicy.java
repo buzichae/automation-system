@@ -22,7 +22,7 @@ import java.util.Objects;
  * - 담당자: 맡은 과정만, 폐쇄된 조직 과정은 안 보임 (17번). 그 안에서는 영역별로 (운영 측 추가 답변)
  *   · 내 영역 할 일 → 보기
  *   · 다른 영역 할 일 → 내 영역이 「다른 영역 열람 허용」(Y)이면 보기만, 아니면(N) 안 보임
- *   · 다른 영역 할 일은 완료·메모 불가. 완료·메모 권한은 할 일 API 에서 따로 판정 ({@link #isMyArea})
+ *   · 다른 영역 할 일은 완료·메모 불가. 완료·메모 권한은 {@link TaskActionPolicy} 와 TaskAssignment(과정 × 영역 담당자)로 판정
  */
 public final class TaskScopePolicy {
 
