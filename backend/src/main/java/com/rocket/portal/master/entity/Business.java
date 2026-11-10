@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 사업 (business) = 교육 사업의 종류 (질의응답 3번). 템플릿과 과정은 사업에 속한다.
- * TODO(기준 정보 API): GET /api/businesses, 관리자 등록·수정을 만들 때 변경 메서드 추가
+ * TODO(기준 정보 API): 관리자 사업 등록·수정을 만들 때 변경 메서드 추가
  */
 @Entity
 @Table(name = "business")
