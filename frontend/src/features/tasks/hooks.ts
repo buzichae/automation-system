@@ -1,6 +1,16 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { TaskDetail } from '@/types/api';
-import { addTaskMemo, completeTask, getAssigneeHome, getMyTasks, getTask } from './api';
+import {
+  addTaskMemo,
+  cancelTask,
+  cancelTaskReview,
+  completeTask,
+  getAssigneeHome,
+  getMyTasks,
+  getTask,
+  reviewTask,
+  reviewTasks,
+} from './api';
 import type { MyTasksQuery } from './api';
 import { tasksKeys } from './keys';
 
@@ -53,5 +63,32 @@ export function useAddTaskMemo() {
   return useMutation({
     mutationFn: ({ id, memo }: { id: number; memo: string }) => addTaskMemo(id, memo),
     onSuccess: afterChange,
+  });
+}
+
+export function useCancelTask() {
+  const afterChange = useAfterTaskChange();
+  return useMutation({ mutationFn: cancelTask, onSuccess: afterChange });
+}
+
+export function useReviewTask() {
+  const afterChange = useAfterTaskChange();
+  return useMutation({ mutationFn: reviewTask, onSuccess: afterChange });
+}
+
+export function useCancelTaskReview() {
+  const afterChange = useAfterTaskChange();
+  return useMutation({ mutationFn: cancelTaskReview, onSuccess: afterChange });
+}
+
+/**
+ * 일괄 확인은 응답에 상세가 없으므로 할 일 관련 쿼리를 모두 다시 불러오게 한다.
+ * 리더 홈·목록 키도 tasksKeys.all 아래에 있어 함께 갱신된다.
+ */
+export function useReviewTasks() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: reviewTasks,
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKeys.all }),
   });
 }

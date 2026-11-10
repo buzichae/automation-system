@@ -2,11 +2,8 @@ import { api } from '@/lib/api/client';
 import { toQueryString } from '@/lib/api/query-string';
 import type { Paged, Task, TaskDetail, TaskStage, TaskStatus } from '@/types/api';
 
-export type MyTasksQuery = {
-  /** 상태 계산 기준일 (기본 오늘) */
-  date?: string;
-  /** area: 자기 업무 영역(기본) / all: 전체 */
-  scope?: 'area' | 'all';
+/** 내 할 일·리더 할 일 목록이 함께 쓰는 필터 */
+export type TaskFilters = {
   business?: string;
   status?: TaskStatus[];
   courseId?: number;
@@ -22,6 +19,13 @@ export type MyTasksQuery = {
   size?: number;
   /** 예: dueDate,asc (상시는 맨 뒤) */
   sort?: string;
+};
+
+export type MyTasksQuery = TaskFilters & {
+  /** 상태 계산 기준일 (기본 오늘) */
+  date?: string;
+  /** area: 자기 업무 영역(기본) / all: 전체 */
+  scope?: 'area' | 'all';
 };
 
 export type WeekDay = {
@@ -71,4 +75,29 @@ export function completeTask(id: number, memo?: string) {
 /** 상시 업무에 확인 메모를 남긴다 (완료 상태는 바뀌지 않음) */
 export function addTaskMemo(id: number, memo: string) {
   return api<TaskDetail>(`/tasks/${id}/memo`, { method: 'POST', body: JSON.stringify({ memo }) });
+}
+
+/** 완료 취소: 처리한 사람보다 한 단계 위 역할만 가능. 리더 확인도 함께 풀리고 기록은 남는다 */
+export function cancelTask(id: number) {
+  return api<TaskDetail>(`/tasks/${id}/cancel`, { method: 'POST' });
+}
+
+/** 리더 확인: 완료된 할 일을 확인한다 (자기 범위·폐쇄된 조직 포함) */
+export function reviewTask(id: number) {
+  return api<TaskDetail>(`/tasks/${id}/review`, { method: 'POST' });
+}
+
+/** 리더 확인만 취소(관리자). 완료는 그대로이고 다시 확인 대기가 된다 */
+export function cancelTaskReview(id: number) {
+  return api<TaskDetail>(`/tasks/${id}/review/cancel`, { method: 'POST' });
+}
+
+/** 일괄 확인 결과: 일부가 실패해도 항상 200이고 성공한 건은 반영된다 */
+export type BulkReviewResult = {
+  succeeded: number[];
+  failed: { id: number; code: string }[];
+};
+
+export function reviewTasks(taskIds: number[]) {
+  return api<BulkReviewResult>('/tasks/review', { method: 'POST', body: JSON.stringify({ taskIds }) });
 }
