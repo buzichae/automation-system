@@ -1,4 +1,5 @@
 import { api } from '@/lib/api/client';
+import { toQueryString } from '@/lib/api/query-string';
 import type { Paged, RoleAssignment, User, UserStatus } from '@/types/api';
 
 export type UsersQuery = {
@@ -18,17 +19,8 @@ export type ApproveInput = {
   areas?: string[];
 };
 
-function toSearch(query: UsersQuery) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(query)) {
-    if (value !== undefined && value !== '') params.set(key, String(value));
-  }
-  const text = params.toString();
-  return text ? `?${text}` : '';
-}
-
 export function getUsers(query: UsersQuery = {}) {
-  return api<Paged<User>>(`/admin/users${toSearch(query)}`);
+  return api<Paged<User>>(`/admin/users${toQueryString(query)}`);
 }
 
 export function approveUser(id: number, input: ApproveInput) {
