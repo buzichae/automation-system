@@ -11,5 +11,9 @@ public enum AuditAction {
     /** 가입 거절 (승인 대기 → 비활성, 사유 포함) */
     USER_REJECT,
     /** 역할·범위 변경 */
-    USER_ROLES_CHANGE
+    USER_ROLES_CHANGE,
+    /** 템플릿 항목 등록 (콘텐츠 수정) */
+    TEMPLATE_CREATE,
+    /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */
+    TEMPLATE_UPDATE
 }

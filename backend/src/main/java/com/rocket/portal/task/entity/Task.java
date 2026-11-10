@@ -1,0 +1,184 @@
+package com.rocket.portal.task.entity;
+
+import com.rocket.portal.schedule.PlannedTask;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Objects;
+
+/**
+ * 할 일 (task). 과정 × 템플릿 × 주기 하나. 담당자 칸은 없다 (과정 × 영역 담당자 = course_area_manager).
+ * <p>
+ * completed_*, reviewed_* 는 처리 기록(completion_log)의 캐시다. 완료·확인 메서드는 할 일 API 를 만들 때 추가한다.
+ */
+@Entity
+@Table(name = "task")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Task {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "course_id", nullable = false)
+    private Long courseId;
+
+    @Column(name = "template_id", nullable = false)
+    private Long templateId;
+
+    @Column(name = "area_id")
+    private Long areaId;
+
+    @Column(name = "cycle_no", nullable = false)
+    private int cycleNo;
+
+    @Column(name = "cycle_start_date")
+    private LocalDate cycleStartDate;
+
+    @Column(name = "cycle_end_date")
+    private LocalDate cycleEndDate;
+
+    @Column(name = "calculated_date")
+    private LocalDate calculatedDate;
+
+    @Column(name = "due_date")
+    private LocalDate dueDate;
+
+    @Column(name = "base_date")
+    private LocalDate baseDate;
+
+    @Column(name = "offset_days")
+    private Integer offsetDays;
+
+    @Column(name = "shift_reason")
+    private String shiftReason;
+
+    @Column(name = "requires_leader_check", nullable = false)
+    private boolean requiresLeaderCheck;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false)
+    private TaskStatus status;
+
+    @Column(name = "completed_by")
+    private Long completedBy;
+
+    @Column(name = "completed_at")
+    private OffsetDateTime completedAt;
+
+    @Column(name = "reviewed_by")
+    private Long reviewedBy;
+
+    @Column(name = "reviewed_at")
+    private OffsetDateTime reviewedAt;
+
+    /** 동시 완료 방지 (하나만 성공) */
+    @Version
+    @Column(name = "version", nullable = false)
+    private int version;
+
+    @Column(name = "created_at", insertable = false, updatable = false)
+    private OffsetDateTime createdAt;
+
+    @Column(name = "updated_at", insertable = false)
+    private OffsetDateTime updatedAt;
+
+    /** 완료된 할 일이 바뀐 일정·템플릿과 맞지 않음 → 「확인 필요 항목」 (질의응답 23·26번) */
+    @Column(name = "needs_attention", nullable = false)
+    private boolean needsAttention;
+
+    /** 계산 결과로 새 할 일 */
+    public static Task create(long courseId, PlannedTask p) {
+        Task t = new Task();
+        t.courseId = courseId;
+        t.templateId = p.templateId();
+        t.cycleNo = p.cycleNo();
+        t.status = TaskStatus.TODO;
+        t.copyPlan(p);
+        return t;
+    }
+
+    public boolean isTodo() {
+        return status == TaskStatus.TODO;
+    }
+
+    public boolean isDone() {
+        return status == TaskStatus.DONE;
+    }
+
+    /** 미완료 할 일을 새 계산 결과로 맞춘다. @return 바뀐 값이 있으면 true */
+    public boolean replan(PlannedTask p, OffsetDateTime now) {
+        requireTodo();
+        if (samePlan(p)) {
+            return false;
+        }
+        copyPlan(p);
+        this.updatedAt = now;
+        return true;
+    }
+
+    /** 미완료 할 일이 더 이상 필요 없음 (주기가 사라졌거나 템플릿이 빠짐). 지우지 않는다 */
+    public void obsolete(OffsetDateTime now) {
+        requireTodo();
+        this.status = TaskStatus.OBSOLETE;
+        this.updatedAt = now;
+    }
+
+    /**
+     * 완료된 할 일이 새 계산과 맞는지 본다 (질의응답 23·26번). 완료 기록은 그대로 두고, 어긋나면 확인 필요로 표시만 한다.
+     *
+     * @param p 새 계산 결과. null 이면 새 계산에 이 할 일이 없다 (주기가 사라짐 등)
+     * @return 이번에 새로 확인 필요가 된 경우 true
+     */
+    public boolean flagIfOutdated(PlannedTask p, OffsetDateTime now) {
+        if (!isDone() || needsAttention || (p != null && samePlan(p))) {
+            return false;
+        }
+        this.needsAttention = true;
+        this.updatedAt = now;
+        return true;
+    }
+
+    private boolean samePlan(PlannedTask p) {
+        return Objects.equals(areaId, p.areaId())
+                && Objects.equals(cycleStartDate, p.cycleStartDate())
+                && Objects.equals(cycleEndDate, p.cycleEndDate())
+                && Objects.equals(baseDate, p.baseDate())
+                && Objects.equals(offsetDays, p.offsetDays())
+                && Objects.equals(calculatedDate, p.calculatedDate())
+                && Objects.equals(dueDate, p.dueDate())
+                && Objects.equals(shiftReason, p.shiftReason())
+                && requiresLeaderCheck == p.requiresLeaderCheck();
+    }
+
+    private void copyPlan(PlannedTask p) {
+        this.areaId = p.areaId();
+        this.cycleStartDate = p.cycleStartDate();
+        this.cycleEndDate = p.cycleEndDate();
+        this.baseDate = p.baseDate();
+        this.offsetDays = p.offsetDays();
+        this.calculatedDate = p.calculatedDate();
+        this.dueDate = p.dueDate();
+        this.shiftReason = p.shiftReason();
+        this.requiresLeaderCheck = p.requiresLeaderCheck();
+    }
+
+    private void requireTodo() {
+        if (!isTodo()) {
+            throw new IllegalStateException("미완료 할 일만 다시 계산할 수 있습니다 (할 일 " + id + ", " + status + ")");
+        }
+    }
+}

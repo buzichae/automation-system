@@ -31,7 +31,10 @@ public enum ErrorCode {
     // 06-admin-users-master.md (메시지·코드는 명세서 제안 그대로)
     ROLE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "리더는 관리자 역할을 지정할 수 없습니다."),
     USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 상태가 아닙니다."),
-    LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다.");
+    LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다."),
+
+    // 05-admin-courses.md
+    KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다.");
 
     private final HttpStatus status;
     private final String message;
