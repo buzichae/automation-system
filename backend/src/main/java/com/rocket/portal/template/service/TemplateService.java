@@ -122,11 +122,12 @@ public class TemplateService {
         Business business = businesses.findById(template.getBusinessId()).orElseThrow();
 
         // 사업은 바꾸지 않는다. 옮기기 = 원래 사업에서 빼기 + 새 사업에 등록이라, 이미 생긴 할 일·완료 기록·키 중복을
-        // 새로 정해야 해서 나눠서 처리한다 (다른 사업에 필요하면 그 사업에 새로 등록).
-        // TODO(확인 필요): 원래 사업에서 빼는 「사용 안 함(active)」 필드를 PATCH 에 넣을지 팀 확인.
-        //  재계산은 이미 처리함 (사용 안 함이면 미완료 할 일 OBSOLETE, 완료 할 일 needs_attention)
+        // 새로 정해야 해서 나눠서 처리한다 (잘못 넣은 쪽은 「사용 안 함」, 맞는 사업에 새로 등록).
         if (present.contains("business") && !business.getName().equals(req.business())) {
             throw invalid("템플릿의 사업은 바꿀 수 없습니다.");
+        }
+        if (present.contains("active") && req.active() == null) {
+            throw invalid("사용 여부(active)는 true 또는 false 로 입력해 주세요.");
         }
         Map<String, Object> before = auditContent(template);
         Content content = validate(merge(template.content(), req, present));
@@ -135,10 +136,17 @@ public class TemplateService {
             throw new BusinessException(ErrorCode.KEY_DUPLICATE);
         }
 
-        template.apply(content, OffsetDateTime.now(clock));
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        template.apply(content, now);
+        boolean reactivated = present.contains("active") && template.changeActive(req.active(), now) && template.isActive();
         templates.flush();
-        SyncResult result = taskGeneration.syncTemplate(template,
-                courses.findByBusinessIdAndDeletedAtIsNullOrderById(business.getId()));
+
+        // 사용 안 함: 미완료 할 일은 OBSOLETE, 완료 할 일은 기록을 남기고 확인 필요 (23번 「어긋나면 확인 필요」)
+        // 다시 사용: 새 항목 등록과 같은 기준으로 끝나지 않은 과정에만 다시 만든다 (끝난 과정에 기한 지남만 쌓이지 않게)
+        LocalDate today = LocalDate.now(clock);
+        SyncResult result = taskGeneration.syncTemplate(template, reactivated
+                ? courses.findByBusinessIdAndDeletedAtIsNullAndEndDateGreaterThanEqualOrderById(business.getId(), today)
+                : courses.findByBusinessIdAndDeletedAtIsNullOrderById(business.getId()));
 
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("before", before);
@@ -247,7 +255,7 @@ public class TemplateService {
                 List.copyOf(t.getTags()), t.getBaseDateType(),
                 new OffsetsDto(t.defaultOffset(), t.lengthOffset(com.rocket.portal.course.entity.LengthType.LONG),
                         t.lengthOffset(com.rocket.portal.course.entity.LengthType.SHORT)),
-                t.getPerformer(), t.getSystemName(), t.getDocumentId(), t.isRequiresLeaderCheck());
+                t.getPerformer(), t.getSystemName(), t.getDocumentId(), t.isRequiresLeaderCheck(), t.isActive());
     }
 
     private static Map<String, Object> auditContent(TaskTemplate t) {
@@ -260,6 +268,7 @@ public class TemplateService {
         m.put("baseDate", c.baseDateType().name());
         m.put("offsets", new OffsetsDto(c.defaultOffset(), c.longOffset(), c.shortOffset()));
         m.put("needsReview", c.requiresLeaderCheck());
+        m.put("active", t.isActive());
         return m;
     }
 

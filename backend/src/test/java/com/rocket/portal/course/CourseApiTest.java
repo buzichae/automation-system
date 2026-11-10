@@ -262,6 +262,15 @@ class CourseApiTest {
         }
 
         @Test
+        @DisplayName("명세서에 없는 필드를 같이 보내도 무시하고 등록 (lengthType 을 보내도 서버가 계산)")
+        void unknownFieldsIgnored() throws Exception {
+            postJson(ADMIN, "/api/admin/courses", NEW_COURSE.replace("{\"externalKey\"",
+                    "{\"lengthType\":\"SHORT\",\"somethingNew\":1,\"externalKey\""))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.course.lengthType").value("LONG"));
+        }
+
+        @Test
         @DisplayName("리더는 등록 불가 (403)")
         void leaderDenied() throws Exception {
             postJson(ORG_LEADER, "/api/admin/courses", NEW_COURSE).andExpect(status().isForbidden());
