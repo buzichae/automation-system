@@ -51,7 +51,9 @@ pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 
 - NLP: Python 3.13에서 데이터 검증, 기존 오프라인 단위 테스트, Python 패키지 빌드. 모델 다운로드와 임베딩 성능 평가는 포함하지 않습니다.
 - Compose: 실제 비밀값 없이 `.env.example`로 루트 설정을 검사하고, NLP 평가용 Compose도 검사합니다.
 
-프론트에는 아직 테스트 명령이 없으므로 단위/E2E 테스트는 포함하지 않습니다. 백엔드 코드 반영 후 백엔드 테스트·빌드·의존성 검사와 공통 업무 규칙 테스트를 추가해야 합니다. NLP 선택 의존성(임베딩)의 취약점 검사도 후속 작업입니다.
+`.github/workflows/spring-backend.yml`은 Spring 소스, Gradle 설정, 시드 파일 또는 워크플로가 바뀔 때 Java 21에서 `test bootJar`를 실행합니다. 공통 업무 규칙 테스트를 포함하며, PostgreSQL이 필요한 테스트는 Testcontainers로 별도 pgvector 컨테이너를 띄웁니다. 이 작업은 Docker를 사용할 수 있는 `itlab` 러너에서 실행합니다.
+
+프론트 단위/E2E 테스트와 Java·NLP 선택 의존성의 취약점 검사는 후속 작업입니다.
 
 이 CI는 배포하거나 main 병합을 자동으로 차단하지 않습니다. 병합 차단은 저장소 관리자가 별도로 필수 검사 규칙을 설정해야 합니다.
 
