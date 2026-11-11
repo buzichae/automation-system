@@ -138,3 +138,10 @@ GET {{baseUrl}}/api/tasks?scope=leader&status=AWAITING_REVIEW
 
 ### 19. 전체 할 일 (관리자만, 리더는 403 FORBIDDEN)
 GET {{baseUrl}}/api/tasks?scope=all&done=false&sort=dueDate,asc
+
+
+### 20. 담당자 홈 (담당자로 로그인한 뒤) → counts·month·past·nextTask·week(이번 주 월~금)
+GET {{baseUrl}}/api/home/assignee
+
+### 21. 담당자 홈 사업별
+GET {{baseUrl}}/api/home/assignee?business=사업 1

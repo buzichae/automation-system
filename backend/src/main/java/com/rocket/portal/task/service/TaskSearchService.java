@@ -92,12 +92,10 @@ public class TaskSearchService {
         StringBuilder where = new StringBuilder();
         Map<String, Object> params = new HashMap<>();
         params.put("userId", user.id());
+        params.put("seesClosedOrg", seesClosedOrg(user));
 
         boolean all = MyScope.parse(scope) == MyScope.ALL && user.canViewOtherAreas();
-        where.append(" AND ").append(all ? TaskAssignment.COURSE_ASSIGNED_SQL : TaskAssignment.ASSIGNED_SQL);
-        if (!user.isLeader() && !user.isAdmin()) {
-            where.append(" AND NOT COALESCE(o.is_public, false)");
-        }
+        where.append(myWhere(all));
         return search(user, date, where, params, filter);
     }
 
@@ -164,6 +162,35 @@ public class TaskSearchService {
         return search(user, null, where, params, filter);
     }
 
+    /**
+     * 폐쇄된 조직 조건 (파라미터 :seesClosedOrg = {@link #seesClosedOrg}).
+     * 17번: 폐쇄된 조직은 담당자에게 안 보임. 리더·관리자 역할도 있으면 보인다
+     */
+    static final String CLOSED_ORG_SQL = " AND (:seesClosedOrg OR NOT COALESCE(o.is_public, false))";
+
+    static boolean seesClosedOrg(CurrentUser user) {
+        return user.isLeader() || user.isAdmin();
+    }
+
+    /**
+     * 내 할 일 조건 ({@link #BASE_SQL} 뒤에 붙임, 파라미터 :userId·:seesClosedOrg). 담당자 홈 집계도 같은 조건을 쓴다.
+     *
+     * @param all true 면 맡은 과정의 모든 영역, false 면 내가 담당인 할 일
+     */
+    static String myWhere(boolean all) {
+        return " AND " + (all ? TaskAssignment.COURSE_ASSIGNED_SQL : TaskAssignment.ASSIGNED_SQL) + CLOSED_ORG_SQL;
+    }
+
+    /** 사업명 조건 (파라미터 :business) */
+    static final String BUSINESS_SQL = " AND c.business_id IN (SELECT id FROM business WHERE name = :business)";
+
+    /** BASE_SQL 의 화면 상태 계산에 필요한 날짜 파라미터 */
+    static void putStatusParams(Map<String, Object> params, TaskStatusCalculator calculator) {
+        params.put("today", calculator.today());
+        params.put("soonBefore", calculator.dueSoonBefore());
+        params.put("weekUntil", calculator.dueWeekUntil());
+    }
+
     private PageResponse<TaskResponse> search(CurrentUser user, LocalDate date, StringBuilder where, Map<String, Object> params,
                                               Filter f) {
         if (f.page() < 1) {
@@ -178,12 +205,10 @@ public class TaskSearchService {
         String orderBy = orderBy(f.sort());
 
         TaskStatusCalculator calculator = date == null ? statusService.calculator() : statusService.calculator(date);
-        params.put("today", calculator.today());
-        params.put("soonBefore", calculator.dueSoonBefore());
-        params.put("weekUntil", calculator.dueWeekUntil());
+        putStatusParams(params, calculator);
 
         if (f.business() != null && !f.business().isBlank()) {
-            where.append(" AND c.business_id IN (SELECT id FROM business WHERE name = :business)");
+            where.append(BUSINESS_SQL);
             params.put("business", f.business().strip());
         }
         if (f.courseId() != null) {
@@ -228,7 +253,7 @@ public class TaskSearchService {
     }
 
     /** 할 일 한 줄과 화면 상태. 조건(WHERE ...)은 뒤에 이어 붙인다 */
-    private static final String BASE_SQL = """
+    static final String BASE_SQL = """
             SELECT t.id, t.course_id, c.external_key AS course_key, c.name AS course_name, t.template_id,
                    tt.template_key, tt.name, tt.stage, a.name AS area_name, t.area_id, t.cycle_no,
                    t.base_date, t.offset_days, t.calculated_date, t.due_date, t.shift_reason,

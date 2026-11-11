@@ -962,6 +962,93 @@ class TaskApiTest {
     }
 
     @Nested
+    @DisplayName("담당자 홈 GET /api/home/assignee")
+    class AssigneeHome {
+
+        private ResultActions home(String as, String... params) throws Exception {
+            var request = get("/api/home/assignee").cookie(loginAs(as));
+            for (int i = 0; i < params.length; i += 2) {
+                request.param(params[i], params[i + 1]);
+            }
+            return mvc.perform(request);
+        }
+
+        @Test
+        @DisplayName("숫자·이번 달·지난 마감·다음 할 일·이번 주 (상시 업무와 폐쇄된 조직 과정은 빠짐)")
+        void summary() throws Exception {
+            home(USER01)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.asOf").value("2026-11-09"))
+                    .andExpect(jsonPath("$.counts.overdue").value(1))            // T1 (11-02)
+                    .andExpect(jsonPath("$.counts.dueSoon").value(0))
+                    .andExpect(jsonPath("$.counts.awaitingReview").value(0))
+                    .andExpect(jsonPath("$.counts.courses").value(1))            // 폐쇄된 조직 과정 제외
+                    .andExpect(jsonPath("$.month.due").value(1))
+                    .andExpect(jsonPath("$.month.done").value(0))
+                    .andExpect(jsonPath("$.past.due").value(1))
+                    .andExpect(jsonPath("$.past.done").value(0))
+                    .andExpect(jsonPath("$.nextTask.templateKey").value("TN"))   // 기한 지난 T1 이 아니라 오늘 이후 첫 건
+                    .andExpect(jsonPath("$.nextTask.dueDate").value("2026-12-31"))
+                    .andExpect(jsonPath("$.week[*].date", contains(
+                            "2026-11-09", "2026-11-10", "2026-11-11", "2026-11-12", "2026-11-13")))
+                    .andExpect(jsonPath("$.week[*].count", everyItem(is(0))))
+                    .andExpect(jsonPath("$.week[0].nonWorkingReason").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("완료하면 기한 지남에서 빠지고 확인 대기·처리율에 들어감")
+        void completed() throws Exception {
+            completedByUser01(taskId(COURSE_1, T_REVIEW));
+            home(USER01)
+                    .andExpect(jsonPath("$.counts.overdue").value(0))
+                    .andExpect(jsonPath("$.counts.awaitingReview").value(1))
+                    .andExpect(jsonPath("$.month.done").value(1))
+                    .andExpect(jsonPath("$.past.due").value(1))
+                    .andExpect(jsonPath("$.past.done").value(1));
+        }
+
+        @Test
+        @DisplayName("이번 주: 그날 마감 수, 기한 지난 미완료, 공휴일 이름. 주중(목)이면 그 주 월요일부터")
+        void week() throws Exception {
+            jdbc.sql("UPDATE task SET due_date = '2026-11-10' WHERE id = :id")
+                    .param("id", taskId(COURSE_1, T_NO_AREA)).update();
+            jdbc.sql("UPDATE task SET due_date = '2026-11-11', status = 'DONE' WHERE id = :id")
+                    .param("id", taskId(COURSE_1, T_REVIEW)).update();
+            jdbc.sql("INSERT INTO holiday (holiday_date, name, source) VALUES ('2026-11-13', '테스트 휴무일', 'MANUAL')")
+                    .update();
+            clock.set(Instant.parse("2026-11-12T00:00:00Z"));                   // 목요일
+
+            home(USER01)
+                    .andExpect(jsonPath("$.asOf").value("2026-11-12"))
+                    .andExpect(jsonPath("$.week[0].date").value("2026-11-09"))
+                    .andExpect(jsonPath("$.week[*].count", contains(0, 1, 1, 0, 0)))
+                    .andExpect(jsonPath("$.week[*].hasOverdue", contains(false, true, false, false, false)))
+                    .andExpect(jsonPath("$.week[4].nonWorkingReason").value("테스트 휴무일"))
+                    .andExpect(jsonPath("$.counts.overdue").value(1))
+                    .andExpect(jsonPath("$.past.due").value(2))
+                    .andExpect(jsonPath("$.past.done").value(1))
+                    .andExpect(jsonPath("$.nextTask").value(nullValue()));          // 오늘 이후 미완료 없음
+        }
+
+        @Test
+        @DisplayName("사업 필터: 없는 사업이면 모두 0")
+        void business() throws Exception {
+            home(USER01, "business", "사업 1").andExpect(jsonPath("$.counts.overdue").value(1));
+            home(USER01, "business", "없는 사업")
+                    .andExpect(jsonPath("$.counts.overdue").value(0))
+                    .andExpect(jsonPath("$.counts.courses").value(0))
+                    .andExpect(jsonPath("$.past.due").value(0))
+                    .andExpect(jsonPath("$.nextTask").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("로그인하지 않으면 401")
+        void requiresLogin() throws Exception {
+            mvc.perform(get("/api/home/assignee")).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
     @DisplayName("상시 업무 메모 POST /api/tasks/{id}/memo (24번)")
     class Memo {
 

@@ -346,6 +346,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 리더 확인 일괄 (명세서 제안) | 리더·관리자만(아니면 403). 할 일마다 따로 처리해 성공 건은 반영, 실패 코드는 단건과 같음. 같은 ID는 한 번만 |
 | 목록 상태 필터·정렬 | 상태는 SQL에서 계산해 필터·페이지가 맞게 함. 이름 정렬은 ICU 정렬(`und-x-icu`, 가나다순). 상시 업무는 어떤 정렬이든 맨 뒤 |
 | `GET /api/tasks` 리더 범위 (`scope=leader`) | 리더로서 볼 수 있는 할 일 전체(`TaskScopePolicy`와 같음, 16번): 자기 조직 과정 + 모든 조직의 자기 영역 + 영역 리더 소속 조직의 다른 영역(보기만) + 폐쇄된 조직 과정. 「보기만」 건은 확인 대기 목록에도 나오지만 확인하면 403이라, 목록 각 줄에 `canReview`(명세서에 없는 추가 필드, 상세 `permissions.canConfirm`과 같은 판정)를 넣어 화면이 확인 버튼을 끌 수 있게 함. 관리자는 scope와 상관없이 전체, 리더의 `scope=all`은 403 `FORBIDDEN`, scope 없으면 400 |
+| 담당자 홈 `GET /api/home/assignee` (명세서 제안) | 대상은 `/my` 기본 범위(내가 담당인 할 일, 폐쇄된 조직 제외). `counts.courses`는 담당 과정 중 끝나지 않은 과정(종료일 ≥ 오늘). `nextTask`는 오늘 이후 마감인 미완료 중 가장 빠른 것(기한 지남은 `counts.overdue`로 따로). `week.count`는 그날 마감 전체(완료 포함), `hasOverdue`는 그날 마감 중 기한 지난 미완료가 있는지 |
 
 ### 아직 논의 중
 - FastAPI BFF(#25)와 Spring의 역할 분담(로그인·세션·사용자 승인·NLP 프록시·compose `portal` 서비스). 결정 전까지 FastAPI 코드는 건드리지 않고, Spring은 명세서 v3대로 구현합니다.
