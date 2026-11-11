@@ -4,8 +4,6 @@ import com.rocket.portal.common.exception.BusinessException;
 import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.common.time.ClockConfig;
 import com.rocket.portal.course.entity.Course;
-import com.rocket.portal.course.entity.CourseAreaManager;
-import com.rocket.portal.course.repository.CourseAreaManagerRepository;
 import com.rocket.portal.course.repository.CourseRepository;
 import com.rocket.portal.master.entity.Area;
 import com.rocket.portal.master.entity.OrgUnit;
@@ -19,7 +17,7 @@ import com.rocket.portal.security.TaskScopePolicy.Access;
 import com.rocket.portal.task.dto.TaskDetailResponse;
 import com.rocket.portal.task.dto.TaskDetailResponse.LinkedDocument;
 import com.rocket.portal.task.dto.TaskDetailResponse.Log;
-import com.rocket.portal.task.dto.TaskDetailResponse.Person;
+import com.rocket.portal.task.dto.TaskPerson;
 import com.rocket.portal.task.entity.CompletionAction;
 import com.rocket.portal.task.entity.CompletionLog;
 import com.rocket.portal.task.entity.Task;
@@ -29,23 +27,16 @@ import com.rocket.portal.task.repository.TaskRepository;
 import com.rocket.portal.template.entity.BaseDateType;
 import com.rocket.portal.template.entity.TaskTemplate;
 import com.rocket.portal.template.repository.TaskTemplateRepository;
-import com.rocket.portal.user.entity.AppUser;
 import com.rocket.portal.user.entity.Role;
-import com.rocket.portal.user.repository.AppUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.OffsetDateTime;
-import java.util.HashSet;
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * 할 일 상세 (02-tasks.md GET /api/tasks/{id}). 처리 API 도 처리 뒤 이 상세를 돌려준다.
@@ -66,8 +57,7 @@ public class TaskQueryService {
     private final TaskTemplateRepository templates;
     private final AreaRepository areas;
     private final OrgUnitRepository orgUnits;
-    private final AppUserRepository users;
-    private final CourseAreaManagerRepository managers;
+    private final TaskAssigneeReader assigneeReader;
     private final CompletionLogRepository logs;
     private final TaskAssignment assignment;
     private final TaskStatusService statusService;
@@ -129,26 +119,12 @@ public class TaskQueryService {
         Course course = ctx.course();
         TaskTemplate template = ctx.template();
 
-        List<CourseAreaManager> assignees = managers.findByCourseIdOrderById(course.getId()).stream()
-                .filter(m -> task.getAreaId() == null || m.getAreaId().equals(task.getAreaId()))
-                .toList();
-        Set<Long> userIds = new HashSet<>();
-        assignees.stream().map(CourseAreaManager::getUserId).filter(Objects::nonNull).forEach(userIds::add);
+        List<Long> logUserIds = new ArrayList<>();
         for (CompletionLog l : ctx.logs()) {
-            userIds.add(l.getActorId());
-            if (l.getOnBehalfOfId() != null) {
-                userIds.add(l.getOnBehalfOfId());
-            }
+            logUserIds.add(l.getActorId());
+            logUserIds.add(l.getOnBehalfOfId());
         }
-        Map<Long, AppUser> people = users.findAllById(userIds).stream()
-                .collect(Collectors.toMap(AppUser::getId, Function.identity()));
-
-        // 같은 사람이 여러 영역 담당이면 한 번만 (영역 없는 할 일)
-        Map<String, Person> assigneePeople = new LinkedHashMap<>();
-        for (CourseAreaManager m : assignees) {
-            AppUser u = m.getUserId() == null ? null : people.get(m.getUserId());
-            assigneePeople.putIfAbsent(m.getEmail(), new Person(m.getEmail(), u == null ? null : u.getName()));
-        }
+        Function<Long, TaskPerson> people = assigneeReader.people(logUserIds);
 
         boolean reviewed = task.getReviewedAt() != null;
         return new TaskDetailResponse(
@@ -173,18 +149,13 @@ public class TaskQueryService {
                 task.getStatus() == TaskStatus.DONE,
                 reviewed,
                 task.isNeedsAttention(),
-                List.copyOf(assigneePeople.values()),
+                assigneeReader.load(List.of(course.getId())).of(course.getId(), task.getAreaId()),
                 template.getPerformer(),
                 template.getSystemName(),
                 linkedDocument(template.getDocumentId()),
-                ctx.logs().stream().map(l -> new Log(l.getId(), l.getAction(), person(people, l.getActorId()),
-                        l.getActorRole(), person(people, l.getOnBehalfOfId()), kst(l.getActedAt()), l.getMemo())).toList(),
+                ctx.logs().stream().map(l -> new Log(l.getId(), l.getAction(), people.apply(l.getActorId()),
+                        l.getActorRole(), people.apply(l.getOnBehalfOfId()), kst(l.getActedAt()), l.getMemo())).toList(),
                 TaskActionPolicy.permissions(user, ctx.access(), ctx.assignedHere(), ctx.facts()));
-    }
-
-    private static Person person(Map<Long, AppUser> people, Long userId) {
-        AppUser u = userId == null ? null : people.get(userId);
-        return u == null ? null : new Person(u.getEmail(), u.getName());
     }
 
     private LinkedDocument linkedDocument(Long documentId) {

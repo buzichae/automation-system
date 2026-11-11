@@ -41,7 +41,7 @@ public record TaskDetailResponse(
         boolean isDone,
         boolean isConfirmed,
         boolean needsAttention,
-        List<Person> assignees,
+        List<TaskPerson> assignees,
         String performer,
         String system,
         LinkedDocument linkedDocument,
@@ -49,15 +49,11 @@ public record TaskDetailResponse(
         TaskActionPolicy.Permissions permissions
 ) {
 
-    /** 사람. 시스템에 없는 담당자 이메일이면 name 은 null */
-    public record Person(String email, String name) {
-    }
-
     public record LinkedDocument(Long id, String title) {
     }
 
     /** 처리 기록 한 줄. at 은 KST */
-    public record Log(Long id, CompletionAction action, Person actor, Role actorRole, Person onBehalfOf,
+    public record Log(Long id, CompletionAction action, TaskPerson actor, Role actorRole, TaskPerson onBehalfOf,
                       OffsetDateTime at, String memo) {
     }
 }

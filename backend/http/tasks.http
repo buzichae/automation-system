@@ -118,3 +118,37 @@ X-XSRF-TOKEN: {{xsrf}}
 }
 
 > save-xsrf.js
+
+
+### 14. 내 할 일 (담당자로 로그인한 뒤) → 마감순, 상시 업무는 맨 뒤
+GET {{baseUrl}}/api/tasks/my
+
+### 15. 내 할 일 필터 → status 는 쉼표로 여러 개, scope=all 은 내 영역이 다른 영역 열람 허용(Y)일 때만 넓어짐
+GET {{baseUrl}}/api/tasks/my?scope=all&status=OVERDUE,DUE_SOON&sort=dueDate,asc&page=1&size=20
+
+### 16. 내 할 일을 다른 날짜 기준 상태로 → date 기준으로 OVERDUE·DUE_SOON 등을 다시 계산
+GET {{baseUrl}}/api/tasks/my?date=2026-11-20&done=false
+
+
+### 17. 할 일 목록 (리더로 로그인한 뒤) → 내 리더 범위 (자기 조직 과정 + 모든 조직의 자기 영역 + 폐쇄된 조직)
+GET {{baseUrl}}/api/tasks?scope=leader
+
+### 18. 리더 확인 대기 목록 → 각 줄 canReview 가 false 면 보기만 (영역 리더의 같은 조직 다른 영역, 16번)
+GET {{baseUrl}}/api/tasks?scope=leader&status=AWAITING_REVIEW
+
+### 19. 전체 할 일 (관리자만, 리더는 403 FORBIDDEN)
+GET {{baseUrl}}/api/tasks?scope=all&done=false&sort=dueDate,asc
+
+
+### 20. 담당자 홈 (담당자로 로그인한 뒤) → counts·month·past·nextTask·week(이번 주 월~금)
+GET {{baseUrl}}/api/home/assignee
+
+### 21. 담당자 홈 사업별
+GET {{baseUrl}}/api/home/assignee?business=사업 1
+
+
+### 22. 리더 홈 (리더로 로그인한 뒤) → scopes·publicOrgUnits·awaitingReview·overdueTrend(6주)·courseProgress·feed
+GET {{baseUrl}}/api/home/leader
+
+### 23. 리더 홈 처리 기록 피드 (최신순, 기본 12건)
+GET {{baseUrl}}/api/home/leader/feed?page=1&size=12
