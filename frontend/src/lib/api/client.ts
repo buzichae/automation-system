@@ -25,31 +25,55 @@ async function ensureCsrfToken(): Promise<string | null> {
   return readCsrfToken();
 }
 
-/** 모든 API 호출은 이 함수를 거친다. 세션 쿠키 + 상태 변경 요청에 X-XSRF-TOKEN 헤더. */
-export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+/**
+ * 요청을 보내고 실패 응답은 ApiError로 바꿔 던진다. 세션 쿠키 + 상태 변경 요청에 X-XSRF-TOKEN 헤더.
+ * 본문이 FormData(파일 업로드)이면 Content-Type을 직접 정하지 않는다 — 브라우저가 boundary를 붙여야 한다.
+ */
+async function send(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? "GET").toUpperCase();
   const csrf = SAFE_METHODS.has(method) ? null : await ensureCsrfToken();
+  const isForm = init.body instanceof FormData;
 
   const res = await fetch(`${env.basePath}/api${path}`, {
     ...init,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
       "X-Requested-With": "fetch",
       ...(csrf ? { [CSRF_HEADER]: csrf } : {}),
       ...init.headers,
     },
   });
 
-  if (res.status === 204) return undefined as T;
-
-  const body: unknown = await res.json().catch(() => null);
   if (!res.ok) {
-    const e = (body as { error?: { code?: string; message?: string } } | null)
-      ?.error;
+    const body: unknown = await res.json().catch(() => null);
+    const e = (body as { error?: { code?: string; message?: string } } | null)?.error;
     const code = e?.code ?? "UNKNOWN";
     if (SESSION_EXPIRED_CODES.has(code)) notifySessionExpired();
     throw new ApiError(res.status, code, e?.message ?? "요청에 실패했어요.");
   }
-  return body as T;
+  return res;
+}
+
+/** 모든 JSON API 호출은 이 함수를 거친다. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const res = await send(path, init);
+  if (res.status === 204) return undefined as T;
+  return (await res.json().catch(() => null)) as T;
+}
+
+export type Download = { blob: Blob; fileName: string | null };
+
+/** 파일 내려받기(CSV 양식 등). 본문을 JSON이 아니라 Blob으로 받고, 응답 헤더에서 파일 이름을 읽는다. */
+export async function apiDownload(path: string, init: RequestInit = {}): Promise<Download> {
+  const res = await send(path, init);
+  return { blob: await res.blob(), fileName: fileNameOf(res.headers.get("Content-Disposition")) };
+}
+
+/** Content-Disposition에서 파일 이름을 꺼낸다. filename*=UTF-8''… 형식을 먼저 본다. */
+function fileNameOf(header: string | null): string | null {
+  if (!header) return null;
+  const encoded = /filename\*=UTF-8''([^;]+)/i.exec(header)?.[1];
+  if (encoded) return decodeURIComponent(encoded);
+  return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? null;
 }

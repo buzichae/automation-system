@@ -6,6 +6,7 @@ export {
   useRestoreCourse,
   useUpdateCourse,
 } from './hooks';
+export { adminCoursesKeys } from './keys';
 export type {
   AdminCoursesQuery,
   AssigneeEmails,
