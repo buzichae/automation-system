@@ -347,6 +347,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 목록 상태 필터·정렬 | 상태는 SQL에서 계산해 필터·페이지가 맞게 함. 이름 정렬은 ICU 정렬(`und-x-icu`, 가나다순). 상시 업무는 어떤 정렬이든 맨 뒤 |
 | `GET /api/tasks` 리더 범위 (`scope=leader`) | 리더로서 볼 수 있는 할 일 전체(`TaskScopePolicy`와 같음, 16번): 자기 조직 과정 + 모든 조직의 자기 영역 + 영역 리더 소속 조직의 다른 영역(보기만) + 폐쇄된 조직 과정. 「보기만」 건은 확인 대기 목록에도 나오지만 확인하면 403이라, 목록 각 줄에 `canReview`(명세서에 없는 추가 필드, 상세 `permissions.canConfirm`과 같은 판정)를 넣어 화면이 확인 버튼을 끌 수 있게 함. 관리자는 scope와 상관없이 전체, 리더의 `scope=all`은 403 `FORBIDDEN`, scope 없으면 400 |
 | 담당자 홈 `GET /api/home/assignee` (명세서 제안) | 대상은 `/my` 기본 범위(내가 담당인 할 일, 폐쇄된 조직 제외). `counts.courses`는 담당 과정 중 끝나지 않은 과정(종료일 ≥ 오늘). `nextTask`는 오늘 이후 마감인 미완료 중 가장 빠른 것(기한 지남은 `counts.overdue`로 따로). `week.count`는 그날 마감 전체(완료 포함), `hasOverdue`는 그날 마감 중 기한 지난 미완료가 있는지 |
+| 리더 홈 `GET /api/home/leader`, `/feed` (명세서 제안) | 대상은 `GET /api/tasks?scope=leader`와 같은 범위(관리자는 전체). `awaitingReview`는 그 목록의 확인 대기 total(보기만 하는 건 포함). `overdueTrend`는 이번 주 포함 6주(월~일), 그 주 마감인데 마감일까지 완료 안 된 할 일(지금 미완료 + 늦게 완료), 오늘 이후 마감은 안 셈. `courseProgress`는 끝나지 않은 과정의 범위 안 할 일 완료율(내림, 상시 제외). `feed`는 범위 안 처리 기록 최신순, 메모 없으면 `""`. `/feed`에도 `business` 선택 파라미터를 더함. 리더·관리자 아니면 403 |
 
 ### 아직 논의 중
 - FastAPI BFF(#25)와 Spring의 역할 분담(로그인·세션·사용자 승인·NLP 프록시·compose `portal` 서비스). 결정 전까지 FastAPI 코드는 건드리지 않고, Spring은 명세서 v3대로 구현합니다.

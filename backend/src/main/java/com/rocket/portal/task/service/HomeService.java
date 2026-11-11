@@ -30,16 +30,12 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class HomeService {
 
-    /** 사업 조건. 사업을 고르지 않으면 :business 는 빈 문자열 */
-    private static final String BUSINESS_OR_ALL_SQL =
-            " AND (:business = '' OR c.business_id IN (SELECT id FROM business WHERE name = :business))";
-
     /**
      * 담당자 홈 대상 할 일 (/my 기본 범위와 같음). SQL 은 상수로만 만들고 값은 모두 파라미터로 넘긴다
      * (파라미터 :userId·:seesClosedOrg·:business + 상태 계산 날짜)
      */
     private static final String MINE_SQL = "WITH v AS (" + TaskSearchService.BASE_SQL
-            + " AND " + TaskAssignment.ASSIGNED_SQL + TaskSearchService.CLOSED_ORG_SQL + BUSINESS_OR_ALL_SQL + ") ";
+            + " AND " + TaskAssignment.ASSIGNED_SQL + TaskSearchService.CLOSED_ORG_SQL + TaskSearchService.BUSINESS_OR_ALL_SQL + ") ";
 
     private static final String TOTALS_SQL = MINE_SQL + """
             SELECT count(*) FILTER (WHERE display_status = 'OVERDUE')         AS overdue,
@@ -63,7 +59,7 @@ public class HomeService {
             SELECT count(*) FROM course c
               LEFT JOIN org_unit o ON o.id = c.org_unit_id
              WHERE c.deleted_at IS NULL AND c.end_date >= :today"""
-            + " AND " + TaskAssignment.COURSE_ASSIGNED_SQL + TaskSearchService.CLOSED_ORG_SQL + BUSINESS_OR_ALL_SQL;
+            + " AND " + TaskAssignment.COURSE_ASSIGNED_SQL + TaskSearchService.CLOSED_ORG_SQL + TaskSearchService.BUSINESS_OR_ALL_SQL;
 
     private final TaskStatusService statusService;
     private final TaskSearchService searchService;

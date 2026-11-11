@@ -22,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -140,26 +141,38 @@ public class TaskSearchService {
             throw new BusinessException(ErrorCode.FORBIDDEN, SCOPE_FORBIDDEN_MESSAGE);
         }
 
-        StringBuilder where = new StringBuilder();
+        StringBuilder where = new StringBuilder(LEADER_SCOPE_SQL);
         Map<String, Object> params = new HashMap<>();
-        if (!user.isAdmin()) {
-            // TaskScopePolicy 에서 리더 역할로 볼 수 있는(VIEW 이상) 할 일과 같은 조건
-            where.append(" AND (COALESCE(o.is_public, false)");
-            if (!user.leaderOrgUnitIds().isEmpty()) {
-                where.append(" OR c.org_unit_id IN (:leaderOrgUnitIds)");
-                params.put("leaderOrgUnitIds", user.leaderOrgUnitIds());
-            }
-            if (!user.leaderAreaIds().isEmpty()) {
-                where.append(" OR t.area_id IN (:leaderAreaIds)");
-                params.put("leaderAreaIds", user.leaderAreaIds());
-                if (user.orgUnitId() != null) {
-                    where.append(" OR c.org_unit_id = :leaderOwnOrgUnitId");     // 16번: 같은 조직 다른 영역은 보기만
-                    params.put("leaderOwnOrgUnitId", user.orgUnitId());
-                }
-            }
-            where.append(")");
-        }
+        putLeaderScopeParams(params, user);
         return search(user, null, where, params, filter);
+    }
+
+    /** 없는 ID. IN 목록이 비면 SQL 이 깨지므로 늘 하나 넣어 둔다 */
+    private static final long NO_ID = -1L;
+
+    /**
+     * 리더 범위 조건 ({@link #BASE_SQL} 뒤에 붙임, 파라미터는 {@link #putLeaderScopeParams}).
+     * {@link com.rocket.portal.security.TaskScopePolicy} 에서 리더·관리자 역할로 볼 수 있는(VIEW 이상) 할 일과 같다:
+     * 관리자 전체 / 폐쇄된 조직 (10·15번) / 조직 단위 리더의 자기 조직 / 영역 리더의 모든 조직 자기 영역 /
+     * 영역 리더 소속 조직의 다른 영역은 보기만 (16번). 리더 홈도 같은 조건을 쓴다.
+     */
+    static final String LEADER_SCOPE_SQL = " " + """
+            AND (:isAdmin
+                 OR COALESCE(o.is_public, false)
+                 OR c.org_unit_id IN (:leaderOrgUnitIds)
+                 OR t.area_id IN (:leaderAreaIds)
+                 OR (:isAreaLeader AND c.org_unit_id = :leaderOwnOrgUnitId))""";
+
+    static void putLeaderScopeParams(Map<String, Object> params, CurrentUser user) {
+        List<Long> orgUnitIds = new ArrayList<>(user.leaderOrgUnitIds());
+        orgUnitIds.add(NO_ID);
+        List<Long> areaIds = new ArrayList<>(user.leaderAreaIds());
+        areaIds.add(NO_ID);
+        params.put("isAdmin", user.isAdmin());
+        params.put("leaderOrgUnitIds", orgUnitIds);
+        params.put("leaderAreaIds", areaIds);
+        params.put("isAreaLeader", !user.leaderAreaIds().isEmpty());
+        params.put("leaderOwnOrgUnitId", user.orgUnitId() == null ? NO_ID : user.orgUnitId());
     }
 
     /**
@@ -180,6 +193,10 @@ public class TaskSearchService {
     static String myWhere(boolean all) {
         return " AND " + (all ? TaskAssignment.COURSE_ASSIGNED_SQL : TaskAssignment.ASSIGNED_SQL) + CLOSED_ORG_SQL;
     }
+
+    /** 사업 조건. 사업을 고르지 않으면 :business 는 빈 문자열 (홈 집계처럼 SQL 을 상수로 둘 때) */
+    static final String BUSINESS_OR_ALL_SQL =
+            " AND (:business = '' OR c.business_id IN (SELECT id FROM business WHERE name = :business))";
 
     /** 사업명 조건 (파라미터 :business) */
     static final String BUSINESS_SQL = " AND c.business_id IN (SELECT id FROM business WHERE name = :business)";
@@ -257,7 +274,7 @@ public class TaskSearchService {
             SELECT t.id, t.course_id, c.external_key AS course_key, c.name AS course_name, t.template_id,
                    tt.template_key, tt.name, tt.stage, a.name AS area_name, t.area_id, t.cycle_no,
                    t.base_date, t.offset_days, t.calculated_date, t.due_date, t.shift_reason,
-                   t.requires_leader_check, t.status = 'DONE' AS done, t.reviewed_at IS NOT NULL AS reviewed,
+                   t.requires_leader_check, t.status = 'DONE' AS done, t.completed_at, t.reviewed_at IS NOT NULL AS reviewed,
                    t.needs_attention, tt.base_date_type = 'ALWAYS' AS always,
                    c.org_unit_id, COALESCE(o.is_public, false) AS public_org,
                    CASE WHEN tt.base_date_type = 'ALWAYS' THEN 'ALWAYS'

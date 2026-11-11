@@ -145,3 +145,10 @@ GET {{baseUrl}}/api/home/assignee
 
 ### 21. 담당자 홈 사업별
 GET {{baseUrl}}/api/home/assignee?business=사업 1
+
+
+### 22. 리더 홈 (리더로 로그인한 뒤) → scopes·publicOrgUnits·awaitingReview·overdueTrend(6주)·courseProgress·feed
+GET {{baseUrl}}/api/home/leader
+
+### 23. 리더 홈 처리 기록 피드 (최신순, 기본 12건)
+GET {{baseUrl}}/api/home/leader/feed?page=1&size=12
