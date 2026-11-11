@@ -2,9 +2,15 @@ name: Portal integration tests
 
 on:
   push:
+    branches: [main, dev]
     paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.yaml", ".github/workflows/portal-integration.yml"]
   pull_request:
     paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.yaml", ".github/workflows/portal-integration.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -29,8 +35,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-          cache: pip
-          cache-dependency-path: backend/requirements.lock.txt
       - run: python -m pip install -r backend/requirements.lock.txt
       - run: python -B -m unittest discover -s tests -v
         working-directory: backend

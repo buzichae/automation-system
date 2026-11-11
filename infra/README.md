@@ -45,7 +45,7 @@ pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 
 
 ## CI
 
-`.github/workflows/ci.yml`은 모든 push와 PR에서 운영 측 Linux ARM64 러너(`self-hosted`, `linux`, `itlab`)로 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다.
+`.github/workflows/ci.yml`은 `main`·`dev` push와 PR에서 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다. 같은 브랜치나 PR에 새 실행이 시작되면 이전 실행을 취소합니다. 프론트엔드, NLP, 운영 스크립트 검사는 `itlab-fast` 러너를 쓰고, Compose 검사는 Docker를 사용할 수 있는 `itlab` 러너를 씁니다.
 
 - Frontend: Node.js 22에서 잠금 파일 기반 설치, lint, 운영 빌드, `npm audit` 실행. high 이상 취약점 또는 검사 오류가 있으면 실패합니다.
 - NLP: Python 3.13에서 데이터 검증, 기존 오프라인 단위 테스트, Python 패키지 빌드. 모델 다운로드와 임베딩 성능 평가는 포함하지 않습니다.
