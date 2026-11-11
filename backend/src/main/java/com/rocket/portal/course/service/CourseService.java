@@ -67,9 +67,12 @@ public class CourseService {
     private static final String AUDIT_TARGET = "COURSE";
     private static final int MAX_PAGE_SIZE = 100;
     private static final char LIKE_ESCAPE = '!';
-    /** 정렬 이름 → 컬럼 (사용자 입력을 SQL 에 그대로 넣지 않는다) */
+    /**
+     * 정렬 이름 → 컬럼 (사용자 입력을 SQL 에 그대로 넣지 않는다).
+     * 이름은 ICU 정렬로 비교한다 (DB 기본 en_US.utf8 은 공백이 낀 한글 이름을 가나다순으로 놓지 않음)
+     */
     private static final Map<String, String> SORT_COLUMNS = Map.of(
-            "startDate", "c.start_date", "endDate", "c.end_date", "name", "c.name",
+            "startDate", "c.start_date", "endDate", "c.end_date", "name", "c.name COLLATE \"und-x-icu\"",
             "externalKey", "c.external_key", "id", "c.id");
 
     private final CourseRepository courses;
