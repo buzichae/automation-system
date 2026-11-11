@@ -5,8 +5,13 @@ import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.common.response.PageResponse;
 import com.rocket.portal.common.sql.SqlLike;
 import com.rocket.portal.security.CurrentUser;
+import com.rocket.portal.security.TaskActionPolicy;
+import com.rocket.portal.security.TaskActionPolicy.TaskFacts;
+import com.rocket.portal.security.TaskScopePolicy;
+import com.rocket.portal.security.TaskScopePolicy.Access;
 import com.rocket.portal.task.dto.TaskResponse;
 import com.rocket.portal.task.entity.TaskDisplayStatus;
+import com.rocket.portal.task.entity.TaskStatus;
 import com.rocket.portal.template.entity.TaskTemplate;
 import com.rocket.portal.template.repository.TaskTemplateRepository;
 import lombok.RequiredArgsConstructor;
@@ -26,7 +31,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * 할 일 목록 (02-tasks.md GET /api/tasks/my). 필터·상태·정렬·페이지를 모두 SQL 에서 처리한다.
+ * 할 일 목록 (02-tasks.md GET /api/tasks/my, GET /api/tasks). 필터·상태·정렬·페이지를 모두 SQL 에서 처리한다.
  * <p>
  * 화면 상태(status)는 {@link TaskStatusCalculator} 와 같은 규칙을 SQL CASE 로 계산한다
  * (임박·7일 안 경계 날짜를 계산기에서 받아 넘김) → status 필터와 페이지가 맞는다.
@@ -93,10 +98,73 @@ public class TaskSearchService {
         if (!user.isLeader() && !user.isAdmin()) {
             where.append(" AND NOT COALESCE(o.is_public, false)");
         }
-        return search(date, where, params, filter);
+        return search(user, date, where, params, filter);
     }
 
-    private PageResponse<TaskResponse> search(LocalDate date, StringBuilder where, Map<String, Object> params,
+    /** 리더·관리자 목록 범위. leader: 내 리더 범위 / all: 전체 (관리자만) */
+    public enum ListScope {
+        LEADER, ALL;
+
+        static ListScope parse(String value) {
+            if (value == null || value.isBlank()) {
+                throw invalid("scope 는 필수입니다 (leader 또는 all).");
+            }
+            try {
+                return valueOf(value.strip().toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                throw invalid("scope 는 leader 또는 all 입니다.");
+            }
+        }
+    }
+
+    static final String SCOPE_FORBIDDEN_MESSAGE = "해당 범위를 조회할 권한이 없습니다.";
+
+    /**
+     * 할 일 목록 (리더·관리자, 10·16·17번, 운영 측 추가 답변). 리더 확인 대기는 scope=leader&status=AWAITING_REVIEW.
+     * <pre>
+     * 리더·관리자가 아님      → 403 FORBIDDEN
+     * scope=all 인데 관리자 아님 → 403 FORBIDDEN
+     * scope=leader (리더)    → 리더로서 볼 수 있는 할 일 전체 (합집합, {@link com.rocket.portal.security.TaskScopePolicy} 와 같음)
+     *                          · 조직 단위 리더: 자기 조직 단위의 모든 과정
+     *                          · 영역 리더: 모든 조직의 자기 영역 + 같은 조직(내 소속)의 다른 영역은 보기만 (16번)
+     *                          · 폐쇄된 조직의 과정 (10·15번)
+     * 관리자                 → scope 와 상관없이 전체
+     * </pre>
+     * 「보기만」 할 일도 목록에 나온다. 확인 대기 목록에 있어도 확인하면 403 (일괄 확인에서는 failed).
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<TaskResponse> list(CurrentUser user, String scope, Filter filter) {
+        if (!user.isLeader() && !user.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, SCOPE_FORBIDDEN_MESSAGE);
+        }
+        ListScope listScope = ListScope.parse(scope);
+        if (listScope == ListScope.ALL && !user.isAdmin()) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, SCOPE_FORBIDDEN_MESSAGE);
+        }
+
+        StringBuilder where = new StringBuilder();
+        Map<String, Object> params = new HashMap<>();
+        if (!user.isAdmin()) {
+            // TaskScopePolicy 에서 리더 역할로 볼 수 있는(VIEW 이상) 할 일과 같은 조건
+            where.append(" AND (COALESCE(o.is_public, false)");
+            if (!user.leaderOrgUnitIds().isEmpty()) {
+                where.append(" OR c.org_unit_id IN (:leaderOrgUnitIds)");
+                params.put("leaderOrgUnitIds", user.leaderOrgUnitIds());
+            }
+            if (!user.leaderAreaIds().isEmpty()) {
+                where.append(" OR t.area_id IN (:leaderAreaIds)");
+                params.put("leaderAreaIds", user.leaderAreaIds());
+                if (user.orgUnitId() != null) {
+                    where.append(" OR c.org_unit_id = :leaderOwnOrgUnitId");     // 16번: 같은 조직 다른 영역은 보기만
+                    params.put("leaderOwnOrgUnitId", user.orgUnitId());
+                }
+            }
+            where.append(")");
+        }
+        return search(user, null, where, params, filter);
+    }
+
+    private PageResponse<TaskResponse> search(CurrentUser user, LocalDate date, StringBuilder where, Map<String, Object> params,
                                               Filter f) {
         if (f.page() < 1) {
             throw invalid("page 는 1 이상이어야 합니다.");
@@ -156,7 +224,7 @@ public class TaskSearchService {
                         + " LIMIT :limit OFFSET :offset")
                 .params(params).param("limit", f.size()).param("offset", (long) (f.page() - 1) * f.size())
                 .query(TaskSearchService::row).list();
-        return new PageResponse<>(toResponses(page), f.page(), f.size(), total);
+        return new PageResponse<>(toResponses(user, page), f.page(), f.size(), total);
     }
 
     /** 할 일 한 줄과 화면 상태. 조건(WHERE ...)은 뒤에 이어 붙인다 */
@@ -166,6 +234,7 @@ public class TaskSearchService {
                    t.base_date, t.offset_days, t.calculated_date, t.due_date, t.shift_reason,
                    t.requires_leader_check, t.status = 'DONE' AS done, t.reviewed_at IS NOT NULL AS reviewed,
                    t.needs_attention, tt.base_date_type = 'ALWAYS' AS always,
+                   c.org_unit_id, COALESCE(o.is_public, false) AS public_org,
                    CASE WHEN tt.base_date_type = 'ALWAYS' THEN 'ALWAYS'
                         WHEN t.status = 'DONE' AND t.requires_leader_check AND t.reviewed_at IS NULL THEN 'AWAITING_REVIEW'
                         WHEN t.status = 'DONE' THEN 'DONE'
@@ -185,7 +254,8 @@ public class TaskSearchService {
                        String templateKey, String name, String stage, String area, Long areaId, int cycleNo,
                        LocalDate baseDate, Integer offsetDays, LocalDate rawDate, LocalDate dueDate,
                        String shiftReason, boolean reviewRequired, boolean done, boolean reviewed,
-                       boolean needsAttention, TaskDisplayStatus status) {
+                       boolean needsAttention, boolean always, Long orgUnitId, boolean publicOrg,
+                       TaskDisplayStatus status) {
     }
 
     private static Row row(ResultSet rs, int n) throws SQLException {
@@ -196,11 +266,24 @@ public class TaskSearchService {
                 rs.getObject("base_date", LocalDate.class), rs.getObject("offset_days", Integer.class),
                 rs.getObject("calculated_date", LocalDate.class), rs.getObject("due_date", LocalDate.class),
                 rs.getString("shift_reason"), rs.getBoolean("requires_leader_check"), rs.getBoolean("done"),
-                rs.getBoolean("reviewed"), rs.getBoolean("needs_attention"),
+                rs.getBoolean("reviewed"), rs.getBoolean("needs_attention"), rs.getBoolean("always"),
+                rs.getObject("org_unit_id", Long.class), rs.getBoolean("public_org"),
                 TaskDisplayStatus.valueOf(rs.getString("display_status")));
     }
 
-    private List<TaskResponse> toResponses(List<Row> rows) {
+    /**
+     * 지금 리더 확인을 할 수 있는지 (상세 permissions.canConfirm 과 같은 판정).
+     * 영역 리더가 「보기만」 하는 같은 조직 다른 영역 할 일은 확인 대기여도 false (16번)
+     */
+    private static boolean canReview(CurrentUser user, Row r) {
+        Access access = TaskScopePolicy.access(user,
+                new TaskScopePolicy.TaskLocation(r.orgUnitId(), r.publicOrg(), r.areaId(), false));   // 담당 여부는 확인 권한과 무관
+        TaskFacts facts = new TaskFacts(r.done() ? TaskStatus.DONE : TaskStatus.TODO, r.always(), r.reviewRequired(),
+                r.reviewed(), null, null);
+        return TaskActionPolicy.canConfirm(access, facts);
+    }
+
+    private List<TaskResponse> toResponses(CurrentUser user, List<Row> rows) {
         Map<Long, List<String>> tags = templates.findAllById(rows.stream().map(Row::templateId).distinct().toList())
                 .stream().collect(Collectors.toMap(TaskTemplate::getId,
                         t -> t.getTags() == null ? List.of() : List.copyOf(t.getTags())));
@@ -208,7 +291,7 @@ public class TaskSearchService {
         return rows.stream().map(r -> new TaskResponse(r.id(), r.courseId(), r.courseKey(), r.courseName(),
                 r.templateKey(), r.name(), r.stage(), r.area(), tags.getOrDefault(r.templateId(), List.of()),
                 r.cycleNo(), r.baseDate(), r.offsetDays(), r.rawDate(), r.dueDate(), r.shiftReason(), r.status(),
-                r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(),
+                r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(), canReview(user, r),
                 assignees.of(r.courseId(), r.areaId()))).toList();
     }
 

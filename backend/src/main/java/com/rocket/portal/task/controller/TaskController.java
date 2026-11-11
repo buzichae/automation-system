@@ -57,6 +57,26 @@ public class TaskController {
                 new TaskSearchService.Filter(business, status, courseId, stage, from, to, done, q, page, size, sort)));
     }
 
+    /** 할 일 목록 (리더·관리자). 리더 확인 대기는 scope=leader&status=AWAITING_REVIEW */
+    @GetMapping
+    public ResponseEntity<PageResponse<TaskResponse>> list(
+            @AuthenticationPrincipal CurrentUser user,
+            @RequestParam(required = false) String scope,
+            @RequestParam(required = false) String business,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) Long courseId,
+            @RequestParam(required = false) String stage,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(required = false) Boolean done,
+            @RequestParam(required = false) String q,
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "dueDate,asc") String sort) {
+        return ResponseEntity.ok(taskSearchService.list(user, scope,
+                new TaskSearchService.Filter(business, status, courseId, stage, from, to, done, q, page, size, sort)));
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<TaskDetailResponse> detail(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         return ResponseEntity.ok(taskQueryService.detail(user, id));

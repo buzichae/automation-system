@@ -128,3 +128,13 @@ GET {{baseUrl}}/api/tasks/my?scope=all&status=OVERDUE,DUE_SOON&sort=dueDate,asc&
 
 ### 16. 내 할 일을 다른 날짜 기준 상태로 → date 기준으로 OVERDUE·DUE_SOON 등을 다시 계산
 GET {{baseUrl}}/api/tasks/my?date=2026-11-20&done=false
+
+
+### 17. 할 일 목록 (리더로 로그인한 뒤) → 내 리더 범위 (자기 조직 과정 + 모든 조직의 자기 영역 + 폐쇄된 조직)
+GET {{baseUrl}}/api/tasks?scope=leader
+
+### 18. 리더 확인 대기 목록 → 각 줄 canReview 가 false 면 보기만 (영역 리더의 같은 조직 다른 영역, 16번)
+GET {{baseUrl}}/api/tasks?scope=leader&status=AWAITING_REVIEW
+
+### 19. 전체 할 일 (관리자만, 리더는 403 FORBIDDEN)
+GET {{baseUrl}}/api/tasks?scope=all&done=false&sort=dueDate,asc

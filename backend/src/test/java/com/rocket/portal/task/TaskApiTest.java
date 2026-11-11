@@ -37,7 +37,10 @@ import java.util.concurrent.TimeUnit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.oneOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -866,6 +869,95 @@ class TaskApiTest {
         @DisplayName("로그인하지 않으면 401")
         void requiresLogin() throws Exception {
             mvc.perform(get("/api/tasks/my")).andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    @DisplayName("할 일 목록 GET /api/tasks (리더·관리자, 10·16·17번)")
+    class LeaderList {
+
+        private ResultActions list(String as, String... params) throws Exception {
+            var request = get("/api/tasks").cookie(loginAs(as));
+            for (int i = 0; i < params.length; i += 2) {
+                request.param(params[i], params[i + 1]);
+            }
+            return mvc.perform(request);
+        }
+
+        @Test
+        @DisplayName("조직 단위 리더: 자기 조직 과정 + 폐쇄된 조직 과정")
+        void orgLeader() throws Exception {
+            list(ORG_LEADER, "scope", "leader")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(8))
+                    .andExpect(jsonPath("$.items[*].courseKey", everyItem(is(oneOf("C-1", "C-CLOSED")))));
+            list(OTHER_ORG_LEADER, "scope", "leader")
+                    .andExpect(jsonPath("$.total").value(8))
+                    .andExpect(jsonPath("$.items[*].courseKey", everyItem(is(oneOf("C-ORG2", "C-CLOSED")))));
+        }
+
+        @Test
+        @DisplayName("영역 리더: 모든 조직의 자기 영역 + 같은 조직의 다른 영역(보기만) + 폐쇄된 조직")
+        void areaLeader() throws Exception {
+            list(OTHER_AREA_LEADER, "scope", "leader", "courseId", String.valueOf(COURSE_1))
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T2")));
+            list(OTHER_AREA_LEADER, "scope", "leader", "courseId", String.valueOf(COURSE_ORG2))
+                    .andExpect(jsonPath("$.total").value(4));                       // 내 소속 조직: 다른 영역도 보기만
+            list(OTHER_AREA_LEADER, "scope", "leader", "courseId", String.valueOf(COURSE_CLOSED))
+                    .andExpect(jsonPath("$.total").value(4));
+            list(OTHER_AREA_LEADER, "scope", "leader").andExpect(jsonPath("$.total").value(9));
+        }
+
+        @Test
+        @DisplayName("관리자: leader·all 모두 전체")
+        void admin() throws Exception {
+            list(ADMIN, "scope", "all").andExpect(jsonPath("$.total").value(12));
+            list(ADMIN, "scope", "leader").andExpect(jsonPath("$.total").value(12));
+        }
+
+        @Test
+        @DisplayName("리더 확인 대기: scope=leader&status=AWAITING_REVIEW")
+        void awaitingReview() throws Exception {
+            completedByUser01(taskId(COURSE_1, T_REVIEW));
+            list(ORG_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T1")))
+                    .andExpect(jsonPath("$.items[0].isDone").value(true));
+            list(OTHER_AREA_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")
+                    .andExpect(jsonPath("$.total").value(0));
+        }
+
+        @Test
+        @DisplayName("canReview: 확인 대기 중 확인 권한이 있는 건만 true. 영역 리더가 보기만 하는 건은 false (16번)")
+        void canReview() throws Exception {
+            action(ADMIN, taskId(COURSE_ORG2, T_REVIEW), "complete", null).andExpect(status().isOk());
+            list(OTHER_ORG_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")
+                    .andExpect(jsonPath("$.items[*].courseKey", contains("C-ORG2")))
+                    .andExpect(jsonPath("$.items[0].canReview").value(true));
+            list(OTHER_AREA_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")      // 조직 2 의 영역 1 → 보기만
+                    .andExpect(jsonPath("$.items[*].courseKey", contains("C-ORG2")))
+                    .andExpect(jsonPath("$.items[0].canReview").value(false));
+            list(ADMIN, "scope", "all", "status", "AWAITING_REVIEW")
+                    .andExpect(jsonPath("$.items[0].canReview").value(true));
+            list(OTHER_ORG_LEADER, "scope", "leader", "done", "false")                  // 미완료는 확인 대상 아님
+                    .andExpect(jsonPath("$.items[*].canReview", everyItem(is(false))));
+
+            completedByUser01(taskId(COURSE_1, T_REVIEW));
+            mvc.perform(get("/api/tasks/my").cookie(loginAs(USER01)).param("status", "AWAITING_REVIEW"))
+                    .andExpect(jsonPath("$.items[0].canReview").value(false));       // 담당자는 확인 불가
+        }
+
+        @Test
+        @DisplayName("담당자 403, 리더의 scope=all 403, scope 없거나 잘못되면 400")
+        void forbidden() throws Exception {
+            list(USER01, "scope", "leader")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                    .andExpect(jsonPath("$.error.message").value("해당 범위를 조회할 권한이 없습니다."));
+            list(ORG_LEADER, "scope", "all")
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+            list(ORG_LEADER).andExpect(status().isBadRequest());
+            list(ORG_LEADER, "scope", "mine").andExpect(status().isBadRequest());
         }
     }
 
