@@ -1,13 +1,14 @@
 import { api } from '@/lib/api/client';
 import { toQueryString } from '@/lib/api/query-string';
-import type { Paged, Task, TaskDetail, TaskStage, TaskStatus } from '@/types/api';
+import type { Paged, Task, TaskDetail, TaskStatus } from '@/types/api';
 
 /** 내 할 일·리더 할 일 목록이 함께 쓰는 필터 */
 export type TaskFilters = {
   business?: string;
   status?: TaskStatus[];
   courseId?: number;
-  stage?: TaskStage;
+  /** 업무 단계 이름 (서버 문자열 그대로) */
+  stage?: string;
   /** 마감일 범위 YYYY-MM-DD */
   from?: string;
   to?: string;

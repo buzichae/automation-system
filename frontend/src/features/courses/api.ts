@@ -1,6 +1,6 @@
 import { api } from '@/lib/api/client';
 import { toQueryString } from '@/lib/api/query-string';
-import type { Course, CourseStatus, Paged, Person, Task, TaskStage, TaskStatus } from '@/types/api';
+import type { Course, CourseStatus, Paged, Person, Task, TaskStatus } from '@/types/api';
 
 export type CoursesQuery = {
   business?: string;
@@ -16,7 +16,8 @@ export type CoursesQuery = {
 };
 
 export type CourseTasksQuery = {
-  stage?: TaskStage;
+  /** 업무 단계 이름 (서버 문자열 그대로) */
+  stage?: string;
   status?: TaskStatus[];
   page?: number;
   /** 기본 100. 단계별 묶음은 프론트가 한다 */
@@ -30,7 +31,8 @@ export type CourseChangeQuery = { page?: number; size?: number };
 export type CourseChange = {
   id: number;
   at: string;
-  actor: Person;
+  /** 바꾼 사람. CSV 가져오기는 적용한 관리자, 기록에 사람이 없으면 null */
+  actor: Person | null;
   changes: { field: string; before: string | null; after: string | null }[];
   /** 마감을 다시 계산한 미완료 할 일 수 */
   recalculatedTasks: number;

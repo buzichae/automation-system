@@ -37,10 +37,8 @@ export type Area = {
 /** 할 일 상태. AWAITING_REVIEW를 상태로 둘지는 질의응답 21번 기준 확인 필요 */
 export type TaskStatus = "OVERDUE" | "DUE_SOON" | "DUE_WEEK" | "PLANNED" | "AWAITING_REVIEW" | "DONE" | "ALWAYS";
 
-/** 업무 단계. 상시 업무는 stage가 "상시" */
-export type TaskStage = "준비" | "진행" | "종료" | "사후" | "상시";
-
-export type Person = { email: string; name: string };
+/** 할 일의 담당자·처리자. 시스템에 없는 이메일이면 name이 null */
+export type Person = { email: string; name: string | null };
 
 /** 할 일 (목록 한 줄). 상시 업무는 dueDate·rawDate가 null */
 export type Task = {
@@ -50,13 +48,15 @@ export type Task = {
   courseName: string;
   templateKey: string;
   name: string;
-  stage: TaskStage;
+  /** 업무 단계 이름 (서버가 주는 문자열 그대로. 상시 업무는 "상시") */
+  stage: string;
   area: string;
   tags: string[];
   /** 월 주기 회차(1~), 그 외 0 */
   cycleNo: number;
-  baseDate: string;
-  offsetDays: number;
+  /** 기준일. 서버가 null을 줄 수 있다 */
+  baseDate: string | null;
+  offsetDays: number | null;
   /** 계산일(원래 날짜) */
   rawDate: string | null;
   /** 마감일(영업일). 상시는 null */
@@ -73,11 +73,11 @@ export type Task = {
   /** 담당자가 없는 영역이면 [] */
   assignees: Person[];
   /**
-   * 이 줄을 리더 확인할 수 있는지. 확인 대기 목록에는 영역 리더가 보기만 하는 할 일(같은 조직의 다른 영역)도
-   * 나오며 그 줄은 false — 확인 버튼과 일괄 확인 체크박스를 끈다(눌러도 서버가 403, 일괄 확인에서는 그 건만 failed).
-   * 어떤 목록 응답에 오는지 확인 전이라 선택 필드로 둔다.
+   * 지금 리더 확인을 할 수 있는지(상세 `permissions.canConfirm`과 같은 이름·판정). 확인 대기 목록에는 영역 리더가
+   * 보기만 하는 할 일(같은 조직의 다른 영역)도 나오며 그 줄은 false — 확인 버튼과 일괄 확인 체크박스를 끈다
+   * (눌러도 서버가 403, 일괄 확인에서는 그 건만 failed). 리더·관리자 역할이 없으면 항상 false.
    */
-  canReview?: boolean;
+  canConfirm: boolean;
 };
 
 export type TaskLogAction = "COMPLETE" | "CANCEL" | "REVIEW" | "REVIEW_CANCEL" | "MEMO";
@@ -102,7 +102,8 @@ export type TaskPermissions = {
   canMemo: boolean;
 };
 
-export type TaskDetail = Task & {
+/** 상세·완료·취소·확인·메모 응답. 버튼 표시는 목록의 canConfirm 대신 `permissions`를 쓴다 */
+export type TaskDetail = Omit<Task, "canConfirm"> & {
   performer: string | null;
   system: string | null;
   linkedDocument: { id: number; title: string } | null;
