@@ -10,7 +10,7 @@
 
 ## 실행 및 사용 방법
 
-현재는 DB만 실행합니다. 백엔드와 NLP 연결은 이후 추가합니다.
+기본 Compose에서 DB만 별도로 실행하려면 아래 순서를 따릅니다.
 
 1. 저장소 최상위에서 `.env.example`을 `.env`로 복사합니다.
 2. `.env`의 `DB_PASSWORD`를 로컬 개발용 비밀번호로 바꿉니다. 실제 값은 저장소에 올리지 않습니다.
@@ -42,6 +42,33 @@ DB 계정 변수는 빈 데이터 폴더로 처음 실행할 때 적용됩니다
 pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 테이블 생성은 백엔드의 Flyway 마이그레이션에서 처리합니다. 벡터 차원도 NLP 담당자와 합의한 뒤 마이그레이션에 반영합니다.
 
 실제 Mac 실행, 장비 부팅 후 자동 기동, 백업·복구는 아직 검증하지 않았습니다.
+
+## Spring 로컬 검증
+
+Spring과 빈 PostgreSQL을 검증할 때는 `infra/compose.spring-local.yaml`을 사용합니다. Compose 프로젝트와 DB 볼륨을 따로 만들고, Spring만 호스트의 루프백 포트(기본 8081)에 엽니다. 저장소 루트에서 `infra/spring-local.env.example`을 `.env.spring-local`로 복사하고 로컬 검증용 비밀번호 두 개를 설정합니다.
+
+| 환경변수 | 용도 | 기본값 | 필수 여부 |
+| --- | --- | --- | --- |
+| SPRING_LOCAL_DB_PASSWORD | 격리 DB 비밀번호 | 없음 | 필수 |
+| SPRING_LOCAL_LOGIN_PASSWORD | 시험용 로그인 공통 비밀번호 | 없음 | 필수 |
+| SPRING_LOCAL_PORT | Spring 루프백 접속 포트 | 8081 | 선택 |
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml up -d --build --wait
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml ps
+```
+
+새 볼륨에서는 Spring 시작 시 Flyway가 스키마를 적용합니다. 예시 데이터는 아래 명령으로 빈 업무 데이터에 명시적으로 넣습니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml run --rm spring --seed
+```
+
+기본 주소는 `http://127.0.0.1:8081/portal`입니다. 세션 없이 `GET /api/me`를 호출하면 401을 반환하면서 CSRF 쿠키를 발급합니다. 이어서 `POST /api/auth/login`에 예시 계정 `user01@example.com`과 설정한 시험용 비밀번호를 보내고, CSRF 쿠키 값을 `X-XSRF-TOKEN` 헤더로 전달합니다. 같은 세션으로 `GET /api/tasks/my`를 호출해 목록을 확인할 수 있습니다.
+
+2026-11-12 Windows Docker Desktop 검증에서 새 볼륨에 Flyway V1·V2가 적용됐고, 시드 실행 전 사용자와 할 일은 각각 0건이었습니다. 별도 시드 실행 후 시험용 로그인과 내 할 일 조회가 200을 반환했고, 예시 담당자의 할 일 34건을 확인했습니다. 로그아웃 후 같은 조회는 401을 반환했습니다.
+
+종료는 같은 `--env-file`과 `-f` 옵션으로 `docker compose down`을 실행합니다. DB 데이터는 이 프로젝트 전용 볼륨에 남습니다.
 
 ## CI
 
