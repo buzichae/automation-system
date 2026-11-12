@@ -17,10 +17,6 @@ export type SystemSettings = {
   alertSendTime: string;
   /** 임박 기준 영업일 수 */
   dueSoonBusinessDays: number;
-  /** 물어보기 확신 기준값 (0~1) */
-  askConfidenceThreshold: number;
-  /** 물어보기 후보 수 */
-  askCandidates: number;
   timezone: string;
   /** 질문 기록 보관 일수. null이면 삭제하지 않는다 */
   questionLogRetentionDays: number | null;
@@ -28,19 +24,15 @@ export type SystemSettings = {
 
 /** 바뀐 필드만 보낸다. 읽기 전용 항목을 보내면 400 */
 export type SettingsPatch = Partial<
-  Pick<
-    SystemSettings,
-    | 'allowedDomains'
-    | 'alertSendTime'
-    | 'dueSoonBusinessDays'
-    | 'askConfidenceThreshold'
-    | 'askCandidates'
-    | 'questionLogRetentionDays'
-  >
+  Pick<SystemSettings, 'allowedDomains' | 'alertSendTime' | 'dueSoonBusinessDays' | 'questionLogRetentionDays'>
 >;
 
-/** 내보내기·가져오기 종류: 템플릿 · 목록(사업·영역·조직 단위) · 설정 · 의도 · Q&A */
-export type TransferKind = 'templates' | 'lists' | 'settings' | 'intents' | 'qa';
+/**
+ * 내보내기·가져오기 종류: 템플릿 · 목록(사업·영역·조직 단위) · 설정.
+ * 의도·Q&A는 NLP 서비스가 원본이라 제외한다(API 명세 v4).
+ * 물어보기 기준값(확신 기준값·후보 수)도 NLP 설정으로 옮겨져 `PATCH /admin/ask-settings`(물어보기 연동)로 바꾼다.
+ */
+export type TransferKind = 'templates' | 'lists' | 'settings';
 
 /** 설정 가져오기 미리보기. 저장하지 않으며, 적용은 과정 가져오기와 같은 `useApplyImport`(jobId)를 쓴다 */
 export type SettingsImportPreview = {
