@@ -8,8 +8,8 @@ export type ImportRowKind = 'ADD' | 'CHANGE' | 'SAME' | 'MISSING' | 'ERROR';
 export type ImportIssue = { code: string; message: string };
 
 export type ImportRow = {
-  /** CSV 줄 번호 */
-  line: number;
+  /** 데이터 줄 순번(머리글 다음 줄이 1). 「이번 파일에 없음」은 파일에 줄이 없어 null */
+  line: number | null;
   externalKey: string;
   name: string;
   kind: ImportRowKind;
@@ -35,7 +35,7 @@ export type ImportJob = {
   fileName: string;
   actor: Person;
   at: string;
-  status: 'PREVIEW' | 'APPLIED';
+  status: 'PREVIEW' | 'APPLIED' | 'CANCELED';
   counts: ImportCounts;
 };
 

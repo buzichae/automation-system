@@ -22,7 +22,7 @@ export type FeedItem = {
 
 export type LeaderHome = {
   /** 내 리더 범위 (조직 단위·영역, 여러 개면 합침) */
-  scopes: { scopeType: ScopeType; scopeValue: string }[];
+  scopes: { scopeType: ScopeType; scopeValue: string | null }[];
   /** 전체 공개(폐쇄된) 조직 단위 이름 */
   publicOrgUnits: string[];
   /** 확인 대기 건수 */
@@ -35,7 +35,12 @@ export type LeaderHome = {
   feed: FeedItem[];
 };
 
-export type LeaderFeedQuery = { page?: number; size?: number };
+export type LeaderFeedQuery = {
+  /** 사업 이름. 없으면 전체 사업 (리더 홈과 맞추려고 서버가 더한 선택 파라미터) */
+  business?: string;
+  page?: number;
+  size?: number;
+};
 
 /** 리더·관리자용 할 일 목록. 확인 대기 목록은 scope=leader, status=AWAITING_REVIEW */
 export function getLeaderTasks(query: LeaderTasksQuery) {
