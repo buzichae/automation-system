@@ -1,5 +1,4 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminCoursesKeys } from '@/features/admin/courses';
 import { tasksKeys } from '@/features/tasks';
 import { applyImport, downloadCourseImportTemplate, getImports, previewCourseImport } from './api';
 import type { ImportsQuery } from './api';
@@ -27,15 +26,19 @@ export function usePreviewCourseImport() {
   });
 }
 
-/** 적용하면 과정이 추가·변경되고 미완료 할 일이 다시 계산되므로 관련 쿼리를 모두 다시 불러온다 */
+/**
+ * 적용은 과정 가져오기와 설정 가져오기(템플릿·목록·설정·의도·Q&A)가 함께 쓴다. 과정이 추가·변경되고 미완료 할 일이
+ * 다시 계산될 뿐 아니라 설정·기준 정보·템플릿도 바뀔 수 있어서, 관리용 쿼리(['admin', …])와 기준 정보('master'),
+ * 할 일 관련 쿼리를 모두 다시 불러온다. 설정(system)이 이 기능을 가져오므로 서로 순환하지 않게 접두사로 무효화한다.
+ */
 export function useApplyImport() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: applyImport,
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: importsKeys.all }),
-        queryClient.invalidateQueries({ queryKey: adminCoursesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: ['admin'] }),
+        queryClient.invalidateQueries({ queryKey: ['master'] }),
         queryClient.invalidateQueries({ queryKey: tasksKeys.all }),
       ]),
   });

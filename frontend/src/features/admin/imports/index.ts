@@ -1,4 +1,5 @@
 export { useApplyImport, useDownloadImportTemplate, useImports, usePreviewCourseImport } from './hooks';
+export { importsKeys } from './keys';
 export type {
   ImportApplied,
   ImportCounts,
