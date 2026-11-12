@@ -43,15 +43,16 @@ pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 
 
 실제 Mac 실행, 장비 부팅 후 자동 기동, 백업·복구는 아직 검증하지 않았습니다.
 
-## Spring 로컬 검증
+## Spring 로컬 포털 검증
 
-Spring과 빈 PostgreSQL을 검증할 때는 `infra/compose.spring-local.yaml`을 사용합니다. Compose 프로젝트와 DB 볼륨을 따로 만들고, Spring만 호스트의 루프백 포트(기본 8081)에 엽니다. 저장소 루트에서 `infra/spring-local.env.example`을 `.env.spring-local`로 복사하고 로컬 검증용 비밀번호 두 개를 설정합니다.
+`infra/compose.spring-local.yaml`은 프론트엔드, Spring, PostgreSQL을 별도 프로젝트로 실행합니다. 프론트엔드는 Vite 개발 서버로 실행하고, 브라우저의 `/portal/api` 요청을 Compose 내부의 Spring에 전달합니다. 저장소 루트에서 `infra/spring-local.env.example`을 `.env.spring-local`로 복사하고 로컬 검증용 비밀번호 두 개를 설정합니다.
 
 | 환경변수 | 용도 | 기본값 | 필수 여부 |
 | --- | --- | --- | --- |
 | SPRING_LOCAL_DB_PASSWORD | 격리 DB 비밀번호 | 없음 | 필수 |
 | SPRING_LOCAL_LOGIN_PASSWORD | 시험용 로그인 공통 비밀번호 | 없음 | 필수 |
-| SPRING_LOCAL_PORT | Spring 루프백 접속 포트 | 8081 | 선택 |
+| SPRING_LOCAL_PORT | Spring API 직접 확인용 루프백 포트 | 8081 | 선택 |
+| SPRING_LOCAL_FRONTEND_PORT | 브라우저 접속용 루프백 포트 | 3000 | 선택 |
 
 ```sh
 docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml up -d --build --wait
@@ -64,9 +65,11 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml p
 docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml run --rm spring --seed
 ```
 
-기본 주소는 `http://127.0.0.1:8081/portal`입니다. 세션 없이 `GET /api/me`를 호출하면 401을 반환하면서 CSRF 쿠키를 발급합니다. 이어서 `POST /api/auth/login`에 예시 계정 `user01@example.com`과 설정한 시험용 비밀번호를 보내고, CSRF 쿠키 값을 `X-XSRF-TOKEN` 헤더로 전달합니다. 같은 세션으로 `GET /api/tasks/my`를 호출해 목록을 확인할 수 있습니다.
+브라우저에서 `http://127.0.0.1:3000/portal/login`을 열고 예시 계정 `user01@example.com`과 `SPRING_LOCAL_LOGIN_PASSWORD`에 설정한 값으로 로그인합니다. Spring API를 직접 확인할 때는 `http://127.0.0.1:8081/portal`을 사용합니다. 세션 없이 `GET /api/me`를 호출하면 401과 CSRF 쿠키를 반환합니다. `POST /api/auth/login`에는 이메일·비밀번호와 CSRF 쿠키 값을 담은 `X-XSRF-TOKEN` 헤더를 전달합니다. 같은 세션으로 `GET /api/tasks/my`를 호출해 목록을 확인할 수 있습니다.
 
 2026-11-12 Windows Docker Desktop 검증에서 새 볼륨에 Flyway V1·V2가 적용됐고, 시드 실행 전 사용자와 할 일은 각각 0건이었습니다. 별도 시드 실행 후 시험용 로그인과 내 할 일 조회가 200을 반환했고, 예시 담당자의 할 일 34건을 확인했습니다. 로그아웃 후 같은 조회는 401을 반환했습니다.
+
+프론트엔드를 추가한 뒤에는 별도 빈 볼륨에서 세 서비스의 헬스체크를 확인했습니다. 시드 실행 후 브라우저에서 로그인하고 새로고침해 세션이 유지되는 것을 확인했습니다. 같은 브라우저 세션에서 프론트엔드의 API 호출로 할 일 34건을 조회했습니다.
 
 종료는 같은 `--env-file`과 `-f` 옵션으로 `docker compose down`을 실행합니다. DB 데이터는 이 프로젝트 전용 볼륨에 남습니다.
 
