@@ -1,5 +1,6 @@
 package com.rocket.portal.master;
 
+import com.rocket.portal.common.time.ClockConfig;
 import com.rocket.portal.seed.SeedResetService;
 import com.rocket.portal.support.TestcontainersConfiguration;
 import jakarta.servlet.http.Cookie;
@@ -14,6 +15,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,7 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** 기준 정보 목록 GET /api/areas, GET /api/org-units (01-auth.md) */
+/** 기준 정보 목록 GET /api/areas, /api/org-units, /api/businesses, /api/holidays (01-auth.md) */
 @SpringBootTest(properties = {
         "auth.mode=test",
         "auth.test-password=" + MasterApiTest.PASSWORD
@@ -60,7 +62,15 @@ class MasterApiTest {
                     ('사업 3', 3, false);
                 INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('user01@example.com', '담당자 1', 'ACTIVE', 2);
                 INSERT INTO user_role (user_id, role) VALUES (1, 'ASSIGNEE');
+                INSERT INTO holiday (holiday_date, name, source) VALUES
+                    ('2041-01-01', '공휴일 2', 'API'),
+                    ('2040-12-25', '공휴일 1', 'API'),
+                    ('2041-04-02', '회사 휴무일 1', 'MANUAL'),
+                    ('2042-01-01', '공휴일 3', 'API');
                 """).update();
+        // 올해(KST) 기본값 확인용
+        jdbc.sql("INSERT INTO holiday (holiday_date, name, source) VALUES (:d, '올해 휴무일', 'MANUAL')")
+                .param("d", LocalDate.of(LocalDate.now(ClockConfig.KST).getYear(), 6, 15)).update();
     }
 
     private Cookie login() throws Exception {
@@ -116,10 +126,39 @@ class MasterApiTest {
     }
 
     @Test
+    @DisplayName("공휴일 목록: 그해 것만 날짜순, 출처(API·MANUAL) 포함")
+    void holidays() throws Exception {
+        mvc.perform(get("/api/holidays").param("year", "2041").cookie(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andExpect(jsonPath("$.items[0].id").isNumber())
+                .andExpect(jsonPath("$.items[0].date").value("2041-01-01"))
+                .andExpect(jsonPath("$.items[0].name").value("공휴일 2"))
+                .andExpect(jsonPath("$.items[0].source").value("API"))
+                .andExpect(jsonPath("$.items[1].date").value("2041-04-02"))
+                .andExpect(jsonPath("$.items[1].source").value("MANUAL"));
+    }
+
+    @Test
+    @DisplayName("공휴일 목록: year 없으면 올해(KST), 범위 밖·숫자 아니면 400")
+    void holidaysYear() throws Exception {
+        Cookie session = login();
+        mvc.perform(get("/api/holidays").cookie(session))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[?(@.name == '올해 휴무일')]").isNotEmpty());
+        mvc.perform(get("/api/holidays").param("year", "1999").cookie(session))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+        mvc.perform(get("/api/holidays").param("year", "abc").cookie(session))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     @DisplayName("로그인하지 않으면 401")
     void requiresLogin() throws Exception {
         mvc.perform(get("/api/areas")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/org-units")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/businesses")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/holidays")).andExpect(status().isUnauthorized());
     }
 }
