@@ -30,6 +30,12 @@ GET {{baseUrl}}/api/businesses
 > save-xsrf.js
 
 
+### 2-2. 공휴일·휴무일 목록 (마감 계산에 쓰는 쉬는 날) → 200, 날짜순. year 없으면 올해
+GET {{baseUrl}}/api/holidays?year=2026
+
+> save-xsrf.js
+
+
 ### 3. 사업 1 템플릿 목록 → 200, 화면 순서대로
 GET {{baseUrl}}/api/admin/templates?business=사업 1
 
