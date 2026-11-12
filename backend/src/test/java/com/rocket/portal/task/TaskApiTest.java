@@ -927,23 +927,23 @@ class TaskApiTest {
         }
 
         @Test
-        @DisplayName("canReview: 확인 대기 중 확인 권한이 있는 건만 true. 영역 리더가 보기만 하는 건은 false (16번)")
-        void canReview() throws Exception {
+        @DisplayName("canConfirm: 확인 대기 중 확인 권한이 있는 건만 true. 영역 리더가 보기만 하는 건은 false (16번)")
+        void canConfirm() throws Exception {
             action(ADMIN, taskId(COURSE_ORG2, T_REVIEW), "complete", null).andExpect(status().isOk());
             list(OTHER_ORG_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")
                     .andExpect(jsonPath("$.items[*].courseKey", contains("C-ORG2")))
-                    .andExpect(jsonPath("$.items[0].canReview").value(true));
+                    .andExpect(jsonPath("$.items[0].canConfirm").value(true));
             list(OTHER_AREA_LEADER, "scope", "leader", "status", "AWAITING_REVIEW")      // 조직 2 의 영역 1 → 보기만
                     .andExpect(jsonPath("$.items[*].courseKey", contains("C-ORG2")))
-                    .andExpect(jsonPath("$.items[0].canReview").value(false));
+                    .andExpect(jsonPath("$.items[0].canConfirm").value(false));
             list(ADMIN, "scope", "all", "status", "AWAITING_REVIEW")
-                    .andExpect(jsonPath("$.items[0].canReview").value(true));
+                    .andExpect(jsonPath("$.items[0].canConfirm").value(true));
             list(OTHER_ORG_LEADER, "scope", "leader", "done", "false")                  // 미완료는 확인 대상 아님
-                    .andExpect(jsonPath("$.items[*].canReview", everyItem(is(false))));
+                    .andExpect(jsonPath("$.items[*].canConfirm", everyItem(is(false))));
 
             completedByUser01(taskId(COURSE_1, T_REVIEW));
             mvc.perform(get("/api/tasks/my").cookie(loginAs(USER01)).param("status", "AWAITING_REVIEW"))
-                    .andExpect(jsonPath("$.items[0].canReview").value(false));       // 담당자는 확인 불가
+                    .andExpect(jsonPath("$.items[0].canConfirm").value(false));       // 담당자는 확인 불가
         }
 
         @Test
@@ -1100,7 +1100,7 @@ class TaskApiTest {
             home(ORG_LEADER)
                     .andExpect(jsonPath("$.awaitingReview").value(1))
                     .andExpect(jsonPath("$.overdueTrend[4].count").value(2))
-                    .andExpect(jsonPath("$.courseProgress[0].progress").value(33))        // 3건 중 1건, 내림
+                    .andExpect(jsonPath("$.courseProgress[0].progress").value(100))       // 마감 지난 1건 중 1건 (과정 목록과 같은 기준)
                     .andExpect(jsonPath("$.feed[0].action").value("COMPLETE"))
                     .andExpect(jsonPath("$.feed[0].at").value("2026-11-05T10:00:00+09:00"))
                     .andExpect(jsonPath("$.feed[0].actor.email").value(USER01))
@@ -1111,6 +1111,8 @@ class TaskApiTest {
                     .andExpect(jsonPath("$.feed[0].task.name").value("확인 필요 할 일"))
                     .andExpect(jsonPath("$.feed[0].task.courseName").value("과정 1"));
 
+            mvc.perform(get("/api/courses/1").cookie(loginAs(ORG_LEADER)))
+                    .andExpect(jsonPath("$.progress").value(100));                         // 과정 상세와 같은 값
             jdbc.sql("UPDATE task SET completed_at = '2026-11-01T01:00:00Z' WHERE id = :id").param("id", t1).update();
             home(ORG_LEADER).andExpect(jsonPath("$.overdueTrend[4].count").value(1));
         }
@@ -1151,6 +1153,129 @@ class TaskApiTest {
         void forbidden() throws Exception {
             home(USER01).andExpect(status().isForbidden()).andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
             feed(USER01).andExpect(status().isForbidden());
+        }
+    }
+
+    @Nested
+    @DisplayName("과정 조회 GET /api/courses, /{id}, /{id}/tasks, /{id}/changes (03-courses.md, 10·16·17번)")
+    class CourseRead {
+
+        private ResultActions call(String as, String path, String... params) throws Exception {
+            var request = get(path).cookie(loginAs(as));
+            for (int i = 0; i < params.length; i += 2) {
+                request.param(params[i], params[i + 1]);
+            }
+            return mvc.perform(request);
+        }
+
+        @Test
+        @DisplayName("과정 목록: 역할별 볼 수 있는 과정 (담당자에게 폐쇄된 조직 과정은 안 보임)")
+        void listScope() throws Exception {
+            call(USER01, "/api/courses", "sort", "id,asc")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].id", contains(1)));
+            call(ORG_LEADER, "/api/courses", "sort", "id,asc")
+                    .andExpect(jsonPath("$.items[*].id", contains(1, 2)));                // 내 조직 + 폐쇄된 조직
+            call(OTHER_AREA_LEADER, "/api/courses", "sort", "id,asc")
+                    .andExpect(jsonPath("$.items[*].id", contains(1, 2, 3)));             // 영역 2 할 일이 있는 과정 + 내 조직
+            call(OTHER_ORG_LEADER, "/api/courses", "sort", "id,asc")
+                    .andExpect(jsonPath("$.items[*].id", contains(2, 3)));
+            call(ADMIN, "/api/courses").andExpect(jsonPath("$.total").value(3));
+        }
+
+        @Test
+        @DisplayName("과정 목록 필터·검증, 보관된 과정은 빠짐")
+        void listFilters() throws Exception {
+            call(ADMIN, "/api/courses", "orgUnit", "조직 단위 2").andExpect(jsonPath("$.items[*].id", contains(3)));
+            call(ADMIN, "/api/courses", "q", "폐쇄").andExpect(jsonPath("$.items[*].id", contains(2)));
+            call(ADMIN, "/api/courses", "status", "ENDED").andExpect(jsonPath("$.total").value(0));
+            call(ADMIN, "/api/courses", "business", "없는 사업").andExpect(jsonPath("$.total").value(0));
+            call(ADMIN, "/api/courses", "sort", "name,asc")
+                    .andExpect(jsonPath("$.items[*].id", contains(1, 3, 2)));             // 과정 1 < 조직 2 과정 < 폐쇄 과정
+            call(ADMIN, "/api/courses").andExpect(jsonPath("$.items[*].id", contains(3, 2, 1)));  // 기본 startDate,desc
+            call(ADMIN, "/api/courses", "sort", "capacity,asc").andExpect(status().isBadRequest());
+            call(ADMIN, "/api/courses", "size", "101").andExpect(status().isBadRequest());
+            jdbc.sql("UPDATE course SET deleted_at = now() WHERE id = 1").update();
+            call(ADMIN, "/api/courses").andExpect(jsonPath("$.total").value(2));
+            call(ADMIN, "/api/courses/1").andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error.message").value("과정을 찾을 수 없습니다."));
+        }
+
+        @Test
+        @DisplayName("과정 상세: 정보·영역별 담당자")
+        void detail() throws Exception {
+            call(USER01, "/api/courses/1")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.externalKey").value("C-1"))
+                    .andExpect(jsonPath("$.business").value("사업 1"))
+                    .andExpect(jsonPath("$.orgUnit").value("조직 단위 1"))
+                    .andExpect(jsonPath("$.status").value("ONGOING"))
+                    .andExpect(jsonPath("$.assignees['영역 1'][0].email").value(USER01))
+                    .andExpect(jsonPath("$.assignees['영역 2'][0].email").value(USER02));
+            call(USER01, "/api/courses/999").andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("P01 조직 단위 1 리더가 조직 단위 2 과정의 요약·할 일 → 거부 (폐쇄된 조직이면 허용)")
+        void p01() throws Exception {
+            call(ORG_LEADER, "/api/courses/" + COURSE_ORG2)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"))
+                    .andExpect(jsonPath("$.error.message").value("담당 범위 밖의 과정입니다."));
+            call(ORG_LEADER, "/api/courses/" + COURSE_ORG2 + "/tasks").andExpect(status().isForbidden());
+            call(ORG_LEADER, "/api/courses/" + COURSE_ORG2 + "/changes").andExpect(status().isForbidden());
+            call(ORG_LEADER, "/api/courses/" + COURSE_CLOSED).andExpect(status().isOk());
+            call(ORG_LEADER, "/api/courses/" + COURSE_CLOSED + "/tasks").andExpect(jsonPath("$.total").value(4));
+        }
+
+        @Test
+        @DisplayName("17번: 담당자는 맡은 과정이라도 폐쇄된 조직이면 403")
+        void closedOrgForAssignee() throws Exception {
+            call(USER01, "/api/courses/" + COURSE_CLOSED).andExpect(status().isForbidden());
+            call(USER01, "/api/courses/" + COURSE_CLOSED + "/tasks").andExpect(status().isForbidden());
+        }
+
+        @Test
+        @DisplayName("과정별 할 일: 담당자는 내 영역(열람 허용이면 전체), 영역 리더는 다른 조직이면 자기 영역만")
+        void tasks() throws Exception {
+            call(USER01, "/api/courses/1/tasks")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.size").value(100))
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T1", "TN", "TA")));   // 영역 1 은 열람 N
+            call(USER02, "/api/courses/1/tasks").andExpect(jsonPath("$.total").value(4));        // 영역 2 는 열람 Y
+            call(OTHER_AREA_LEADER, "/api/courses/1/tasks")
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T2")));             // 다른 조직 → 영역 2 만
+            call(OTHER_AREA_LEADER, "/api/courses/3/tasks").andExpect(jsonPath("$.total").value(4)); // 내 조직 → 보기만 포함
+            call(USER01, "/api/courses/1/tasks", "stage", "상시")
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("TA")));
+            call(USER01, "/api/courses/1/tasks", "status", "OVERDUE")
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T1")));
+        }
+
+        @Test
+        @DisplayName("일정 변경 이력: 바뀐 값만, 바꾼 사람, 재계산·유지 건수, 최신순")
+        void changes() throws Exception {
+            jdbc.sql("""
+                    INSERT INTO course_schedule_history (course_id, old_start_date, old_end_date, new_start_date,
+                                                         new_end_date, source, kept_done_task_count,
+                                                         recalculated_task_count, changed_by, changed_at) VALUES
+                        (1, '2026-10-26', '2026-12-31', '2026-11-02', '2026-12-31', 'MANUAL', 0, 3, 1, '2026-11-01T01:00:00Z'),
+                        (1, '2026-11-02', '2026-12-31', '2026-11-02', '2027-01-15', 'IMPORT', 1, 2, NULL, '2026-11-05T01:00:00Z');
+                    """).update();
+            call(USER01, "/api/courses/1/changes")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.total").value(2))
+                    .andExpect(jsonPath("$.items[0].at").value("2026-11-05T10:00:00+09:00"))
+                    .andExpect(jsonPath("$.items[0].actor").value(nullValue()))
+                    .andExpect(jsonPath("$.items[0].changes[*].field", contains("endDate")))
+                    .andExpect(jsonPath("$.items[0].changes[0].before").value("2026-12-31"))
+                    .andExpect(jsonPath("$.items[0].changes[0].after").value("2027-01-15"))
+                    .andExpect(jsonPath("$.items[0].recalculatedTasks").value(2))
+                    .andExpect(jsonPath("$.items[0].keptDoneTasks").value(1))
+                    .andExpect(jsonPath("$.items[1].actor.email").value(ADMIN))
+                    .andExpect(jsonPath("$.items[1].changes[*].field", contains("startDate")));
+            call(USER01, "/api/courses/1/changes", "size", "1", "page", "2")
+                    .andExpect(jsonPath("$.items[0].recalculatedTasks").value(3));
         }
     }
 

@@ -24,7 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * <p>
  * 여기서는 권한 판정({@link TaskScopePolicy}) 단위로 확인한다. 「거부」는 볼 수 없음(NONE) 또는 확인 불가(VIEW 이하).
  * P01·P02 의 할 일·확인 API 테스트는 TaskApiTest.CommonSet (거부 = 403, CLAUDE.md 임시안).
- * TODO(과정 요약 API): P01 의 「요약」 API 가 생기면 같은 번호로 API 테스트를 더한다
+ * P01 의 「요약」(과정 상세 GET /api/courses/{id}) API 테스트는 TaskApiTest.CourseRead
  */
 class CommonSetPermissionTest {
 

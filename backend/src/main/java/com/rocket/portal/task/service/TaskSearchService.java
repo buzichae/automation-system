@@ -5,6 +5,7 @@ import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.common.response.PageResponse;
 import com.rocket.portal.common.sql.SqlLike;
 import com.rocket.portal.security.CurrentUser;
+import com.rocket.portal.security.ScopeSql;
 import com.rocket.portal.security.TaskActionPolicy;
 import com.rocket.portal.security.TaskActionPolicy.TaskFacts;
 import com.rocket.portal.security.TaskScopePolicy;
@@ -22,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -147,32 +147,28 @@ public class TaskSearchService {
         return search(user, null, where, params, filter);
     }
 
-    /** 없는 ID. IN 목록이 비면 SQL 이 깨지므로 늘 하나 넣어 둔다 */
-    private static final long NO_ID = -1L;
-
-    /**
-     * 리더 범위 조건 ({@link #BASE_SQL} 뒤에 붙임, 파라미터는 {@link #putLeaderScopeParams}).
-     * {@link com.rocket.portal.security.TaskScopePolicy} 에서 리더·관리자 역할로 볼 수 있는(VIEW 이상) 할 일과 같다:
-     * 관리자 전체 / 폐쇄된 조직 (10·15번) / 조직 단위 리더의 자기 조직 / 영역 리더의 모든 조직 자기 영역 /
-     * 영역 리더 소속 조직의 다른 영역은 보기만 (16번). 리더 홈도 같은 조건을 쓴다.
-     */
-    static final String LEADER_SCOPE_SQL = " " + """
-            AND (:isAdmin
-                 OR COALESCE(o.is_public, false)
-                 OR c.org_unit_id IN (:leaderOrgUnitIds)
-                 OR t.area_id IN (:leaderAreaIds)
-                 OR (:isAreaLeader AND c.org_unit_id = :leaderOwnOrgUnitId))""";
+    /** 리더 범위 조건 ({@link #BASE_SQL} 뒤에 붙임). 리더 홈도 같은 조건을 쓴다. 내용은 {@link ScopeSql#LEADER_TASK_SQL} */
+    static final String LEADER_SCOPE_SQL = ScopeSql.LEADER_TASK_SQL;
 
     static void putLeaderScopeParams(Map<String, Object> params, CurrentUser user) {
-        List<Long> orgUnitIds = new ArrayList<>(user.leaderOrgUnitIds());
-        orgUnitIds.add(NO_ID);
-        List<Long> areaIds = new ArrayList<>(user.leaderAreaIds());
-        areaIds.add(NO_ID);
-        params.put("isAdmin", user.isAdmin());
-        params.put("leaderOrgUnitIds", orgUnitIds);
-        params.put("leaderAreaIds", areaIds);
-        params.put("isAreaLeader", !user.leaderAreaIds().isEmpty());
-        params.put("leaderOwnOrgUnitId", user.orgUnitId() == null ? NO_ID : user.orgUnitId());
+        ScopeSql.putViewerParams(params, user);
+    }
+
+    /**
+     * 과정별 할 일 (03-courses.md GET /api/courses/{id}/tasks). 과정을 볼 수 있는지는 부르는 쪽에서 먼저 확인한다.
+     * 과정 안에서 볼 수 있는 할 일만 ({@link ScopeSql#COURSE_TASK_SQL}): 담당자는 내 영역 할 일(다른 영역 열람 허용이면 전체),
+     * 영역 리더는 다른 조직 과정이면 자기 영역 할 일만 (16번).
+     *
+     * @param assigneeSees 담당자 역할 + 이 과정 담당 + 폐쇄된 조직 아님 (17번)
+     */
+    @Transactional(readOnly = true)
+    public PageResponse<TaskResponse> courseTasks(CurrentUser user, long courseId, boolean assigneeSees, Filter filter) {
+        StringBuilder where = new StringBuilder(" AND t.course_id = :courseIdOf" + ScopeSql.COURSE_TASK_SQL);
+        Map<String, Object> params = new HashMap<>();
+        ScopeSql.putViewerParams(params, user);
+        params.put("courseIdOf", courseId);
+        params.put("assigneeSees", assigneeSees);
+        return search(user, null, where, params, filter);
     }
 
     /**
@@ -317,7 +313,7 @@ public class TaskSearchService {
      * 지금 리더 확인을 할 수 있는지 (상세 permissions.canConfirm 과 같은 판정).
      * 영역 리더가 「보기만」 하는 같은 조직 다른 영역 할 일은 확인 대기여도 false (16번)
      */
-    private static boolean canReview(CurrentUser user, Row r) {
+    private static boolean canConfirm(CurrentUser user, Row r) {
         Access access = TaskScopePolicy.access(user,
                 new TaskScopePolicy.TaskLocation(r.orgUnitId(), r.publicOrg(), r.areaId(), false));   // 담당 여부는 확인 권한과 무관
         TaskFacts facts = new TaskFacts(r.done() ? TaskStatus.DONE : TaskStatus.TODO, r.always(), r.reviewRequired(),
@@ -333,7 +329,7 @@ public class TaskSearchService {
         return rows.stream().map(r -> new TaskResponse(r.id(), r.courseId(), r.courseKey(), r.courseName(),
                 r.templateKey(), r.name(), r.stage(), r.area(), tags.getOrDefault(r.templateId(), List.of()),
                 r.cycleNo(), r.baseDate(), r.offsetDays(), r.rawDate(), r.dueDate(), r.shiftReason(), r.status(),
-                r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(), canReview(user, r),
+                r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(), canConfirm(user, r),
                 assignees.of(r.courseId(), r.areaId()))).toList();
     }
 

@@ -21,5 +21,9 @@ public enum AuditAction {
     /** 과정 담당 배정 변경 (영역별 이전·이후 이메일) */
     COURSE_ASSIGNEES_CHANGE,
     /** 과정 일정 변경 (이력은 course_schedule_history 에도 남음) */
-    COURSE_RESCHEDULE
+    COURSE_RESCHEDULE,
+    /** 과정 CSV 가져오기 적용 1회 (대상 IMPORT_JOB. 파일 이름·건수). 추가된 과정은 COURSE_CREATE 로 따로 남음 */
+    COURSE_IMPORT,
+    /** CSV 가져오기로 바뀐 과정 하나 (바뀐 항목, 재계산 건수, 가져오기 작업 ID) */
+    COURSE_IMPORT_UPDATE
 }

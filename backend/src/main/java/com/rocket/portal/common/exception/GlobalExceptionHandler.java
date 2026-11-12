@@ -5,9 +5,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.List;
@@ -48,6 +51,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
         return ResponseEntity.badRequest().body(ErrorResponse.ofFields(
                 List.of(new ErrorResponse.FieldError(e.getName(), "형식이 올바르지 않습니다."))));
+    }
+
+    /** 필수 쿼리 값·multipart 파일이 없음 → 400 */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingServletRequestPartException.class})
+    public ResponseEntity<ErrorResponse> handleMissing(Exception e) {
+        String name = e instanceof MissingServletRequestParameterException p ? p.getParameterName()
+                : ((MissingServletRequestPartException) e).getRequestPartName();
+        return ResponseEntity.badRequest().body(ErrorResponse.ofFields(
+                List.of(new ErrorResponse.FieldError(name, "값이 필요합니다."))));
+    }
+
+    /** 업로드 크기 제한(spring.servlet.multipart) 초과 → 413 */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleTooLarge() {
+        return respond(ErrorCode.FILE_TOO_LARGE);
     }
 
     @ExceptionHandler(NoResourceFoundException.class)

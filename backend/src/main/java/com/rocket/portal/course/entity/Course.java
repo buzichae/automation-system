@@ -91,6 +91,14 @@ public class Course {
         this.updatedAt = now;
     }
 
+    /** 일정 외 정보 변경 (CSV 가져오기) */
+    public void updateInfo(String name, Integer capacity, Long orgUnitId, OffsetDateTime now) {
+        this.name = name;
+        this.capacity = capacity;
+        this.orgUnitId = orgUnitId;
+        this.updatedAt = now;
+    }
+
     public boolean isDeleted() {
         return deletedAt != null;
     }

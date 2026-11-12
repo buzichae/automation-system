@@ -66,14 +66,20 @@ public class LeaderHomeService {
                AND (NOT done OR (completed_at AT TIME ZONE 'Asia/Seoul')::date > due_date)
              GROUP BY 1""";
 
-    /** 끝나지 않은 과정별 완료 수 / 전체 수 (상시 업무 제외), 시작일 순 */
+    /**
+     * 끝나지 않은 과정별 진행률, 시작일 순. 과정은 범위 안 할 일(상시 제외)이 있는 과정이고,
+     * 진행률은 과정 목록·상세(CourseViewAssembler)와 같은 기준: 그 과정의 마감이 지난 할 일 중 완료 비율 (상시·OBSOLETE 제외)
+     */
     private static final String PROGRESS_SQL = SCOPE_SQL + """
-            SELECT v.course_id, v.course_name, count(*) AS total, count(*) FILTER (WHERE v.done) AS done_count
-              FROM v
-              JOIN course cp ON cp.id = v.course_id
-             WHERE NOT v.always AND cp.end_date >= :today
-             GROUP BY v.course_id, v.course_name, cp.start_date
-             ORDER BY cp.start_date, v.course_id""";
+            SELECT cp.id AS course_id, cp.name AS course_name,
+                   count(tk.id) AS total, count(tk.id) FILTER (WHERE tk.status = 'DONE') AS done_count
+              FROM course cp
+              LEFT JOIN task tk ON tk.course_id = cp.id AND tk.status <> 'OBSOLETE'
+                               AND tk.due_date IS NOT NULL AND tk.due_date < :today
+             WHERE cp.end_date >= :today
+               AND cp.id IN (SELECT course_id FROM v WHERE NOT always)
+             GROUP BY cp.id, cp.name, cp.start_date
+             ORDER BY cp.start_date, cp.id""";
 
     private static final String FEED_JOIN_SQL = " FROM completion_log l JOIN v ON v.id = l.task_id";
 
@@ -99,7 +105,7 @@ public class LeaderHomeService {
      * publicOrgUnits  폐쇄된 조직 단위 이름
      * awaitingReview  리더 범위 확인 대기 수 (목록 scope=leader&status=AWAITING_REVIEW 의 total. 보기만 하는 건 포함)
      * overdueTrend    최근 6주(이번 주 포함, 월~일), 오래된 주부터
-     * courseProgress  끝나지 않은 과정별 진행률. 영역 리더는 자기 범위 할 일만으로 계산
+     * courseProgress  끝나지 않은 과정별 진행률. 과정 목록·상세의 progress 와 같은 값 (마감 지난 할 일 중 완료 비율)
      * feed            처리 기록 첫 쪽 (12건)
      * </pre>
      */
@@ -125,7 +131,7 @@ public class LeaderHomeService {
 
         List<CourseProgress> progress = jdbc.sql(PROGRESS_SQL).params(params)
                 .query((rs, n) -> new CourseProgress(rs.getLong("course_id"), rs.getString("course_name"),
-                        (int) (rs.getLong("done_count") * 100 / rs.getLong("total"))))
+                        rs.getLong("total") == 0 ? 0 : (int) (rs.getLong("done_count") * 100 / rs.getLong("total"))))
                 .list();
 
         return new LeaderHomeResponse(scopes(user),

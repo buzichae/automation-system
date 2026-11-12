@@ -86,4 +86,16 @@ public class CourseScheduleHistory {
         h.changedAt = at;
         return h;
     }
+
+    /** CSV 가져오기로 바뀐 일정 (changedBy 는 적용한 관리자) */
+    public static CourseScheduleHistory imported(long courseId, LocalDate oldStart, LocalDate oldEnd,
+                                                 LocalDate newStart, LocalDate newEnd, int keptDone,
+                                                 int recalculated, long importJobId, Long changedBy,
+                                                 OffsetDateTime at) {
+        CourseScheduleHistory h = manual(courseId, oldStart, oldEnd, newStart, newEnd, keptDone, recalculated,
+                changedBy, at);
+        h.source = Source.IMPORT;
+        h.importJobId = importJobId;
+        return h;
+    }
 }

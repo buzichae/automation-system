@@ -46,6 +46,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -67,13 +68,8 @@ public class CourseService {
     private static final String AUDIT_TARGET = "COURSE";
     private static final int MAX_PAGE_SIZE = 100;
     private static final char LIKE_ESCAPE = '!';
-    /**
-     * 정렬 이름 → 컬럼 (사용자 입력을 SQL 에 그대로 넣지 않는다).
-     * 이름은 ICU 정렬로 비교한다 (DB 기본 en_US.utf8 은 공백이 낀 한글 이름을 가나다순으로 놓지 않음)
-     */
-    private static final Map<String, String> SORT_COLUMNS = Map.of(
-            "startDate", "c.start_date", "endDate", "c.end_date", "name", "c.name COLLATE \"und-x-icu\"",
-            "externalKey", "c.external_key", "id", "c.id");
+    /** 정렬할 수 있는 필드 (오류 메시지용) */
+    private static final List<String> SORT_FIELDS = List.of("startDate", "endDate", "name", "externalKey", "id");
 
     private final CourseRepository courses;
     private final CourseAreaManagerRepository managers;
@@ -349,14 +345,31 @@ public class CourseService {
         }
     }
 
-    private static String orderBy(String sort) {
+    /**
+     * 과정 목록 정렬 (관리용·일반 목록 같이 씀). 「필드,방향」 → ORDER BY 절.
+     * ORDER BY 는 파라미터로 넘길 수 없어서, 사용자 입력은 아래 고정 문자열 중 하나를 고르는 데만 쓴다.
+     * 이름은 ICU 정렬로 비교한다 (DB 기본 en_US.utf8 은 공백이 낀 한글 이름을 가나다순으로 놓지 않음)
+     */
+    static String orderBy(String sort) {
         String[] parts = (sort == null || sort.isBlank() ? "startDate,desc" : sort).split(",");
-        String column = SORT_COLUMNS.get(parts[0].strip());
-        String direction = parts.length > 1 ? parts[1].strip().toLowerCase() : "asc";
-        if (column == null || parts.length > 2 || !(direction.equals("asc") || direction.equals("desc"))) {
-            throw invalid("정렬은 「필드,asc|desc」 형식입니다. 필드: " + String.join(", ", SORT_COLUMNS.keySet()));
+        String direction = parts.length > 1 ? parts[1].strip().toLowerCase(Locale.ROOT) : "asc";
+        if (parts.length > 2 || !(direction.equals("asc") || direction.equals("desc"))) {
+            throw invalidSort();
         }
-        return column + " " + direction + ", c.id " + direction;
+        boolean desc = direction.equals("desc");
+        return switch (parts[0].strip()) {
+            case "startDate" -> desc ? "c.start_date DESC, c.id DESC" : "c.start_date ASC, c.id ASC";
+            case "endDate" -> desc ? "c.end_date DESC, c.id DESC" : "c.end_date ASC, c.id ASC";
+            case "name" -> desc ? "c.name COLLATE \"und-x-icu\" DESC, c.id DESC"
+                    : "c.name COLLATE \"und-x-icu\" ASC, c.id ASC";
+            case "externalKey" -> desc ? "c.external_key DESC, c.id DESC" : "c.external_key ASC, c.id ASC";
+            case "id" -> desc ? "c.id DESC" : "c.id ASC";
+            default -> throw invalidSort();
+        };
+    }
+
+    private static BusinessException invalidSort() {
+        return invalid("정렬은 「필드,asc|desc」 형식입니다. 필드: " + String.join(", ", SORT_FIELDS));
     }
 
     private static String escapeLike(String s) {
