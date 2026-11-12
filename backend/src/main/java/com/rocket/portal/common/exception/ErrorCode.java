@@ -50,6 +50,7 @@ public enum ErrorCode {
     KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),
     EXTERNAL_KEY_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 외부 키입니다."),
     EXTERNAL_KEY_ARCHIVED(HttpStatus.CONFLICT, "보관된 과정의 외부 키입니다. 먼저 복원하세요."),
+    COURSE_NOT_ARCHIVED(HttpStatus.CONFLICT, "보관된 과정이 아닙니다."),
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다."),
     IMPORT_NOT_APPLICABLE(HttpStatus.CONFLICT, "미리보기 상태가 아닌 작업입니다."),
