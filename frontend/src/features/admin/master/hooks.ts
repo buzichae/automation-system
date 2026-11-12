@@ -1,13 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { adminCoursesKeys } from '@/features/admin/courses';
 import { tasksKeys } from '@/features/tasks';
 import {
   createArea,
   createBusiness,
+  createHoliday,
   createOrgUnit,
+  deleteHoliday,
   getAreas,
   getBusinesses,
+  getHolidayImpact,
   getHolidays,
+  getHolidaySyncStatus,
   getOrgUnits,
+  syncHolidays,
   updateArea,
   updateBusiness,
   updateOrgUnit,
@@ -88,4 +94,49 @@ export function useUpdateOrgUnit() {
     mutationFn: ({ id, patch }: { id: number; patch: OrgUnitPatch }) => updateOrgUnit(id, patch),
     onSuccess: invalidate,
   });
+}
+
+/** 날짜를 고르기 전에는 요청하지 않는다. 같은 날짜를 다시 보면 최신 값을 받도록 캐시하지 않는다 */
+export function useHolidayImpact(date: string | null) {
+  return useQuery({
+    queryKey: masterKeys.holidayImpact(date ?? ''),
+    queryFn: () => getHolidayImpact(date as string),
+    enabled: date !== null && date !== '',
+    staleTime: 0,
+  });
+}
+
+export function useHolidaySyncStatus() {
+  return useQuery({ queryKey: masterKeys.holidaySyncStatus(), queryFn: getHolidaySyncStatus });
+}
+
+/**
+ * 휴무일을 등록·삭제하거나 공휴일을 갱신하면 서버가 영향받는 미완료 할 일의 마감을 다시 계산한다(질의응답 25번).
+ * 공휴일 목록뿐 아니라 마감이 바뀐 할 일·조회용 과정·관리용 과정(진행률)도 다시 불러온다.
+ */
+function useInvalidateHolidays() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: masterKeys.holidaysAll() }),
+      queryClient.invalidateQueries({ queryKey: masterKeys.holidaySyncStatus() }),
+      queryClient.invalidateQueries({ queryKey: adminCoursesKeys.all }),
+      queryClient.invalidateQueries({ queryKey: tasksKeys.all }),
+    ]);
+}
+
+/** 응답의 recalculatedTasks로 다시 계산한 할 일 수를 안내할 수 있다 */
+export function useCreateHoliday() {
+  const invalidate = useInvalidateHolidays();
+  return useMutation({ mutationFn: createHoliday, onSuccess: invalidate });
+}
+
+export function useDeleteHoliday() {
+  const invalidate = useInvalidateHolidays();
+  return useMutation({ mutationFn: deleteHoliday, onSuccess: invalidate });
+}
+
+export function useSyncHolidays() {
+  const invalidate = useInvalidateHolidays();
+  return useMutation({ mutationFn: syncHolidays, onSuccess: invalidate });
 }

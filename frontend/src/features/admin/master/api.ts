@@ -43,6 +43,34 @@ export type OrgUnitInput = {
 };
 export type OrgUnitPatch = Partial<OrgUnitInput>;
 
+/** 휴무일 영향 미리보기: 그 날짜가 쉬는 날이 되면(또는 풀리면) 마감이 바뀌는 미완료 할 일 수 */
+export type HolidayImpact = { date: string; affectedTasks: number };
+
+export type HolidayInput = { date: string; name: string };
+
+/** 등록한 휴무일. 영향받은 미완료 할 일의 마감은 서버가 다시 계산한다 */
+export type HolidayCreated = Holiday & { recalculatedTasks: number };
+
+/** 삭제한 휴무일. 풀린 뒤 다시 계산한 미완료 할 일 수 */
+export type HolidayDeleted = { id: number; date: string; recalculatedTasks: number };
+
+/** 공공데이터 특일 정보 API로 갱신한 결과. API 출처 행만 덮어쓰고 수동 등록은 유지한다 */
+export type HolidaySyncResult = {
+  result: 'SUCCESS' | 'FAILED';
+  added: number;
+  removed: number;
+  ranAt: string;
+  recalculatedTasks: number;
+};
+
+/** 마지막 자동 갱신 결과와 API 키 설정 여부 */
+export type HolidaySyncStatus = {
+  lastRunAt: string | null;
+  result: 'SUCCESS' | 'FAILED' | null;
+  message: string | null;
+  keyConfigured: boolean;
+};
+
 /** 마감 계산에 쓰는 공휴일·회사 휴무일. year가 없으면 서버가 올해로 본다 */
 export function getHolidays(year?: number) {
   return api<{ items: Holiday[] }>(`/holidays${toQueryString({ year })}`);
@@ -70,4 +98,28 @@ export function createOrgUnit(input: OrgUnitInput) {
 
 export function updateOrgUnit(id: number, patch: OrgUnitPatch) {
   return api<OrgUnit>(`/admin/org-units/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
+}
+
+/** 등록·삭제 전에 영향받는 미완료 할 일 수를 미리 보여 주는 데 쓴다 */
+export function getHolidayImpact(date: string) {
+  return api<HolidayImpact>(`/admin/holidays/impact${toQueryString({ date })}`);
+}
+
+/** 회사 휴무일 추가(수동). 같은 날짜가 이미 있으면 409 HOLIDAY_DUPLICATE */
+export function createHoliday(input: HolidayInput) {
+  return api<HolidayCreated>('/admin/holidays', { method: 'POST', body: JSON.stringify(input) });
+}
+
+/** 수동 등록한 휴무일 삭제. 공휴일(API 출처)은 삭제할 수 없다(403 HOLIDAY_READONLY) */
+export function deleteHoliday(id: number) {
+  return api<HolidayDeleted>(`/admin/holidays/${id}`, { method: 'DELETE' });
+}
+
+/** 공휴일을 즉시 갱신한다. 실패하면 기존 목록을 유지하고 502 HOLIDAY_SYNC_FAILED */
+export function syncHolidays() {
+  return api<HolidaySyncResult>('/admin/holidays/sync', { method: 'POST' });
+}
+
+export function getHolidaySyncStatus() {
+  return api<HolidaySyncStatus>('/admin/holidays/sync-status');
 }
