@@ -16,6 +16,7 @@ import com.rocket.portal.user.dto.ApproveRequest;
 import com.rocket.portal.user.dto.ApproveResponse;
 import com.rocket.portal.user.dto.RoleRequest;
 import com.rocket.portal.user.dto.UserResponse;
+import com.rocket.portal.user.dto.UserUpdateRequest;
 import com.rocket.portal.user.entity.AppUser;
 import com.rocket.portal.user.entity.Role;
 import com.rocket.portal.user.entity.ScopeType;
@@ -38,10 +39,11 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
- * 가입 승인과 역할 부여 (06-admin-users-master.md, 질의응답 9·12·29번).
+ * 가입 승인과 역할 부여, 사용자 수정 (06-admin-users-master.md, 질의응답 9·12·13·29번).
  * <p>
  * 누가 무엇을 할 수 있는지는 {@link RolePolicy} 한 곳에서 판정한다. 이 서비스는 순서대로 부르기만 한다.
  * <pre>
@@ -212,7 +214,84 @@ public class AdminUserService {
         return profiles.profile(user.getId());
     }
 
+    /**
+     * 사용자 수정 (PATCH /api/admin/users/{id}). 관리자 전용 (명세서).
+     * 이름·소속 조직 단위·영역·활성/비활성을 바꾼다. 역할은 PUT roles, 승인 대기는 승인·거절로.
+     * 비활성으로 바꾸면 그 사람의 다음 요청부터 세션이 끊긴다(AccountStatusFilter, 41번).
+     * 남은 미완료 할 일은 과정 담당 배정 변경으로 다른 사람에게 넘긴다(13번). 과정 경고에 INACTIVE_USER 로 표시된다.
+     */
+    @Transactional
+    public UserResponse update(CurrentUser admin, Long userId, UserUpdateRequest request) {
+        RolePolicy.requireAdmin(admin);
+        AppUser user = findUser(userId);
+        if (user.isPending()) {
+            throw new BusinessException(ErrorCode.USER_PENDING);
+        }
+        if (request.status() == UserStatus.PENDING) {
+            throw invalid("상태는 ACTIVE 또는 INACTIVE 만 지정할 수 있습니다.");
+        }
+        String name = null;
+        if (request.name() != null) {
+            if (request.name().isBlank()) {
+                throw invalid("이름을 입력해 주세요.");
+            }
+            name = request.name();
+        }
+        Long orgUnitId = null;
+        if (request.orgUnit() != null) {
+            if (request.orgUnit().isBlank()) {
+                throw invalid("소속 조직 단위를 입력해 주세요.");
+            }
+            orgUnitId = orgUnitId(request.orgUnit());
+        }
+        Set<Long> areaIds = null;
+        if (request.areas() != null) {
+            areaIds = new LinkedHashSet<>();
+            for (String areaName : request.areas()) {
+                areaIds.add(areaId(areaName));
+            }
+        }
+        // 활성 사용자는 소속 조직 단위가 있어야 한다 (거절로 비활성이 된 사람을 다시 켤 때)
+        boolean willBeActive = request.status() != null ? request.status() == UserStatus.ACTIVE
+                : user.getStatus() == UserStatus.ACTIVE;
+        if (willBeActive && orgUnitId == null && user.getOrgUnitId() == null) {
+            throw invalid("활성 사용자는 소속 조직 단위가 필요합니다.");
+        }
+        // 마지막 활성 관리자는 비활성화할 수 없다
+        boolean deactivates = request.status() == UserStatus.INACTIVE && user.getStatus() == UserStatus.ACTIVE;
+        if (deactivates && roles.findByUserIdOrderById(user.getId()).stream().anyMatch(r -> r.getRole() == Role.ADMIN)
+                && roles.countOtherActiveAdmins(user.getId()) == 0) {
+            throw new BusinessException(ErrorCode.LAST_ADMIN, "마지막 관리자는 비활성화할 수 없습니다.");
+        }
+        Map<String, Object> before = profileSnapshot(user);
+        user.update(name, orgUnitId, areaIds, request.status(), OffsetDateTime.now(clock));
+        users.flush();
+        Map<String, Object> after = profileSnapshot(user);
+        Map<String, Object> changedBefore = new LinkedHashMap<>();
+        Map<String, Object> changedAfter = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : after.entrySet()) {
+            if (!Objects.equals(before.get(e.getKey()), e.getValue())) {
+                changedBefore.put(e.getKey(), before.get(e.getKey()));
+                changedAfter.put(e.getKey(), e.getValue());
+            }
+        }
+        if (!changedAfter.isEmpty()) {
+            audit.log(AuditAction.USER_UPDATE, AUDIT_TARGET, user.getId(), admin.id(),
+                    Map.of("before", changedBefore, "after", changedAfter));
+        }
+        return profiles.profile(user.getId());
+    }
+
     // ------------------------------------------------------------------ 도우미
+
+    private static Map<String, Object> profileSnapshot(AppUser user) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("name", user.getName());
+        m.put("status", user.getStatus().name());
+        m.put("orgUnitId", user.getOrgUnitId());
+        m.put("areaIds", user.getAreaIds().stream().sorted().toList());
+        return m;
+    }
 
     private AppUser findUser(Long userId) {
         return users.findById(userId)

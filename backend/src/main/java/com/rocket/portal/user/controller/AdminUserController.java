@@ -8,6 +8,7 @@ import com.rocket.portal.user.dto.RejectRequest;
 import com.rocket.portal.user.dto.RolesRequest;
 import com.rocket.portal.user.dto.UserEnvelope;
 import com.rocket.portal.user.dto.UserResponse;
+import com.rocket.portal.user.dto.UserUpdateRequest;
 import com.rocket.portal.user.entity.UserStatus;
 import com.rocket.portal.user.service.AdminUserService;
 import jakarta.validation.Valid;
@@ -15,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -24,7 +26,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 가입 승인·역할 부여 (06-admin-users-master.md, F01 F27).
+ * 가입 승인·역할 부여·사용자 수정 (06-admin-users-master.md, F01 F02 F27).
  * 권한 판정은 서비스(→ security/RolePolicy)에서 한다.
  */
 @RestController
@@ -59,6 +61,14 @@ public class AdminUserController {
                                                    @PathVariable Long id,
                                                    @Valid @RequestBody ApproveRequest body) {
         return ResponseEntity.ok(adminUserService.approve(user, id, body));
+    }
+
+    /** 사용자 수정 (이름·소속·영역·활성/비활성). 관리자 전용. 바뀐 필드만 보낸다 */
+    @PatchMapping("/{id}")
+    public ResponseEntity<UserEnvelope> update(@AuthenticationPrincipal CurrentUser user,
+                                               @PathVariable Long id,
+                                               @Valid @RequestBody UserUpdateRequest body) {
+        return ResponseEntity.ok(new UserEnvelope(adminUserService.update(user, id, body)));
     }
 
     /** 역할·범위 변경 (통째로 교체) */

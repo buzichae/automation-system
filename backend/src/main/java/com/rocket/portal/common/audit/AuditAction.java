@@ -12,6 +12,12 @@ public enum AuditAction {
     USER_REJECT,
     /** 역할·범위 변경 */
     USER_ROLES_CHANGE,
+    /** 사용자 수정 (이름·소속·영역·활성/비활성) */
+    USER_UPDATE,
+    /** 기준 정보 등록 (대상 BUSINESS · AREA · ORG_UNIT) */
+    MASTER_CREATE,
+    /** 기준 정보 수정 (바뀐 항목의 이전·이후 값) */
+    MASTER_UPDATE,
     /** 템플릿 항목 등록 (콘텐츠 수정) */
     TEMPLATE_CREATE,
     /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */

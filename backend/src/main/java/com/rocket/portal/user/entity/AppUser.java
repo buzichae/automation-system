@@ -99,6 +99,29 @@ public class AppUser {
         this.updatedAt = at;
     }
 
+    /**
+     * 관리자 사용자 수정 (PATCH /api/admin/users/{id}). 바뀐 값만 넘긴다(null = 그대로).
+     * 형식·상태 확인(승인 대기는 안 됨, 마지막 관리자)은 서비스에서 먼저 한다.
+     *
+     * @param areaIds null 이면 그대로, 빈 집합이면 영역 없음
+     */
+    public void update(String name, Long orgUnitId, Set<Long> areaIds, UserStatus status, OffsetDateTime at) {
+        if (name != null) {
+            this.name = truncate(name);
+        }
+        if (orgUnitId != null) {
+            this.orgUnitId = orgUnitId;
+        }
+        if (areaIds != null) {
+            this.areaIds.clear();
+            this.areaIds.addAll(areaIds);
+        }
+        if (status != null) {
+            this.status = status;
+        }
+        this.updatedAt = at;
+    }
+
     public boolean isPending() {
         return status == UserStatus.PENDING;
     }
