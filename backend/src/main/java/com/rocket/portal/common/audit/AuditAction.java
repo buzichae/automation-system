@@ -18,6 +18,10 @@ public enum AuditAction {
     MASTER_CREATE,
     /** 기준 정보 수정 (바뀐 항목의 이전·이후 값) */
     MASTER_UPDATE,
+    /** 회사 휴무일 추가 (날짜·이름, 마감을 다시 계산한 할 일 수) */
+    HOLIDAY_CREATE,
+    /** 회사 휴무일 삭제 (날짜·이름, 마감을 다시 계산한 할 일 수) */
+    HOLIDAY_DELETE,
     /** 템플릿 항목 등록 (콘텐츠 수정) */
     TEMPLATE_CREATE,
     /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */

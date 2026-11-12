@@ -38,6 +38,10 @@ public enum ErrorCode {
     // TODO(확인 필요): 명세서에 없는 코드. 승인 대기 계정은 승인·거절 API 로만 처리한다
     USER_PENDING(HttpStatus.CONFLICT, "승인 대기 사용자는 승인·거절로 처리합니다."),
 
+    // 06-admin-users-master.md 휴무일 (메시지·코드는 명세서 제안 그대로)
+    HOLIDAY_DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 날짜입니다."),
+    HOLIDAY_READONLY(HttpStatus.FORBIDDEN, "공휴일은 삭제할 수 없습니다."),
+    HOLIDAY_SYNC_FAILED(HttpStatus.BAD_GATEWAY, "공휴일 갱신에 실패했습니다. 기존 목록을 유지합니다."),
     // 02-tasks.md
     TASK_ALREADY_DONE(HttpStatus.CONFLICT, "이미 완료된 할 일입니다."),
     TASK_NOT_DONE(HttpStatus.CONFLICT, "완료 상태가 아닙니다."),
