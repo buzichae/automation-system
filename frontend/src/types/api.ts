@@ -72,6 +72,12 @@ export type Task = {
   needsAttention: boolean;
   /** 담당자가 없는 영역이면 [] */
   assignees: Person[];
+  /**
+   * 이 줄을 리더 확인할 수 있는지. 확인 대기 목록에는 영역 리더가 보기만 하는 할 일(같은 조직의 다른 영역)도
+   * 나오며 그 줄은 false — 확인 버튼과 일괄 확인 체크박스를 끈다(눌러도 서버가 403, 일괄 확인에서는 그 건만 failed).
+   * 어떤 목록 응답에 오는지 확인 전이라 선택 필드로 둔다.
+   */
+  canReview?: boolean;
 };
 
 export type TaskLogAction = "COMPLETE" | "CANCEL" | "REVIEW" | "REVIEW_CANCEL" | "MEMO";
@@ -132,3 +138,11 @@ export type Course = {
   /** 예: UNASSIGNED_AREA:영역 1 / UNKNOWN_USER:이메일 / INACTIVE_USER:이메일 */
   warnings: string[];
 };
+
+/** 사업. 사업 전환·템플릿·과정 화면에서 이름으로 주고받는다 */
+export type Business = { id: number; name: string; order: number; active: boolean };
+
+/** 공휴일 출처: API(공공데이터 특일 정보) / MANUAL(관리자가 넣은 회사 휴무일 등) */
+export type HolidaySource = "API" | "MANUAL";
+
+export type Holiday = { id: number; date: string; name: string; source: HolidaySource };
