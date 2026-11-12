@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { approveUser, getUsers, rejectUser, replaceUserRoles } from './api';
-import type { ApproveInput, UsersQuery } from './api';
+import { adminCoursesKeys } from '@/features/admin/courses';
+import { tasksKeys } from '@/features/tasks';
+import { approveUser, getUsers, rejectUser, replaceUserRoles, updateUser } from './api';
+import type { ApproveInput, UserPatch, UsersQuery } from './api';
 import type { RoleAssignment } from '@/types/api';
 import { usersKeys } from './keys';
 
@@ -40,5 +42,22 @@ export function useReplaceUserRoles() {
     mutationFn: ({ id, roles }: { id: number; roles: RoleAssignment[] }) =>
       replaceUserRoles(id, roles),
     onSuccess: invalidate,
+  });
+}
+
+/**
+ * 이름·소속·상태 수정. 비활성 처리한 사용자가 남아 있는 과정은 경고(INACTIVE_USER)가 생기고 담당 과정·할 일에도
+ * 이름이 보이므로 사용자 목록뿐 아니라 관리용 과정과 할 일 쿼리도 다시 불러온다.
+ */
+export function useUpdateUser() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, patch }: { id: number; patch: UserPatch }) => updateUser(id, patch),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: usersKeys.all }),
+        queryClient.invalidateQueries({ queryKey: adminCoursesKeys.all }),
+        queryClient.invalidateQueries({ queryKey: tasksKeys.all }),
+      ]),
   });
 }
