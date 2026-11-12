@@ -19,6 +19,16 @@ export type ApproveInput = {
   areas?: string[];
 };
 
+/** 사용자 수정: 바뀐 필드만 보낸다. 상태는 활성/비활성만 바꿀 수 있다(승인 대기는 승인·거절로) */
+export type UserPatch = {
+  name?: string;
+  /** 조직 단위 이름 */
+  orgUnit?: string;
+  /** 소속 영역 이름들 */
+  areas?: string[];
+  status?: 'ACTIVE' | 'INACTIVE';
+};
+
 export function getUsers(query: UsersQuery = {}) {
   return api<Paged<User>>(`/admin/users${toQueryString(query)}`);
 }
@@ -43,4 +53,9 @@ export function replaceUserRoles(id: number, roles: RoleAssignment[]) {
     method: 'PUT',
     body: JSON.stringify({ roles }),
   });
+}
+
+/** 이름·소속·상태를 수정한다(관리자). 마지막 관리자는 비활성화할 수 없다(422 LAST_ADMIN) */
+export function updateUser(id: number, patch: UserPatch) {
+  return api<{ user: User }>(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify(patch) });
 }
