@@ -24,13 +24,14 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 가입 승인·역할 부여 API (06-admin-users-master.md, 질의응답 9·12·29번).
+ * 가입 승인·역할 부여·사용자 수정 API (06-admin-users-master.md, 질의응답 9·12·13·29번).
  * 실제 PostgreSQL(테스트 컨테이너) + 로그인 세션 + Security 필터를 모두 거친다.
  */
 @SpringBootTest(properties = {
@@ -387,6 +388,118 @@ class AdminUserApiTest {
             mvc.perform(put("/api/admin/users/{id}/roles", ASSIGNEE).cookie(loginAs("admin01@example.com"))
                             .contentType(MediaType.APPLICATION_JSON).content("{\"roles\":[]}"))
                     .andExpect(status().isForbidden());
+        }
+    }
+
+    // ------------------------------------------------------------------ 사용자 수정
+
+    private ResultActions patchUser(String asEmail, long userId, String body) throws Exception {
+        return mvc.perform(patch("/api/admin/users/{id}", userId).cookie(loginAs(asEmail)).with(xsrf())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Nested
+    @DisplayName("사용자 수정 PATCH /api/admin/users/{id}")
+    class Update {
+
+        @Test
+        @DisplayName("관리자: 이름·소속·영역을 바꾸고 { user } 로 돌려준다, 감사 로그 USER_UPDATE")
+        void updatesProfile() throws Exception {
+            patchUser("admin01@example.com", ASSIGNEE,
+                    "{\"name\":\" 담당자 하나 \",\"orgUnit\":\"조직 단위 2\",\"areas\":[\"영역 2\"]}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.id").value(ASSIGNEE))
+                    .andExpect(jsonPath("$.user.name").value("담당자 하나"))
+                    .andExpect(jsonPath("$.user.orgUnit").value("조직 단위 2"))
+                    .andExpect(jsonPath("$.user.areas[0]").value("영역 2"))
+                    .andExpect(jsonPath("$.user.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.user.roles[0].role").value("ASSIGNEE"));
+            assertThat(auditCount("USER_UPDATE", ASSIGNEE)).isOne();
+        }
+
+        @Test
+        @DisplayName("보내지 않은 필드는 그대로, 빈 영역 배열이면 영역 없음")
+        void partial() throws Exception {
+            patchUser("admin01@example.com", ASSIGNEE, "{\"areas\":[\"영역 1\"]}").andExpect(status().isOk());
+            patchUser("admin01@example.com", ASSIGNEE, "{\"areas\":[]}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.name").value("담당자 1"))
+                    .andExpect(jsonPath("$.user.orgUnit").value("조직 단위 1"))
+                    .andExpect(jsonPath("$.user.areas.length()").value(0));
+        }
+
+        @Test
+        @DisplayName("비활성으로 바꾸면 그 사람의 로그인 세션은 다음 요청부터 403 ACCOUNT_INACTIVE (41번)")
+        void deactivate() throws Exception {
+            Cookie userSession = loginAs("user01@example.com");
+            patchUser("admin01@example.com", ASSIGNEE, "{\"status\":\"INACTIVE\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.status").value("INACTIVE"));
+            mvc.perform(get("/api/me").cookie(userSession))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("ACCOUNT_INACTIVE"));
+            // 다시 활성으로
+            patchUser("admin01@example.com", ASSIGNEE, "{\"status\":\"ACTIVE\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.status").value("ACTIVE"));
+        }
+
+        @Test
+        @DisplayName("마지막 활성 관리자는 비활성화할 수 없다: 422 LAST_ADMIN")
+        void lastAdmin() throws Exception {
+            patchUser("admin01@example.com", ADMIN, "{\"status\":\"INACTIVE\"}")
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error.code").value("LAST_ADMIN"))
+                    .andExpect(jsonPath("$.error.message").value("마지막 관리자는 비활성화할 수 없습니다."));
+            // 다른 활성 관리자가 있으면 가능
+            jdbc.sql("UPDATE user_role SET role = 'ADMIN', scope_type = 'ALL', scope_value = NULL WHERE user_id = 2")
+                    .update();
+            patchUser("admin01@example.com", ADMIN, "{\"status\":\"INACTIVE\"}")
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("승인 대기 사용자는 수정하지 않는다: 409 USER_PENDING")
+        void pending() throws Exception {
+            patchUser("admin01@example.com", WAIT_1, "{\"name\":\"대기 하나\"}")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("USER_PENDING"));
+        }
+
+        @Test
+        @DisplayName("거절로 비활성이 된 사람(소속 없음)을 켤 때는 소속 조직 단위가 필요하다")
+        void reactivateNeedsOrgUnit() throws Exception {
+            jdbc.sql("UPDATE app_user SET status = 'INACTIVE' WHERE id = :id").param("id", WAIT_2).update();
+            patchUser("admin01@example.com", WAIT_2, "{\"status\":\"ACTIVE\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            patchUser("admin01@example.com", WAIT_2, "{\"status\":\"ACTIVE\",\"orgUnit\":\"조직 단위 1\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.user.orgUnit").value("조직 단위 1"));
+        }
+
+        @Test
+        @DisplayName("값 오류는 400: 없는 조직 단위, 상태 PENDING, 영역 두 개, 빈 이름")
+        void invalid() throws Exception {
+            patchUser("admin01@example.com", ASSIGNEE, "{\"orgUnit\":\"없는 조직\"}")
+                    .andExpect(status().isBadRequest());
+            patchUser("admin01@example.com", ASSIGNEE, "{\"status\":\"PENDING\"}")
+                    .andExpect(status().isBadRequest());
+            patchUser("admin01@example.com", ASSIGNEE, "{\"areas\":[\"영역 1\",\"영역 2\"]}")
+                    .andExpect(status().isBadRequest());
+            patchUser("admin01@example.com", ASSIGNEE, "{\"name\":\"  \"}")
+                    .andExpect(status().isBadRequest());
+            assertThat(auditCount("USER_UPDATE", ASSIGNEE)).isZero();
+        }
+
+        @Test
+        @DisplayName("관리자 전용: 리더는 403, 없는 사용자는 404")
+        void permissions() throws Exception {
+            patchUser("lead01@example.com", ASSIGNEE, "{\"name\":\"바꿈\"}")
+                    .andExpect(status().isForbidden());
+            patchUser("admin01@example.com", 999, "{\"name\":\"바꿈\"}")
+                    .andExpect(status().isNotFound());
         }
     }
 }

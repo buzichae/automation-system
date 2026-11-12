@@ -32,6 +32,11 @@ public enum ErrorCode {
     ROLE_NOT_ALLOWED(HttpStatus.FORBIDDEN, "리더는 관리자 역할을 지정할 수 없습니다."),
     USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 상태가 아닙니다."),
     LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다."),
+    NAME_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 이름입니다."),
+    // TODO(확인 필요): 명세서에 없는 코드. 영역 code 는 등록 후 못 바꾸는 유일 값이라 이름과 따로 알려 준다
+    CODE_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 코드입니다."),
+    // TODO(확인 필요): 명세서에 없는 코드. 승인 대기 계정은 승인·거절 API 로만 처리한다
+    USER_PENDING(HttpStatus.CONFLICT, "승인 대기 사용자는 승인·거절로 처리합니다."),
 
     // 02-tasks.md
     TASK_ALREADY_DONE(HttpStatus.CONFLICT, "이미 완료된 할 일입니다."),
