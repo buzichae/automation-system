@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "dataset_id": "portal-acceptance-synthetic-v1",
+  "baseline_commit": "c0eb7fec20aa607e390fa5b772f6f9ffb9aac6e8",
+  "label_status": "draft_requires_domain_review",
+  "material": "synthetic_seed_only",
+  "cases_file": "cases.jsonl",
+  "gold_file": "gold.json",
+  "source_hashes": {
+    "seed/qa.csv": "3ed189177f28e0b537c628f18bf029e7298bfd357bd045d9bfbc9048b16efabe",
+    "seed/intents.csv": "eee76d5eb7c68cbe9d55b1dce6ee1031b23db63b16138c7ac4f62ed3a93e26c6",
+    "seed/intent_examples.csv": "d077687b77fca47f00293158c5b9c9a6c9f2bc8a09ae774d7d3bfa442b5548c0",
+    "seed/eval_questions.csv": "170d1b9dbba169d760c60a3836844209e1fee59e359070462478f99761391991",
+    "seed/documents.csv": "8f4429a8b7aa150ce6375580efd572e37f24aa1f1f8226a6256993e10552846e",
+    "seed/document_pages.json": "d82618d49dcd769a35d1ea4c55ced5c916bdc955a31c25e3d540d47acf867c36",
+    "seed/portal_settings.json": "3bc4c73a9bbe9c47d6b05b9a8e4fd792c838b57e01f61eed8f3f2dfacb36120a"
+  },
+  "provenance": "Korean paraphrases authored before observing model outputs; not domain-approved",
+  "document_hashes": {
+    "doc-1": "ceb602c513bba1ae3779222cc0e7299c9cf6183ec496088c0b824ec6ce765955",
+    "doc-2": "e12792df13c3c9ca14fc2d8d236c8bb042396ab01f78480023d11e7acd63c283",
+    "doc-3": "be1354fb162fc786e0449daf41c9eb3cc1d89aa671e8f3d374c78324dd92f5ea",
+    "doc-4": "a1cc10d4883693d779e6f622d3c33220c72d2bb077044e6a9f439e69c8cbc483"
+  }
+}

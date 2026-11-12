@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 import uuid
 
 from .privacy import detect_privacy, safe_question
+from .retrieval_policy import CLARIFICATION_DEFAULTS
 
 E5_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 MAX_JSON = 64 * 1024
@@ -163,7 +164,10 @@ class Application:
                                        "role": role, "businesses": [business]})
 
     def close(self):
-        self.closed = True
+        # Exclude new submissions, but never hold the job lock while joining:
+        # running jobs need it to publish their final state.
+        with self.lock:
+            self.closed = True
         self.executor.shutdown(wait=True, cancel_futures=False)
         with self.lock:
             self.sessions.clear()
@@ -232,6 +236,13 @@ class Application:
             raise APIError(403, "forbidden", "관리자 권한이 필요합니다.")
 
     @staticmethod
+    def question_history(user):
+        # Historical raw text has no document/intent provenance. Even explicit
+        # full lists cannot prove that the original question was in scope.
+        if any(key in user for key in ("allowed_doc_ids", "allowed_intent_keys")):
+            raise APIError(403, "forbidden", "질문 기록 접근 권한이 없습니다.")
+
+    @staticmethod
     def business(user, value):
         value = _text(value, limit=100)
         if ";" in value:
@@ -275,7 +286,7 @@ class Application:
         safe_settings = {key: value for key, value in data.get("settings", {}).items()
                          if key in {"answer_threshold", "no_answer_threshold", "minimum_margin",
                                     "qa_min_score", "qa_min_margin", "document_min_score",
-                                    "chunk_tokens", "chunk_overlap", "screen_routes"}}
+                                    "chunk_tokens", "chunk_overlap", "screen_routes", *CLARIFICATION_DEFAULTS}}
         routes = safe_settings.get("screen_routes", {})
         safe_settings["screen_routes"] = {target: value for target, value in routes.items()
                                            if target in {row.get("target") for row in intents
@@ -299,7 +310,7 @@ class Application:
             if not all_scope or any(key in user for key in ("allowed_doc_ids", "allowed_intent_keys")):
                 raise APIError(403, "forbidden", "설정 변경 권한이 없습니다.")
             allowed = {"answer_threshold", "no_answer_threshold", "minimum_margin", "qa_min_score",
-                       "qa_min_margin", "document_min_score", "chunk_tokens", "chunk_overlap"}
+                       "qa_min_margin", "document_min_score", "chunk_tokens", "chunk_overlap", *CLARIFICATION_DEFAULTS}
             if not payload or set(payload) - allowed:
                 raise APIError()
             return
@@ -417,16 +428,25 @@ class Application:
             self.authorize_change(user, "settings", changed)
 
     def submit(self, user, kind, payload, upload=None):
-        self.authorize_change(user, kind, payload)
         job_id = uuid.uuid4().hex
-        with self.lock:
-            self.jobs[job_id] = {"id": job_id, "status": "queued", "message": "변경 대기 중입니다.",
-                                 "_owner": user["id"], "_businesses": list(user["businesses"])}
         try:
-            self.executor.submit(self._run_job, job_id, deepcopy(user), kind, deepcopy(payload), upload)
-        except Exception:
+            self.authorize_change(user, kind, payload)
+            # Queue insertion and executor acceptance are atomic with close().
+            with self.lock:
+                if self.closed:
+                    raise RuntimeError("application closed")
+                self.jobs[job_id] = {"id": job_id, "status": "queued", "message": "변경 대기 중입니다.",
+                                     "_owner": user["id"], "_businesses": list(user["businesses"])}
+                try:
+                    self.executor.submit(self._run_job, job_id, deepcopy(user), kind, deepcopy(payload), upload)
+                except Exception:
+                    self.jobs.pop(job_id, None)
+                    raise
+        except Exception as error:
             if upload:
                 Path(upload).unlink(missing_ok=True)
+            if isinstance(error, APIError):
+                raise
             raise APIError(503, "unavailable", "변경을 시작할 수 없습니다.") from None
         return job_id
 
@@ -441,8 +461,11 @@ class Application:
                     from .knowledge import extract_pdf
                     payload.update(extract_pdf(Path(upload), max_pages=300))
                 old = self.engine
+                # Compare persisted state, not the engine's effective settings:
+                # optional defaults and score clamps are not administrator edits.
+                previous = self.store.snapshot()
                 candidate = self.store.prepare_change(kind, payload)
-                self.authorize_candidate(user, old.data, candidate)
+                self.authorize_candidate(user, previous, candidate)
                 new_engine = self.engine_factory(self.runtime, candidate)
                 self.store.commit_change(candidate, expected_revision=old.revision,
                                          actor=user["id"], operation=kind)
@@ -460,7 +483,8 @@ class Application:
 
 
 class PortalHTTPServer(ThreadingHTTPServer):
-    daemon_threads = True
+    # ThreadingMixIn joins non-daemon handlers before Application.close().
+    daemon_threads = False
     block_on_close = True
     allow_reuse_address = True
 
@@ -676,6 +700,7 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/admin/knowledge":
                 return self.respond(200, self.app.visible_snapshot(user))
             if route == "/api/admin/questions":
+                self.app.question_history(user)
                 rows = self.app.store.inbox(user["businesses"])
                 rows = [self._safe_log(row) for row in rows if row.get("business") in user["businesses"]]
                 return self.respond(200, {"questions": rows})
@@ -760,6 +785,7 @@ class Handler(BaseHTTPRequestHandler):
             body = self.body()
             match = re.fullmatch(r"/api/admin/questions/([0-9]{1,18})/resolve", route)
             if match and self.command == "POST":
+                self.app.question_history(user)
                 row = self.app.store.get_question(int(match[1]))
                 if not row or row.get("business") not in user["businesses"]:
                     raise APIError(404, "not_found", "질문을 찾을 수 없습니다.")
@@ -815,12 +841,15 @@ class Handler(BaseHTTPRequestHandler):
             root = self.app.data_dir.resolve() / "uploads"
             root.mkdir(parents=True, exist_ok=True)
             target = root / payload["file"]
-            with target.open("xb") as file:
-                file.write(pdf)
+            created = False
             try:
+                with target.open("xb") as file:
+                    created = True
+                    file.write(pdf)
                 job_id = self.app.submit(user, "document", payload, upload=target)
             except Exception:
-                target.unlink(missing_ok=True)
+                if created:
+                    target.unlink(missing_ok=True)
                 raise
             return self.respond(202, {"job_id": job_id})
         except (ValueError, UnicodeError, TypeError):
@@ -834,18 +863,21 @@ class Handler(BaseHTTPRequestHandler):
             size = os.fstat(stream.fileno()).st_size
             start, end, status = 0, size - 1, 200
             extra = {"Content-Disposition": 'inline; filename="document.pdf"', "Accept-Ranges": "bytes"}
-            ranges = self.headers.get_all("Range", [])
+            # Range applies to GET only. HEAD describes the full representation.
+            ranges = self.headers.get_all("Range", []) if self.command == "GET" else []
             if ranges:
-                match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", ranges[0]) if len(ranges) == 1 else None
+                match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", ranges[0]) if len(ranges) == 1 and len(ranges[0]) <= 128 else None
                 if not match or not any(match.groups()):
-                    raise APIError(416, "invalid_range", "요청 범위를 확인해 주세요.")
+                    return self.respond(416, {"error": {"code": "invalid_range", "message": "요청 범위를 확인해 주세요."}},
+                                        {"Content-Range": f"bytes */{size}"})
                 if match[1]:
                     start = int(match[1])
                     end = min(int(match[2]), size - 1) if match[2] else size - 1
                 else:
                     start = max(0, size - int(match[2]))
                 if not 0 <= start <= end < size:
-                    raise APIError(416, "invalid_range", "요청 범위를 확인해 주세요.")
+                    return self.respond(416, {"error": {"code": "invalid_range", "message": "요청 범위를 확인해 주세요."}},
+                                        {"Content-Range": f"bytes */{size}"})
                 status = 206
                 extra["Content-Range"] = f"bytes {start}-{end}/{size}"
             self._headers(status, "application/pdf", max(0, end - start + 1), extra, pdf=True)

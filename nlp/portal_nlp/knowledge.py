@@ -14,6 +14,7 @@ from urllib.parse import unquote, urlsplit
 import uuid
 from .dataset import read_csv
 from .privacy import detect_privacy
+from .retrieval_policy import CLARIFICATION_DEFAULTS
 
 
 class KnowledgeError(ValueError):
@@ -26,7 +27,7 @@ class RevisionConflict(KnowledgeError):
 
 _DEFAULTS = dict(answer_threshold=.92, no_answer_threshold=.88, minimum_margin=.04,
                  qa_min_score=.86, qa_min_margin=.025, document_min_score=.72,
-                 chunk_tokens=384, chunk_overlap=40, screen_routes={})
+                 chunk_tokens=384, chunk_overlap=40, screen_routes={}, **CLARIFICATION_DEFAULTS)
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}\Z")
 _TABLES = {"intent": ("intents", "intent_key"), "example": ("examples", "id"),
            "qa": ("qa", "qa_key"), "document": ("documents", "id")}
@@ -366,6 +367,11 @@ class KnowledgeStore:
             value = settings.get(key)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
                 raise KnowledgeError("Invalid threshold")
+        for key in CLARIFICATION_DEFAULTS:
+            if key in settings:
+                value = settings[key]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value) or not 0 <= value <= 1:
+                    raise KnowledgeError("Invalid clarification threshold")
         if settings["answer_threshold"] < settings["no_answer_threshold"]:
             raise KnowledgeError("Answer threshold must not be below no-answer threshold")
         budget, overlap = settings.get("chunk_tokens"), settings.get("chunk_overlap")

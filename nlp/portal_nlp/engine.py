@@ -18,6 +18,7 @@ import uuid
 from .classifier import Classifier, Policy
 from .dataset import Dataset, Example, Intent, split_values
 from .privacy import detect_privacy, safe_question
+from .retrieval_policy import RETRIEVAL_POLICY_VERSION
 
 QUERY = "query: "
 PASSAGE = "passage: "
@@ -65,7 +66,9 @@ class SemanticRuntime:
             encoder = SentenceTransformer(self.model, revision=self.revision,
                                           local_files_only=not self.allow_download,
                                           device="cpu")
-            dimension = encoder.get_sentence_embedding_dimension()
+            dimension_method = getattr(encoder, "get_embedding_dimension", None)
+            dimension = (dimension_method() if dimension_method is not None
+                         else encoder.get_sentence_embedding_dimension())
             if not isinstance(dimension, int) or dimension < 1:
                 raise ValueError("Invalid model embedding dimension")
             self._dimension = dimension
@@ -189,6 +192,25 @@ class PortalEngine:
         self.qa_min_score = self._threshold("qa_min_score", .86)
         self.qa_min_margin = self._threshold("qa_min_margin", .025)
         self.document_min_score = self._threshold("document_min_score", .72)
+        # Clarification is distinct from automatic answering. Existing saved
+        # snapshots without these optional fields retain their old thresholds.
+        self.qa_candidate_min_score = min(self.qa_min_score,
+            self._threshold("qa_candidate_min_score", self.qa_min_score))
+        self.qa_direct_min_score = max(self.qa_min_score,
+            self._threshold("qa_direct_min_score", self.qa_min_score))
+        self.candidate_intent_floor = min(self.policy.no_answer_threshold,
+            self._threshold("candidate_intent_floor", self.policy.no_answer_threshold))
+        self.candidate_document_min_score = max(self.document_min_score,
+            self._threshold("candidate_document_min_score", self.document_min_score))
+        self.candidate_page_min_margin = self._threshold("candidate_page_min_margin", 0.)
+        self.document_direct_min_score = max(self.document_min_score,
+            self._threshold("document_direct_min_score", self.document_min_score))
+        self._settings.update(qa_candidate_min_score=self.qa_candidate_min_score,
+            qa_direct_min_score=self.qa_direct_min_score, candidate_intent_floor=self.candidate_intent_floor,
+            candidate_document_min_score=self.candidate_document_min_score,
+            candidate_page_min_margin=self.candidate_page_min_margin,
+            document_direct_min_score=self.document_direct_min_score)
+        self._data["settings"] = deepcopy(self._settings)
         self._intents = {r["intent_key"]: r for r in self._data.get("intents", []) if r.get("active", True) is True}
         self._qa = {r["qa_key"]: r for r in self._data.get("qa", []) if r.get("active", True) is True}
         self._documents = {r["id"]: r for r in self._data.get("documents", []) if r.get("active", True) is True}
@@ -212,8 +234,15 @@ class PortalEngine:
     def settings(self):
         return deepcopy(self._settings)
 
+    @property
+    def policy_version(self):
+        return RETRIEVAL_POLICY_VERSION
+
     def _threshold(self, name, default):
-        value = float(self.settings.get(name, default))
+        raw = self._settings.get(name, default)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise ValueError("Invalid retrieval threshold")
+        value = float(raw)
         if not math.isfinite(value) or not 0 <= value <= 1:
             raise ValueError("Invalid retrieval threshold")
         return value
@@ -366,13 +395,14 @@ class PortalEngine:
             return self._none(question, trace, started)
         score, chunk = max(scored, key=lambda item: item[0])
         trace = trace + [self._step("문서 구절 비교", "허용된 문서의 페이지별 구절과 질문의 의미 유사도를 비교했습니다.")]
-        if score < self.document_min_score:
+        if score < self.document_direct_min_score:
             return self._none(question, trace, started)
         source = self._source(chunk["document_id"], chunk["page"], chunk["quote"])
         return self._result("answer", question, trace, started, "문서 원문에서 찾은 구절입니다.",
             answer={"title": chunk["title"], "text": chunk["quote"], "mode": "document_quote", "sources": [source]})
 
-    def _route(self, question, key, vector, business, docs, doc_allowlist, trace, started, qa_key=None):
+    def _route(self, question, key, vector, business, docs, doc_allowlist, trace, started, qa_key=None,
+               allow_direct=True):
         intent = self._intents[key]
         kind = intent["target_type"]
         if kind == "QA":
@@ -381,13 +411,16 @@ class PortalEngine:
                 return self._qa_answer(question, qa_key, trace, started) if qa_key in keys else self._none(question, trace, started)
             ranked = sorted(((k, self._score(vector, self._qa_vectors[k])) for k in keys), key=lambda p: (-p[1], p[0]))
             trace = trace + [self._step("등록 질문 비교", "선택된 분류에 연결된 허용 질문을 비교했습니다.")]
-            if not ranked or ranked[0][1] < self.qa_min_score:
+            if not ranked or ranked[0][1] < self.qa_candidate_min_score:
                 return self._none(question, trace, started)
-            if (len(ranked) > 1 and ranked[1][1] >= self.qa_min_score
-                    and ranked[0][1] - ranked[1][1] < self.qa_min_margin):
+            close_second = (len(ranked) > 1 and ranked[1][1] >= self.qa_candidate_min_score
+                            and ranked[0][1] - ranked[1][1] < self.qa_min_margin)
+            if not allow_direct or ranked[0][1] < self.qa_direct_min_score or close_second:
                 candidates = [{"label": self._qa[k]["question"], "intent_key": key, "qa_key": k, "score": score}
-                              for k, score in ranked[:3] if score >= self.qa_min_score]
-                return self._result("candidates", question, trace, started, "어떤 질문인지 선택해 주세요.", candidates=candidates)
+                              for k, score in ranked[:3] if score >= self.qa_candidate_min_score
+                              and (k == ranked[0][0] or ranked[0][1] - score < self.qa_min_margin)]
+                return self._result("candidates", question, trace, started,
+                    "관련 등록 질문을 선택해 주세요. 선택 전에는 답변을 단정하지 않습니다.", candidates=candidates)
             return self._qa_answer(question, ranked[0][0], trace, started)
         if qa_key is not None:
             return self._none(question, trace, started)
@@ -399,6 +432,74 @@ class PortalEngine:
                 started, "연결된 화면입니다." if route else "이 화면은 아직 연결되지 않았습니다.",
                 screen={"label": intent["name"], "path": route, "available": route is not None})
         return self._none(question, trace, started)
+
+    def _page_scores(self, vector, docs):
+        scores = {}
+        for chunk, embedding in zip(self._chunks, self._chunk_vectors):
+            if chunk["document_id"] in docs:
+                page = (chunk["document_id"], chunk["page"])
+                scores[page] = max(scores.get(page, -1.), self._score(vector, embedding))
+        return scores
+
+    def _recover_candidates(self, question, vector, scores, business, docs, intents,
+                            doc_allowlist, trace, started):
+        """Recover selectable facts only when question, intent and source agree.
+
+        Never turn this lower-confidence recovery into an automatic answer.
+        No lexical trigger rules or evaluation labels enter this path.
+        """
+        if self.candidate_intent_floor >= self.policy.no_answer_threshold:
+            return self._none(question, trace, started)
+        scored_pages = self._page_scores(vector, docs)
+        if not scored_pages:
+            return self._none(question, trace, started)
+        ordered_pages = sorted(scored_pages.items(), key=lambda item: item[1], reverse=True)
+        best_page, page_score = ordered_pages[0]
+        runner_up = ordered_pages[1][1] if len(ordered_pages) > 1 else 0.
+        if (page_score < self.candidate_document_min_score
+                or page_score - runner_up < self.candidate_page_min_margin):
+            return self._none(question, trace, started)
+        permitted_qas = {qa_key for key in intents if self._intents[key]["target_type"] == "QA"
+                        for qa_key in self._route_qas(self._intents[key], business, docs, doc_allowlist)}
+        qa_scores = {key: self._score(vector, self._qa_vectors[key]) for key in permitted_qas}
+        global_qa_score = max(qa_scores.values(), default=-1.)
+        intent_scores = {}
+        for example, score in zip(self.dataset.examples, scores):
+            if example.intent_key in intents:
+                intent_scores[example.intent_key] = max(intent_scores.get(example.intent_key, -1.), score)
+        recovered = {}
+        for key in sorted(intents):
+            intent = self._intents[key]
+            if intent_scores.get(key, -1.) < self.candidate_intent_floor or intent["target_type"] != "QA":
+                continue
+            for qa_key in self._route_qas(intent, business, docs, doc_allowlist):
+                qa = self._qa[qa_key]
+                if (qa.get("source_doc_id"), qa.get("source_page")) != best_page:
+                    continue
+                score = qa_scores[qa_key]
+                if score >= self.qa_candidate_min_score and global_qa_score - score <= self.qa_min_margin:
+                    candidate = {"label": qa["question"], "intent_key": key, "qa_key": qa_key, "score": score}
+                    old = recovered.get(qa_key)
+                    if old is None or (score, key) > (old["score"], old["intent_key"]):
+                        recovered[qa_key] = candidate
+        # A supported topic may still need a payment-method or other QA choice.
+        # Retain nearby questions in that same authorized topic, not just the
+        # anchor page, while demanding evidence on each additional source page.
+        anchored = dict(recovered)
+        for anchor in anchored.values():
+            key = anchor["intent_key"]
+            for qa_key in self._route_qas(self._intents[key], business, docs, doc_allowlist):
+                qa, score = self._qa[qa_key], qa_scores[qa_key]
+                source_score = scored_pages.get((qa.get("source_doc_id"), qa.get("source_page")), -1.)
+                if (score >= self.qa_candidate_min_score and source_score >= self.candidate_document_min_score
+                        and 0 <= anchor["score"] - score < self.qa_min_margin and qa_key not in recovered):
+                    recovered[qa_key] = {"label": qa["question"], "intent_key": key, "qa_key": qa_key, "score": score}
+        candidates = sorted(recovered.values(), key=lambda c: (-c["score"], c["qa_key"], c["intent_key"]))[:3]
+        if not candidates:
+            return self._none(question, trace, started)
+        trace = trace + [self._step("등록 질문 재확인", "분류 예시·등록 질문·허용 근거 페이지가 함께 맞는 후보만 제시했습니다.")]
+        return self._result("candidates", question, trace, started,
+            "확실히 답하기 어려워 관련 등록 질문을 제시합니다. 맞는 질문을 선택해 주세요.", candidates=candidates)
 
     def ask(self, question: str, business: str, mode="auto", allowed_doc_ids=None, allowed_intent_keys=None):
         started = time.perf_counter()
@@ -419,11 +520,29 @@ class PortalEngine:
         prediction = Classifier(self.dataset, _ScoredRanker(scores), self.policy).predict(question, business, intents)
         trace.append(self._step("질문 분류", "질문과 등록 예시의 의미 유사도를 비교했습니다."))
         if prediction["decision"] == "no_answer":
-            return self._none(question, trace, started)
+            return self._recover_candidates(question, vector, scores, business, docs, intents,
+                                            allowed_doc_ids, trace, started)
         if prediction["decision"] == "intent_match":
             return self._route(question, prediction["candidates"][0]["intent_key"], vector, business, docs, allowed_doc_ids, trace, started)
+        eligible = [r for r in prediction["candidates"] if r["score"] >= self.policy.no_answer_threshold]
+        if len(eligible) == 1 and eligible[0]["target_type"] == "QA":
+            return self._route(question, eligible[0]["intent_key"], vector, business, docs,
+                               allowed_doc_ids, trace, started, allow_direct=False)
+        if len(eligible) > 1 and all(row["target_type"] == "QA" for row in eligible):
+            keys = {key for row in eligible
+                    for key in self._route_qas(self._intents[row["intent_key"]], business, docs, allowed_doc_ids)}
+            support = {key: self._score(vector, self._qa_vectors[key]) for key in keys}
+            if not support or max(support.values()) < self.qa_min_score:
+                pages = self._page_scores(vector, docs)
+                best_page, page_score = max(pages.items(), key=lambda item: item[1]) if pages else (None, -1.)
+                grounded = page_score >= self.candidate_document_min_score and any(
+                    score >= self.qa_candidate_min_score
+                    and (self._qa[key].get("source_doc_id"), self._qa[key].get("source_page")) == best_page
+                    for key, score in support.items())
+                if not grounded:
+                    return self._none(question, trace, started)
         candidates = [{"label": r["name"], "intent_key": r["intent_key"], "score": r["score"]}
-                      for r in prediction["candidates"] if r["score"] >= self.policy.no_answer_threshold]
+                      for r in eligible]
         return self._result("candidates", question, trace, started, "어떤 내용인지 선택해 주세요.", candidates=candidates[:3])
 
     def select(self, question, intent_key, business, qa_key=None, allowed_doc_ids=None, allowed_intent_keys=None):
