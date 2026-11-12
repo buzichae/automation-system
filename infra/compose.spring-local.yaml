@@ -1,0 +1,50 @@
+name: ax-portal-spring-local
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: portal_spring
+      POSTGRES_USER: portal_spring
+      POSTGRES_PASSWORD: ${SPRING_LOCAL_DB_PASSWORD:?Set SPRING_LOCAL_DB_PASSWORD in .env.spring-local}
+      TZ: Asia/Seoul
+    volumes:
+      - spring-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "portal_spring", "-d", "portal_spring"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  spring:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile.spring
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: portal_spring
+      DB_USER: portal_spring
+      DB_PASSWORD: ${SPRING_LOCAL_DB_PASSWORD:?Set SPRING_LOCAL_DB_PASSWORD in .env.spring-local}
+      BASE_PATH: /portal
+      AUTH_MODE: test
+      TEST_LOGIN_PASSWORD: ${SPRING_LOCAL_LOGIN_PASSWORD:?Set SPRING_LOCAL_LOGIN_PASSWORD in .env.spring-local}
+      SEED_PATH: /seed
+      TZ: Asia/Seoul
+    ports:
+      - "127.0.0.1:${SPRING_LOCAL_PORT:-8081}:8080"
+    volumes:
+      - ../seed:/seed:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      # /api/me returns 401 when Spring is ready and no session was provided.
+      test: ["CMD-SHELL", "test \"$$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 http://127.0.0.1:8080/portal/api/me)\" = 401"]
+      interval: 5s
+      timeout: 4s
+      start_period: 30s
+      retries: 15
+
+volumes:
+  spring-db-data:

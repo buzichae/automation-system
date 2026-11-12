@@ -152,3 +152,73 @@ X-XSRF-TOKEN: {{xsrf}}
 }
 
 > save-xsrf.js
+
+
+### 12. 과정 목록 (로그인한 사람이 볼 수 있는 과정. 담당자에게 폐쇄된 조직 과정은 안 보임)
+GET {{baseUrl}}/api/courses?status=ONGOING&sort=startDate,desc
+
+### 13. 과정 상세 → 볼 수 없으면 403 OUT_OF_SCOPE, 보관·없는 과정은 404
+GET {{baseUrl}}/api/courses/1
+
+### 14. 과정별 할 일 → 담당자는 내 영역(열람 허용이면 전체), 영역 리더는 다른 조직이면 자기 영역만
+GET {{baseUrl}}/api/courses/1/tasks?stage=준비
+
+### 15. 일정 변경 이력 (최신순)
+GET {{baseUrl}}/api/courses/1/changes
+
+### 16. 과정 CSV 가져오기: 관리자로 다시 로그인 (11번에서 리더로 바꿨으면)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 17. 가져오기 양식 (현재 영역 기준 머리글, UTF-8 BOM)
+GET {{baseUrl}}/api/admin/courses/import/template.csv
+
+### 18. 미리보기: 더미 팩 courses_변경.csv → 추가 1 · 변경 1(종료일) · 이번 파일에 없음 1. 저장은 작업 기록만
+POST {{baseUrl}}/api/admin/courses/import?dryRun=true
+Content-Type: multipart/form-data; boundary=PortalBoundary
+X-XSRF-TOKEN: {{xsrf}}
+
+--PortalBoundary
+Content-Disposition: form-data; name="file"; filename="courses_변경.csv"
+Content-Type: text/csv
+
+< ../../seed/03_과정/courses_변경.csv
+--PortalBoundary--
+
+> {% client.global.set("jobId", response.body.jobId); %}
+
+
+### 19. 적용 → {added, changed, recalculatedTasks}. 같은 작업을 다시 적용하면 409 IMPORT_NOT_APPLICABLE
+POST {{baseUrl}}/api/admin/imports/{{jobId}}/apply
+X-XSRF-TOKEN: {{xsrf}}
+
+### 20. 오류 섞인 파일 미리보기 → 줄별 오류 5건 (27번: 이 작업을 적용하면 422 IMPORT_HAS_ERRORS)
+POST {{baseUrl}}/api/admin/courses/import?dryRun=true
+Content-Type: multipart/form-data; boundary=PortalBoundary
+X-XSRF-TOKEN: {{xsrf}}
+
+--PortalBoundary
+Content-Disposition: form-data; name="file"; filename="courses_오류섞임.csv"
+Content-Type: text/csv
+
+< ../../seed/03_과정/courses_오류섞임.csv
+--PortalBoundary--
+
+> {% client.global.set("jobId", response.body.jobId); %}
+
+
+### 21. 오류 있는 작업 적용 → 422 IMPORT_HAS_ERRORS
+POST {{baseUrl}}/api/admin/imports/{{jobId}}/apply
+X-XSRF-TOKEN: {{xsrf}}
+
+### 22. 가져오기 기록 (최신순, 처리자·상태·건수)
+GET {{baseUrl}}/api/admin/imports

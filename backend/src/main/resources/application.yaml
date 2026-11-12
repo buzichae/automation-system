@@ -11,6 +11,11 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # 업로드 한도 (PDF 20MB). CSV 5MB 는 가져오기 서비스에서 따로 확인
+      max-file-size: 20MB
+      max-request-size: 21MB
   session:
     jdbc:
       # 세션 테이블은 Flyway(V2__spring_session.sql)로만 관리한다

@@ -327,7 +327,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 항목 | 임시안 |
 |---|---|
 | `GET /api/tasks/my`의 `date`·`scope` 의미 | `date`는 상태(OVERDUE 등) 계산 기준일(없으면 오늘). `scope=area`(기본)는 내가 담당인 할 일, `scope=all`은 맡은 과정의 모든 영역이며 내 영역이 다른 영역 열람 허용(Y)일 때만 넓어짐(N이면 area와 같음, 400 아님). 폐쇄된 조직 과정은 리더·관리자 역할이 없으면 빠짐 |
-| 가져오기 `dryRun=false` 동작 | 명세서 v3의 현재 설명대로 |
+| 가져오기 `dryRun=false` 동작 | 명세서 v3에서 「확인 필요」라 미리보기(`dryRun=true`)만 받고 `false`·없음은 400. 적용은 `POST /api/admin/imports/{jobId}/apply`로만 (오류 줄이 있으면 적용 불가라 미리보기를 거치게 함, 27번) |
 | P01~P03·P05 「거부」 HTTP 코드 | 403 (`FORBIDDEN` / `OUT_OF_SCOPE`). P03은 해당 없음 |
 | 승인 대기 계정의 `/api/me` 호출 | 가능 |
 | 영역 리더의 가입 승인·역할 부여 | 불가 (조직 단위 리더는 위 「결정됨」대로) |
@@ -345,8 +345,11 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 처리 API 판정 순서 | 404·403(볼 수 없음) → 409 상시 업무 → 409 상태 → 403 권한 |
 | 리더 확인 일괄 (명세서 제안) | 리더·관리자만(아니면 403). 할 일마다 따로 처리해 성공 건은 반영, 실패 코드는 단건과 같음. 같은 ID는 한 번만 |
 | 목록 상태 필터·정렬 | 상태는 SQL에서 계산해 필터·페이지가 맞게 함. 이름 정렬은 ICU 정렬(`und-x-icu`, 가나다순). 상시 업무는 어떤 정렬이든 맨 뒤 |
-| `GET /api/tasks` 리더 범위 (`scope=leader`) | 리더로서 볼 수 있는 할 일 전체(`TaskScopePolicy`와 같음, 16번): 자기 조직 과정 + 모든 조직의 자기 영역 + 영역 리더 소속 조직의 다른 영역(보기만) + 폐쇄된 조직 과정. 「보기만」 건은 확인 대기 목록에도 나오지만 확인하면 403이라, 목록 각 줄에 `canReview`(명세서에 없는 추가 필드, 상세 `permissions.canConfirm`과 같은 판정)를 넣어 화면이 확인 버튼을 끌 수 있게 함. 관리자는 scope와 상관없이 전체, 리더의 `scope=all`은 403 `FORBIDDEN`, scope 없으면 400 |
+| `GET /api/tasks` 리더 범위 (`scope=leader`) | 리더로서 볼 수 있는 할 일 전체(`TaskScopePolicy`와 같음, 16번): 자기 조직 과정 + 모든 조직의 자기 영역 + 영역 리더 소속 조직의 다른 영역(보기만) + 폐쇄된 조직 과정. 「보기만」 건은 확인 대기 목록에도 나오지만 확인하면 403이라, 목록 각 줄에 `canConfirm`(명세서에 없는 추가 필드, 상세 `permissions.canConfirm`과 같은 이름·판정, 내 할 일·과정별 할 일 목록에도 옴)를 넣어 화면이 확인 버튼을 끌 수 있게 함. 관리자는 scope와 상관없이 전체, 리더의 `scope=all`은 403 `FORBIDDEN`, scope 없으면 400 |
 | 담당자 홈 `GET /api/home/assignee` (명세서 제안) | 대상은 `/my` 기본 범위(내가 담당인 할 일, 폐쇄된 조직 제외). `counts.courses`는 담당 과정 중 끝나지 않은 과정(종료일 ≥ 오늘). `nextTask`는 오늘 이후 마감인 미완료 중 가장 빠른 것(기한 지남은 `counts.overdue`로 따로). `week.count`는 그날 마감 전체(완료 포함), `hasOverdue`는 그날 마감 중 기한 지난 미완료가 있는지 |
+| 리더 홈 `GET /api/home/leader`, `/feed` (명세서 제안) | 대상은 `GET /api/tasks?scope=leader`와 같은 범위(관리자는 전체). `awaitingReview`는 그 목록의 확인 대기 total(보기만 하는 건 포함). `overdueTrend`는 이번 주 포함 6주(월~일), 그 주 마감인데 마감일까지 완료 안 된 할 일(지금 미완료 + 늦게 완료), 오늘 이후 마감은 안 셈. `courseProgress`는 끝나지 않은 과정의 진행률로 과정 목록·상세 `progress`와 같은 값(마감 지난 할 일 중 완료 비율, 내림, 상시 제외). `feed`는 범위 안 처리 기록 최신순, 메모 없으면 `""`. `/feed`에도 `business` 선택 파라미터를 더함. 리더·관리자 아니면 403 |
+| 과정 조회 `GET /api/courses`, `/{id}`, `/tasks`, `/changes` (명세서 제안) | 볼 수 있는 과정은 `security/ScopeSql.COURSE_SQL`: 관리자 전체, 리더는 폐쇄된 조직 + 자기 조직 + 자기 영역 할 일이 있는 과정 + 영역 리더 소속 조직(보기만), 담당자는 배정 과정(폐쇄된 조직 제외). 못 보면 403 `OUT_OF_SCOPE`(P01 「요약」), 보관·없음 404. 과정별 할 일은 `TaskScopePolicy`와 같은 기준(`COURSE_TASK_SQL`). 응답 모양은 관리용 과정과 같음(진행률·경고 포함). 변경 이력의 `changes`는 달라진 시작일·종료일만, `actor`는 바꾼 사람(CSV 가져오기는 적용한 관리자), 기록에 사람이 없으면 null |
+| 과정 CSV 가져오기 (명세서 제안 구조) | 열은 이름으로 읽고 7개 필수(`external_key` `business` `name` `start_date` `end_date` `capacity` `org_unit`), `assignee_<영역 code>`는 있는 영역만 그 목록으로 바꿈(빈 칸 = 담당자 없음, 열 없는 영역은 그대로). 필수 열 없음·모르는 `assignee_` 열은 파일 전체 400. 줄 `line`은 머리글 다음 줄이 1(명세서 예시), 「이번 파일에 없음」은 `line: null`. 명세서 줄 오류 코드 외에 `VALUE_REQUIRED`(과정명·날짜 빈 칸) `VALUE_TOO_LONG` `EXTERNAL_KEY_DUPLICATED`(파일 안 중복) `UNKNOWN_ORG_UNIT` `INVALID_EMAIL` `BUSINESS_CHANGED`(등록된 과정의 사업 변경 불가) 추가. `changes`는 `{field, before, after}`, field는 `name` `startDate` `endDate` `capacity` `orgUnit` `assignee_<code>`(담당자는 `;`로 이은 값). 파일 형식은 내용으로 확인(UTF-8 글자 파일만, 엑셀·EUC-KR 등은 `UNSUPPORTED_FILE_TYPE`). 적용은 저장한 원래 값으로 다시 판정해 오류가 생기면 422, 작업 건수도 다시 판정한 값으로 바꿈. 감사 로그는 `COURSE_IMPORT`(작업) + 추가 과정 `COURSE_CREATE` + 바뀐 과정 `COURSE_IMPORT_UPDATE`. `last_imported_at`은 파일에 있던 과정(추가·변경·그대로) |
 | 리더 홈 `GET /api/home/leader`, `/feed` (명세서 제안) | 대상은 `GET /api/tasks?scope=leader`와 같은 범위(관리자는 전체). `awaitingReview`는 그 목록의 확인 대기 total(보기만 하는 건 포함). `overdueTrend`는 이번 주 포함 6주(월~일), 그 주 마감인데 마감일까지 완료 안 된 할 일(지금 미완료 + 늦게 완료), 오늘 이후 마감은 안 셈. `courseProgress`는 끝나지 않은 과정의 범위 안 할 일 완료율(내림, 상시 제외). `feed`는 범위 안 처리 기록 최신순, 메모 없으면 `""`. `/feed`에도 `business` 선택 파라미터를 더함. 리더·관리자 아니면 403 |
 | 공휴일 조회 `GET /api/holidays` (명세서 제안) | 로그인한 사람 모두. `holiday` 표 그대로(마감 계산과 같은 쉬는 날), 그해 1/1~12/31 날짜순, `year` 없으면 올해(KST), 2000~2100 밖이면 400. `source`는 `API`·`MANUAL` |
 
