@@ -52,6 +52,9 @@ alert:
   channel: ${ALERT_CHANNEL:DISCORD}
   # 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음 (.env 에만, 저장소·로그에 남기지 않음)
   webhook-url: ${ALERT_WEBHOOK_URL:}
+  scheduler:
+    # 하루 1회 알림 스케줄러 (영업일, 설정 alert_send_time 이후 1회). 같은 채널을 쓰는 서버가 여럿이면 하나만 켤 것
+    enabled: ${ALERT_SCHEDULER_ENABLED:true}
 
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/

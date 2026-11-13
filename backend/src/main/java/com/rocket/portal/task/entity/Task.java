@@ -100,6 +100,13 @@ public class Task {
     @Column(name = "needs_attention", nullable = false)
     private boolean needsAttention;
 
+    /**
+     * 마감 임박 알림 다시 보내기 기준 시각 (alert/service/AlertDigestService). 마감일이 바뀌거나(밀림·당겨짐 모두) 완료되면
+     * 지금으로 바꾼다 → 그 전에 보낸 마감 임박 알림은 보낸 것으로 치지 않아, 다시 임박이 되면 한 번 더 보낸다
+     */
+    @Column(name = "alert_reset_at")
+    private OffsetDateTime alertResetAt;
+
     /** 계산 결과로 새 할 일 */
     public static Task create(long courseId, PlannedTask p) {
         Task t = new Task();
@@ -121,6 +128,7 @@ public class Task {
         if (samePlan(p)) {
             return false;
         }
+        resetAlertIfDueChanges(p, now);
         copyPlan(p);
         this.updatedAt = now;
         return true;
@@ -133,6 +141,7 @@ public class Task {
         this.completedBy = userId;
         this.completedAt = now;
         this.updatedAt = now;
+        this.alertResetAt = now;   // 완료 → 취소로 다시 미완료가 되면 마감 임박 알림을 다시 보냄
     }
 
     /**
@@ -156,6 +165,7 @@ public class Task {
             return;
         }
         this.status = TaskStatus.TODO;
+        resetAlertIfDueChanges(p, now);
         copyPlan(p);
     }
 
@@ -253,6 +263,13 @@ public class Task {
         this.dueDate = p.dueDate();
         this.shiftReason = p.shiftReason();
         this.requiresLeaderCheck = p.requiresLeaderCheck();
+    }
+
+    /** 마감일이 바뀌면 마감 임박 알림을 다시 보낼 수 있게 한다 */
+    private void resetAlertIfDueChanges(PlannedTask p, OffsetDateTime now) {
+        if (!Objects.equals(dueDate, p.dueDate())) {
+            this.alertResetAt = now;
+        }
     }
 
     private void requireTodo() {

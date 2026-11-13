@@ -1,0 +1,348 @@
+package com.rocket.portal.alert;
+
+import com.rocket.portal.alert.service.AlertDigestService;
+import com.rocket.portal.alert.service.AlertJobRunner;
+import com.rocket.portal.common.time.ClockConfig;
+import com.rocket.portal.seed.SeedResetService;
+import com.rocket.portal.support.MutableClock;
+import com.rocket.portal.support.TestcontainersConfiguration;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * 하루 1회 메신저 알림 (PROJECT_OVERVIEW 4.10, 질의응답 24·30번).
+ * 테스트 안에 띄운 가짜 웹훅(디스코드 형식)으로 보낸다. 스케줄러는 꺼 두고 {@link AlertJobRunner} 를 직접 부른다.
+ * <pre>
+ * 기준: 2026-11-13(금), 임박 3영업일 → 11-13 ~ 11-18 임박, 11-19 ~ 11-20 7일 안
+ * 할 일 1  과정 1 영역 1  11-11  기한 지남
+ * 할 일 2  과정 1 영역 2  11-17  마감 임박
+ * 할 일 3  과정 1 영역 1  11-20  7일 안 (안 보냄)
+ * 할 일 4  과정 1 상시          (안 보냄)
+ * 할 일 5  과정 1 영역 1  11-10  완료 (안 보냄)
+ * 할 일 6  과정 2(조직 2) 영역 1  11-12  기한 지남 → 관리자만
+ * </pre>
+ */
+@SpringBootTest
+@Import({TestcontainersConfiguration.class, AlertDigestTest.ClockOverride.class})
+class AlertDigestTest {
+
+    private static final Instant FRI_0930 = Instant.parse("2026-11-13T00:30:00Z");
+    private static final Instant MON_0930 = Instant.parse("2026-11-16T00:30:00Z");
+    private static final LocalDate FRI = LocalDate.of(2026, 11, 13);
+
+    private static final HttpServer WEBHOOK;
+    private static final List<String> RECEIVED = new CopyOnWriteArrayList<>();
+    private static final AtomicInteger RESPONSE_STATUS = new AtomicInteger(204);
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    static {
+        try {
+            WEBHOOK = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+        WEBHOOK.createContext("/hook", exchange -> {
+            String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            int status = RESPONSE_STATUS.get();
+            if (status < 300) {
+                RECEIVED.add(JSON.readTree(body).get("content").asString());
+            }
+            exchange.sendResponseHeaders(status, -1);
+            exchange.close();
+        });
+        WEBHOOK.start();
+    }
+
+    @DynamicPropertySource
+    static void webhook(DynamicPropertyRegistry registry) {
+        registry.add("alert.webhook-url",
+                () -> "http://127.0.0.1:" + WEBHOOK.getAddress().getPort() + "/hook");
+    }
+
+    @AfterAll
+    static void stopWebhook() {
+        WEBHOOK.stop(0);
+    }
+
+    @Autowired
+    private AlertJobRunner runner;
+    @Autowired
+    private JdbcClient jdbc;
+    @Autowired
+    private SeedResetService reset;
+    @Autowired
+    private MutableClock clock;
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class ClockOverride {
+        @Bean
+        @Primary
+        MutableClock testClock() {
+            return new MutableClock(FRI_0930, ClockConfig.KST);
+        }
+    }
+
+    @BeforeEach
+    void setUp() {
+        clock.set(FRI_0930);
+        reset.reset();
+        RECEIVED.clear();
+        RESPONSE_STATUS.set(204);
+        jdbc.sql("""
+                INSERT INTO org_unit (name, sort_order) VALUES ('조직 단위 1', 1), ('조직 단위 2', 2);
+                INSERT INTO area (code, name, sort_order, allow_cross_area_view) VALUES
+                    ('area1', '영역 1', 1, false), ('area2', '영역 2', 2, false);
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES
+                    ('admin01@example.com', '관리자 1', 'ACTIVE', NULL),
+                    ('lead01@example.com', '리더 1', 'ACTIVE', 1),
+                    ('user01@example.com', '담당자 1', 'ACTIVE', 1),
+                    ('user02@example.com', '담당자 2', 'ACTIVE', 1),
+                    ('user03@example.com', '담당자 3', 'INACTIVE', 1),
+                    ('new01@example.com', '대기 1', 'PENDING', NULL);
+                INSERT INTO user_area (user_id, area_id) VALUES (3, 1), (4, 2), (5, 1);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES
+                    (1, 'ADMIN', 'ALL', NULL), (2, 'LEADER', 'ORG_UNIT', 1),
+                    (3, 'ASSIGNEE', NULL, NULL), (4, 'ASSIGNEE', NULL, NULL), (5, 'ASSIGNEE', NULL, NULL);
+                INSERT INTO business (name) VALUES ('사업 1');
+                INSERT INTO task_template (business_id, template_key, name, stage, area_id, base_date_type, sort_order) VALUES
+                    (1, 'T1', '할 일 1', '준비', 1, 'START_DATE', 1),
+                    (1, 'T2', '할 일 2', '운영', 2, 'END_DATE', 2),
+                    (1, 'T3', '할 일 3', '운영', 1, 'END_DATE', 3),
+                    (1, 'TA', '상시 할 일', '상시', 1, 'ALWAYS', 4),
+                    (1, 'T5', '할 일 5', '운영', 1, 'END_DATE', 5);
+                INSERT INTO course (business_id, external_key, name, start_date, end_date, capacity, length_type, org_unit_id)
+                    VALUES (1, 'C-1', '과정 1', '2026-11-02', '2026-12-31', 20, 'SHORT', 1),
+                           (1, 'C-2', '과정 2', '2026-11-02', '2026-12-31', 20, 'SHORT', 2);
+                INSERT INTO course_area_manager (course_id, area_id, email, user_id) VALUES
+                    (1, 1, 'user01@example.com', 3), (1, 2, 'user02@example.com', 4), (1, 1, 'user03@example.com', 5);
+                INSERT INTO task (course_id, template_id, area_id, due_date, shift_reason, status) VALUES
+                    (1, 1, 1, '2026-11-11', NULL, 'TODO'),
+                    (1, 2, 2, '2026-11-17', '토요일', 'TODO'),
+                    (1, 3, 1, '2026-11-20', NULL, 'TODO'),
+                    (1, 4, 1, NULL, NULL, 'TODO'),
+                    (1, 5, 1, '2026-11-10', NULL, 'DONE'),
+                    (2, 1, 1, '2026-11-12', NULL, 'TODO');
+                """).update();
+    }
+
+    private String messageFor(String name) {
+        List<String> found = RECEIVED.stream().filter(m -> m.lines().findFirst().orElse("").endsWith("· " + name)).toList();
+        assertThat(found).as(name + " 에게 간 알림").hasSize(1);
+        return found.getFirst();
+    }
+
+    private Map<String, Object> job() {
+        return jdbc.sql("SELECT last_run_date, last_status, last_message FROM scheduled_job WHERE job_name = 'ALERT_DIGEST'")
+                .query().singleRow();
+    }
+
+    private long alertCount(String result) {
+        return jdbc.sql("SELECT count(*) FROM alert WHERE result = :r").param("r", result).query(Long.class).single();
+    }
+
+    @Test
+    @DisplayName("받는 사람마다 한 통: 관리자 전체, 리더 범위, 담당자 본인 할 일 (기한 지남·임박만)")
+    void sendsOneDigestPerRecipient() {
+        Optional<AlertDigestService.Result> result = runner.runIfDue();
+
+        assertThat(result).hasValueSatisfying(r -> {
+            assertThat(r.recipients()).isEqualTo(4);
+            assertThat(r.tasks()).isEqualTo(7);
+            assertThat(r.success()).isTrue();
+        });
+        assertThat(RECEIVED).hasSize(4);
+
+        String admin = messageFor("관리자 1");
+        assertThat(admin).startsWith("[업무관리 포털] 11월 13일(금) 할 일 알림 · 관리자 1")
+                .contains("기한 지남 2건 · 마감 임박 1건")
+                .contains("· 과정 1 / 할 일 1 (영역 1) — 마감 11월 11일(수)")
+                .contains("· 과정 2 / 할 일 1 (영역 1) — 마감 11월 12일(목)")
+                .contains("· 과정 1 / 할 일 2 (영역 2) — 마감 11월 17일(화) · 당긴 사유: 토요일")
+                .doesNotContain("할 일 3", "상시", "할 일 5");
+        assertThat(admin.indexOf("과정 1 / 할 일 1")).isLessThan(admin.indexOf("과정 2 / 할 일 1"));   // 마감일 순
+        assertThat(admin.indexOf("기한 지남\n")).isLessThan(admin.indexOf("마감 임박\n"));
+
+        assertThat(messageFor("리더 1")).contains("기한 지남 1건 · 마감 임박 1건").doesNotContain("과정 2");
+        assertThat(messageFor("담당자 1")).contains("기한 지남 1건 · 마감 임박 0건", "과정 1 / 할 일 1")
+                .doesNotContain("마감 임박\n");
+        assertThat(messageFor("담당자 2")).contains("기한 지남 0건 · 마감 임박 1건", "과정 1 / 할 일 2");
+        assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 3") || m.contains("대기 1"));   // 비활성·승인 대기
+
+        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+        assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE channel = 'DISCORD' AND alert_date = '2026-11-13' AND sent_at IS NOT NULL")
+                .query(Long.class).single()).isEqualTo(7);
+        assertThat(job()).containsEntry("last_status", "SUCCESS")
+                .containsEntry("last_run_date", java.sql.Date.valueOf(FRI))
+                .containsEntry("last_message", "받는 사람 4명 · 알림 7건");
+    }
+
+    @Test
+    @DisplayName("같은 날 다시 돌려도 보내지 않음 (같은 알림 두 번 금지)")
+    void runsOncePerDay() {
+        runner.runIfDue();
+        clock.advance(Duration.ofHours(3));
+
+        assertThat(runner.runIfDue()).isEmpty();
+        assertThat(RECEIVED).hasSize(4);
+        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+    }
+
+    @Test
+    @DisplayName("다음 영업일: 기한 지남은 다시 보내고, 임박은 한 번만")
+    void overdueEveryBusinessDayDueSoonOnce() {
+        runner.runIfDue();
+        RECEIVED.clear();
+
+        clock.set(Instant.parse("2026-11-14T00:30:00Z"));   // 토요일
+        assertThat(runner.runIfDue()).isEmpty();
+
+        clock.set(MON_0930);
+        assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.recipients()).isEqualTo(3));
+        assertThat(RECEIVED).hasSize(3);
+        assertThat(messageFor("관리자 1")).startsWith("[업무관리 포털] 11월 16일(월)")
+                .contains("기한 지남 2건 · 마감 임박 0건").doesNotContain("할 일 2");
+        assertThat(messageFor("담당자 1")).contains("기한 지남 1건");
+        assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 2"));   // 임박 1건은 금요일에 보냄
+    }
+
+    @Test
+    @DisplayName("설정 시각 전·주말·공휴일에는 보내지 않음")
+    void onlyBusinessDaysAfterSendTime() {
+        clock.set(Instant.parse("2026-11-12T23:59:00Z"));   // 금 08:59
+        assertThat(runner.runIfDue()).isEmpty();
+
+        jdbc.sql("UPDATE setting SET alert_send_time = '10:00' WHERE id = 1").update();
+        clock.set(FRI_0930);
+        assertThat(runner.runIfDue()).isEmpty();
+
+        jdbc.sql("INSERT INTO holiday (holiday_date, name, source) VALUES ('2026-11-13', '테스트 휴무일', 'MANUAL')").update();
+        clock.set(Instant.parse("2026-11-13T02:00:00Z"));   // 금 11:00, 휴무일
+        assertThat(runner.runIfDue()).isEmpty();
+
+        assertThat(RECEIVED).isEmpty();
+        assertThat(alertCount("SUCCESS") + alertCount("PENDING") + alertCount("FAIL")).isZero();
+        assertThat(job()).containsEntry("last_run_date", null);
+    }
+
+    @Test
+    @DisplayName("서버가 늦게 켜져도 그날 안이면 바로 보냄 (놓친 실행 재실행)")
+    void catchesUpLateInTheDay() {
+        clock.set(Instant.parse("2026-11-13T08:00:00Z"));   // 금 17:00
+        assertThat(runner.runIfDue()).isPresent();
+        assertThat(RECEIVED).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("발송 실패: 줄과 작업을 FAIL 로 남기고 10분 뒤 실패한 사람에게만 다시 보냄")
+    void failureIsRecordedAndRetried() {
+        RESPONSE_STATUS.set(500);
+        assertThat(runner.runIfDue()).hasValueSatisfying(r -> {
+            assertThat(r.failed()).isEqualTo(4);
+            assertThat(r.success()).isFalse();
+        });
+        assertThat(alertCount("FAIL")).isEqualTo(7);
+        assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE error_message IS NOT NULL AND sent_at IS NULL")
+                .query(Long.class).single()).isEqualTo(7);
+        assertThat(job()).containsEntry("last_status", "FAIL");
+        assertThat((String) job().get("last_message")).startsWith("받는 사람 4명 · 알림 7건 · 실패 4명").doesNotContain("127.0.0.1");
+
+        RESPONSE_STATUS.set(204);
+        clock.advance(Duration.ofMinutes(5));
+        assertThat(runner.runIfDue()).isEmpty();
+
+        clock.advance(Duration.ofMinutes(6));
+        assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.success()).isTrue());
+        assertThat(RECEIVED).hasSize(4);
+        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+        assertThat(alertCount("FAIL")).isZero();
+
+        clock.advance(Duration.ofMinutes(30));
+        assertThat(runner.runIfDue()).isEmpty();
+        assertThat(RECEIVED).hasSize(4);
+    }
+
+    @Test
+    @DisplayName("일부만 실패하면 다시 돌릴 때 성공한 사람에게는 안 보냄")
+    void retrySkipsAlreadySent() {
+        jdbc.sql("""
+                INSERT INTO alert (task_id, stage, recipient_id, alert_date, channel, result, sent_at) VALUES
+                    (1, 'OVERDUE', 3, '2026-11-13', 'DISCORD', 'SUCCESS', now())""").update();
+
+        assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.recipients()).isEqualTo(3));
+        assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 1"));
+    }
+
+    @Test
+    @DisplayName("마감 임박: 보낸 뒤 마감일이 바뀌거나 완료된 적이 있으면(alert_reset_at) 다시 임박일 때 한 번 더")
+    void dueSoonResentAfterReset() {
+        runner.runIfDue();                                          // 금: 할 일 2 임박 보냄
+        RECEIVED.clear();
+
+        // 월요일 전에 마감일이 바뀜(밀렸다 다시 당겨짐) → 임박 알림 다시
+        jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-14T03:00:00Z' WHERE id = 2").update();
+        clock.set(MON_0930);
+        runner.runIfDue();
+        assertThat(messageFor("담당자 2")).contains("마감 임박 1건", "과정 1 / 할 일 2");
+        assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 1건");
+        RECEIVED.clear();
+
+        // 그 뒤로는 바뀐 게 없으면 다시 한 번만
+        clock.set(Instant.parse("2026-11-17T00:30:00Z"));          // 화
+        runner.runIfDue();
+        assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2"));
+    }
+
+    @Test
+    @DisplayName("마감 임박: 기준 시각이 마지막 발송보다 앞이면 다시 안 보냄")
+    void dueSoonNotResentWhenResetIsOlder() {
+        jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-12T03:00:00Z' WHERE id = 2").update();
+        runner.runIfDue();
+        RECEIVED.clear();
+
+        clock.set(MON_0930);
+        runner.runIfDue();
+        assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2"));
+    }
+
+    @Test
+    @DisplayName("실행 중(RUNNING)으로 남은 작업은 1시간이 지나야 다시 잡음")
+    void staleRunningJobIsReclaimed() {
+        jdbc.sql("""
+                UPDATE scheduled_job SET last_status = 'RUNNING', last_started_at = '2026-11-13T00:20:00Z'
+                 WHERE job_name = 'ALERT_DIGEST'""").update();
+        assertThat(runner.runIfDue()).isEmpty();
+
+        jdbc.sql("""
+                UPDATE scheduled_job SET last_started_at = '2026-11-12T23:20:00Z'
+                 WHERE job_name = 'ALERT_DIGEST'""").update();
+        assertThat(runner.runIfDue()).isPresent();
+        assertThat(job()).containsEntry("last_status", "SUCCESS");
+    }
+}
