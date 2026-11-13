@@ -3,6 +3,7 @@ package com.rocket.portal.course.controller;
 import com.rocket.portal.common.response.PageResponse;
 import com.rocket.portal.course.dto.CourseCreateRequest;
 import com.rocket.portal.course.dto.CourseCreateResponse;
+import com.rocket.portal.course.dto.CourseDeleteResponse;
 import com.rocket.portal.course.dto.CourseResponse;
 import com.rocket.portal.course.dto.CourseUpdateRequest;
 import com.rocket.portal.course.dto.CourseUpdateResponse;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -64,5 +66,19 @@ public class CourseController {
                                                                        @PathVariable Long id,
                                                                        @Valid @RequestBody ReschedulePreviewRequest body) {
         return ResponseEntity.ok(courseService.previewReschedule(user, id, body));
+    }
+
+    /** 과정 삭제. 처리 기록이 있으면 보관(ARCHIVED), 없으면 실제 삭제(DELETED) (질의응답 28번) */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<CourseDeleteResponse> delete(@AuthenticationPrincipal CurrentUser user,
+                                                       @PathVariable Long id) {
+        return ResponseEntity.ok(courseService.delete(user, id));
+    }
+
+    /** 보관한 과정 복원. 응답은 과정 관리 목록의 항목과 같은 구조 */
+    @PostMapping("/{id}/restore")
+    public ResponseEntity<CourseResponse> restore(@AuthenticationPrincipal CurrentUser user,
+                                                  @PathVariable Long id) {
+        return ResponseEntity.ok(courseService.restore(user, id));
     }
 }
