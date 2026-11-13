@@ -52,7 +52,10 @@ alert:
   channel: ${ALERT_CHANNEL:DISCORD}
   # 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음 (.env 에만, 저장소·로그에 남기지 않음)
   webhook-url: ${ALERT_WEBHOOK_URL:}
-  
+  scheduler:
+    # 하루 1회 알림 스케줄러 (영업일, 설정 alert_send_time 이후 1회). 같은 채널을 쓰는 서버가 여럿이면 하나만 켤 것
+    enabled: ${ALERT_SCHEDULER_ENABLED:true}
+
 holiday:
   # 공공데이터포털 특일 정보 API 키 (.env 에만). 비어 있으면 공휴일 갱신(POST /api/admin/holidays/sync)은 502
   api-key: ${HOLIDAY_API_KEY:}

@@ -1,0 +1,26 @@
+{
+  "properties": [
+    {
+      "name": "alert.channel",
+      "type": "java.lang.String",
+      "description": "메신저 알림 채널 DISCORD(해커톤) 또는 SLACK(운영). 환경변수 ALERT_CHANNEL.",
+      "defaultValue": "DISCORD"
+    },
+    {
+      "name": "alert.webhook-url",
+      "type": "java.lang.String",
+      "description": "알림 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음. 환경변수 ALERT_WEBHOOK_URL (.env 에만)."
+    },
+    {
+      "name": "holiday.api-key",
+      "type": "java.lang.String",
+      "description": "공공데이터포털 특일 정보 API 키. 비어 있으면 공휴일 갱신(POST /api/admin/holidays/sync)은 502. 환경변수 HOLIDAY_API_KEY (.env 에만)."
+    },
+    {
+      "name": "alert.scheduler.enabled",
+      "type": "java.lang.Boolean",
+      "description": "하루 1회 알림 스케줄러 켜기·끄기. 같은 웹훅을 쓰는 서버가 여럿이면 한 곳만 true. 환경변수 ALERT_SCHEDULER_ENABLED.",
+      "defaultValue": true
+    }
+  ]
+}
