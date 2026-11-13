@@ -18,7 +18,7 @@ import java.time.OffsetDateTime;
 
 /**
  * 교육 과정 (course). 외부 키는 시스템 전체에서 유일 (질의응답 45번).
- * TODO(삭제·복원 API): 보관·복원 도메인 메서드는 삭제 API 를 만들 때 추가
+ * 처리 기록이 있는 과정은 지우지 않고 보관({@link #archive})하고, 복원({@link #restore})할 수 있다 (질의응답 28번).
  */
 @Entity
 @Table(name = "course")
@@ -96,6 +96,20 @@ public class Course {
         this.name = name;
         this.capacity = capacity;
         this.orgUnitId = orgUnitId;
+        this.updatedAt = now;
+    }
+
+    /** 보관. 할 일·처리 기록은 그대로 두고 목록·상세에서만 사라진다 (질의응답 22·28번) */
+    public void archive(long actorId, OffsetDateTime now) {
+        this.deletedAt = now;
+        this.deletedBy = actorId;
+        this.updatedAt = now;
+    }
+
+    /** 보관한 과정을 다시 목록으로. 할 일·처리 기록은 보관 전 그대로 */
+    public void restore(OffsetDateTime now) {
+        this.deletedAt = null;
+        this.deletedBy = null;
         this.updatedAt = now;
     }
 

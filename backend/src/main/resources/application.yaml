@@ -47,6 +47,10 @@ auth:
   # 로그인 최대 유지 시간. 계속 사용해도 지나면 다시 로그인 (질의응답 41번: 최대 12시간)
   session-max-age: ${SESSION_MAX_AGE:12h}
 
+holiday:
+  # 공공데이터포털 특일 정보 API 키 (.env 에만). 비어 있으면 공휴일 갱신(POST /api/admin/holidays/sync)은 502
+  api-key: ${HOLIDAY_API_KEY:}
+
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
   path: ${SEED_PATH:../seed}

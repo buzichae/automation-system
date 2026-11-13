@@ -37,7 +37,7 @@ import java.util.Set;
  *                                    템플릿 변경: 새 계산과 값이 하나라도 다르면 (23번)
  *                                    일정 변경: 월 주기 기간이 달라지거나 없어지면만 (26번, C01)
  * </pre>
- * 쓰는 곳: 예시 데이터 넣기·과정 등록(처음 만들기), 템플릿 등록·수정, 과정 일정 변경·미리보기
+ * 쓰는 곳: 예시 데이터 넣기·과정 등록(처음 만들기), 템플릿 등록·수정, 과정 일정 변경·미리보기, 쉬는 날 추가·삭제(마감만)
  */
 @Service
 @RequiredArgsConstructor
@@ -165,6 +165,51 @@ public class TaskGenerationService {
             items.add(new PreviewItem(null, p.templateId(), p.cycleNo(), null, p.dueDate(), "CREATE"));
         }
         return new SchedulePreview(items, keptDone, needsAttention);
+    }
+
+    /**
+     * 쉬는 날(회사 휴무일·공휴일)이 바뀐 뒤 마감을 다시 계산한다 (질의응답 25번). 쉬는 날 표는 이미 바뀐 상태여야 한다.
+     * 보관되지 않은 과정의 미완료 할 일 중 <b>아직 마감이 지나지 않은 것</b>만 새 계산 값으로 바꾼다.
+     * 완료 할 일, 이미 마감이 지난 할 일, 새 계산에 없는 할 일은 그대로 두고, 새 할 일도 만들지 않는다.
+     *
+     * @return 마감 등이 바뀐 미완료 할 일 수
+     */
+    @Transactional
+    public int syncHolidays() {
+        return holidayChanges(planner(), true);
+    }
+
+    /**
+     * 쉬는 날이 이렇게 바뀌면 {@link #syncHolidays()}가 바꿀 미완료 할 일 수. 저장하지 않는다.
+     *
+     * @param holidays 바뀐 뒤의 쉬는 날 전체 (날짜 → 이름)
+     */
+    @Transactional(readOnly = true)
+    public int previewHolidays(Map<LocalDate, String> holidays) {
+        return holidayChanges(new TaskPlanner(new BusinessDayCalculator(holidays)), false);
+    }
+
+    private int holidayChanges(TaskPlanner planner, boolean apply) {
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        LocalDate today = LocalDate.now(clock);
+        int changed = 0;
+        for (Course course : courses.findByDeletedAtIsNullOrderByExternalKey()) {
+            List<Task> open = tasks.findByCourseIdAndStatusNot(course.getId(), TaskStatus.OBSOLETE).stream()
+                    .filter(Task::isTodo)
+                    .filter(t -> t.getDueDate() != null && !t.getDueDate().isBefore(today))
+                    .toList();
+            if (open.isEmpty()) {
+                continue;
+            }
+            Map<Key, PlannedTask> planned = plan(planner, course.getStartDate(), course.getEndDate(), activeRules(course));
+            for (Task t : open) {
+                PlannedTask p = planned.get(new Key(t.getTemplateId(), t.getCycleNo()));
+                if (p != null && (apply ? t.replan(p, now) : t.planDiffers(p))) {
+                    changed++;
+                }
+            }
+        }
+        return changed;
     }
 
     /**

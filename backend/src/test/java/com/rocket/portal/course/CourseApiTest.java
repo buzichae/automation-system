@@ -37,6 +37,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,7 +45,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
- * 과정 관리 API (05-admin-courses.md, 질의응답 13·19·20·26·29번, 공통 테스트 C01).
+ * 과정 관리 API (05-admin-courses.md, 질의응답 13·19·20·22·26·28·29번, 공통 테스트 C01).
  * 오늘은 2026-11-09(월) KST, 공휴일은 2026-12-25 하나.
  */
 @SpringBootTest(properties = {
@@ -555,6 +556,135 @@ class CourseApiTest {
                     "{\"startDate\":\"2026-11-02\",\"endDate\":\"2026-12-30\"}").andExpect(status().isForbidden());
             postJson(ADMIN, "/api/admin/courses/1/reschedule-preview",
                     "{\"startDate\":\"2026-11-02\",\"endDate\":\"2026-10-30\"}").andExpect(status().isBadRequest());
+        }
+    }
+
+    // ------------------------------------------------------------------ 삭제·복원
+
+    @Nested
+    @DisplayName("과정 삭제·복원 DELETE /api/admin/courses/{id}, POST /{id}/restore (22·28번)")
+    class DeleteRestore {
+
+        private static final long ARCHIVED_COURSE = 3;
+
+        private ResultActions deleteCourse(String as, long id) throws Exception {
+            return mvc.perform(delete("/api/admin/courses/{id}", id).cookie(loginAs(as)).with(xsrf()));
+        }
+
+        private ResultActions restore(String as, long id) throws Exception {
+            return mvc.perform(post("/api/admin/courses/{id}/restore", id).cookie(loginAs(as)).with(xsrf()));
+        }
+
+        /** C01 과정의 할 일 한 건에 처리 기록(메모 포함 어떤 동작이든)을 남긴다 */
+        private long addLog(String action) {
+            long taskId = jdbc.sql("SELECT id FROM task WHERE course_id = :c AND template_id = :t")
+                    .param("c", C01_COURSE).param("t", C1_DONE).query(Long.class).single();
+            jdbc.sql("""
+                            INSERT INTO completion_log (task_id, action, actor_id, actor_role, acted_at)
+                            VALUES (:t, :a, 5, 'ASSIGNEE', now())""")
+                    .param("t", taskId).param("a", action).update();
+            return taskId;
+        }
+
+        @Test
+        @DisplayName("처리 기록 없음 → DELETED: 과정·할 일·담당 배정이 실제로 지워지고 감사 로그 1건")
+        void deleteWithoutLogs() throws Exception {
+            assertThat(count("SELECT count(*) FROM task WHERE course_id = 1")).isPositive();
+
+            deleteCourse(ADMIN, COURSE_1)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(COURSE_1))
+                    .andExpect(jsonPath("$.result").value("DELETED"));
+
+            assertThat(count("SELECT count(*) FROM course WHERE id = 1")).isZero();
+            assertThat(count("SELECT count(*) FROM task WHERE course_id = 1")).isZero();
+            assertThat(count("SELECT count(*) FROM course_area_manager WHERE course_id = 1")).isZero();
+            assertThat(count("""
+                    SELECT count(*) FROM audit_log WHERE action = 'COURSE_DELETE' AND target_id = 1
+                       AND changes ->> 'result' = 'DELETED' AND changes ->> 'externalKey' = 'C-1'""")).isEqualTo(1);
+            // 지운 과정은 복원할 수 없다
+            restore(ADMIN, COURSE_1).andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("처리 기록 있음 → ARCHIVED: 할 일·처리 기록은 그대로, 목록·상세·할 일에서 사라지고 보관 목록에 나옴")
+        void deleteWithLogs() throws Exception {
+            long taskId = addLog("MEMO");
+            int tasksBefore = count("SELECT count(*) FROM task WHERE course_id = 2");
+
+            deleteCourse(ADMIN, C01_COURSE)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(C01_COURSE))
+                    .andExpect(jsonPath("$.result").value("ARCHIVED"));
+
+            assertThat(count("SELECT count(*) FROM course WHERE id = 2 AND deleted_at IS NOT NULL AND deleted_by = 1"))
+                    .isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM task WHERE course_id = 2")).isEqualTo(tasksBefore);
+            assertThat(count("SELECT count(*) FROM completion_log")).isEqualTo(1);
+            assertThat(count("""
+                    SELECT count(*) FROM audit_log WHERE action = 'COURSE_DELETE' AND target_id = 2
+                       AND changes ->> 'result' = 'ARCHIVED'""")).isEqualTo(1);
+
+            list(ADMIN).andExpect(jsonPath("$.total").value(1))
+                    .andExpect(jsonPath("$.items[0].id").value(COURSE_1));
+            list(ADMIN, "archived", "true").andExpect(jsonPath("$.items[*].id",
+                    containsInAnyOrder((int) C01_COURSE, (int) ARCHIVED_COURSE)));
+            mvc.perform(get("/api/courses/{id}", C01_COURSE).cookie(loginAs(ADMIN))).andExpect(status().isNotFound());
+            mvc.perform(get("/api/tasks/{id}", taskId).cookie(loginAs(ADMIN))).andExpect(status().isNotFound());
+
+            // 보관된 과정을 다시 삭제하면 404 (복원만 가능), 변경도 404
+            deleteCourse(ADMIN, C01_COURSE).andExpect(status().isNotFound());
+            patchCourse(ADMIN, C01_COURSE, "{\"endDate\":\"2026-12-30\"}").andExpect(status().isNotFound());
+        }
+
+        @Test
+        @DisplayName("복원: 목록으로 돌아오고 할 일·처리 기록은 보관 전 그대로, 감사 로그 1건")
+        void restoreArchived() throws Exception {
+            addLog("COMPLETE");
+            deleteCourse(ADMIN, C01_COURSE).andExpect(jsonPath("$.result").value("ARCHIVED"));
+            List<Map<String, Object>> before = jdbc.sql(
+                    "SELECT id, status, due_date FROM task WHERE course_id = 2 ORDER BY id").query().listOfRows();
+
+            restore(ADMIN, C01_COURSE)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(C01_COURSE))
+                    .andExpect(jsonPath("$.externalKey").value("C01"))
+                    .andExpect(jsonPath("$.assignees['영역 1'][0].email").value("user02@example.com"));
+
+            assertThat(count("SELECT count(*) FROM course WHERE id = 2 AND deleted_at IS NULL AND deleted_by IS NULL"))
+                    .isEqualTo(1);
+            assertThat(jdbc.sql("SELECT id, status, due_date FROM task WHERE course_id = 2 ORDER BY id")
+                    .query().listOfRows()).isEqualTo(before);
+            assertThat(count("SELECT count(*) FROM completion_log")).isEqualTo(1);
+            assertThat(count("SELECT count(*) FROM audit_log WHERE action = 'COURSE_RESTORE' AND target_id = 2"))
+                    .isEqualTo(1);
+            list(ADMIN).andExpect(jsonPath("$.total").value(2));
+            mvc.perform(get("/api/courses/{id}", C01_COURSE).cookie(loginAs(ADMIN))).andExpect(status().isOk());
+        }
+
+        @Test
+        @DisplayName("오류: 보관 안 된 과정 복원 409 COURSE_NOT_ARCHIVED, 없는 과정 404")
+        void errors() throws Exception {
+            restore(ADMIN, COURSE_1)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("COURSE_NOT_ARCHIVED"));
+            restore(ADMIN, 999).andExpect(status().isNotFound());
+            deleteCourse(ADMIN, 999).andExpect(status().isNotFound());
+            // 처음부터 보관돼 있던 과정은 복원 가능
+            restore(ADMIN, ARCHIVED_COURSE).andExpect(status().isOk());
+            assertThat(count("SELECT count(*) FROM audit_log WHERE action IN ('COURSE_DELETE', 'COURSE_RESTORE')"))
+                    .isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("관리자만: 리더·담당자는 403, 아무것도 바뀌지 않음")
+        void adminOnly() throws Exception {
+            for (String who : List.of(ORG_LEADER, AREA_LEADER, ASSIGNEE)) {
+                deleteCourse(who, COURSE_1).andExpect(status().isForbidden());
+                restore(who, ARCHIVED_COURSE).andExpect(status().isForbidden());
+            }
+            assertThat(count("SELECT count(*) FROM course WHERE deleted_at IS NULL")).isEqualTo(2);
+            assertThat(count("SELECT count(*) FROM audit_log")).isZero();
         }
     }
 }
