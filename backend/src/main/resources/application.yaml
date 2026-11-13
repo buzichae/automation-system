@@ -47,6 +47,12 @@ auth:
   # 로그인 최대 유지 시간. 계속 사용해도 지나면 다시 로그인 (질의응답 41번: 최대 12시간)
   session-max-age: ${SESSION_MAX_AGE:12h}
 
+alert:
+  # 메신저 알림 채널 DISCORD(해커톤) · SLACK(운영) (질의응답 30번)
+  channel: ${ALERT_CHANNEL:DISCORD}
+  # 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음 (.env 에만, 저장소·로그에 남기지 않음)
+  webhook-url: ${ALERT_WEBHOOK_URL:}
+
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
   path: ${SEED_PATH:../seed}

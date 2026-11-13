@@ -54,7 +54,10 @@ public enum ErrorCode {
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다."),
     IMPORT_NOT_APPLICABLE(HttpStatus.CONFLICT, "미리보기 상태가 아닌 작업입니다."),
     IMPORT_HAS_ERRORS(HttpStatus.UNPROCESSABLE_CONTENT,
-            "오류 줄이 있어 적용할 수 없습니다. 모든 오류를 고친 파일로 다시 미리보기하세요.");
+            "오류 줄이 있어 적용할 수 없습니다. 모든 오류를 고친 파일로 다시 미리보기하세요."),
+
+    // 08-admin-system.md
+    ALERT_SEND_FAILED(HttpStatus.BAD_GATEWAY, "알림 발송에 실패했습니다.");
 
     private final HttpStatus status;
     private final String message;
