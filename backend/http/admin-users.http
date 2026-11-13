@@ -319,3 +319,38 @@ X-XSRF-TOKEN: {{xsrf}}
 }
 
 > save-xsrf.js
+
+
+### 16. 휴무일 영향 미리보기 → 200 { date, holiday, affectedTasks } (저장 안 함)
+GET {{baseUrl}}/api/admin/holidays/impact?date=2026-12-24
+
+
+### 16-1. 회사 휴무일 추가 → 201, recalculatedTasks = 마감을 다시 계산한 미완료 할 일 수. 같은 날짜 다시 → 409 HOLIDAY_DUPLICATE
+POST {{baseUrl}}/api/admin/holidays
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "date": "2026-12-24",
+  "name": "회사 휴무일"
+}
+
+> save-xsrf.js
+
+
+### 16-2. 회사 휴무일 삭제 (id 는 16-1 응답의 id) → 200 { id, date, recalculatedTasks }. 공휴일(API) id 면 403 HOLIDAY_READONLY
+DELETE {{baseUrl}}/api/admin/holidays/1
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 16-3. 공휴일 갱신 → 지금은 외부 API 연결 전이라 502 HOLIDAY_SYNC_FAILED (기존 목록 유지)
+POST {{baseUrl}}/api/admin/holidays/sync
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 16-4. 공휴일 갱신 상태 → 200 { lastRunAt, result, message, keyConfigured }
+GET {{baseUrl}}/api/admin/holidays/sync-status

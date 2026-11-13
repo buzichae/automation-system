@@ -1,5 +1,7 @@
 package com.rocket.portal.task.service;
 
+import com.rocket.portal.common.audit.AuditAction;
+import com.rocket.portal.common.audit.AuditLogger;
 import com.rocket.portal.common.exception.BusinessException;
 import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.security.CurrentUser;
@@ -23,11 +25,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Clock;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 할 일 처리 (02-tasks.md). 처리마다 completion_log 에 한 줄을 남기고(append only) task 캐시를 바꾼 뒤 상세를 돌려준다.
+ * 같은 트랜잭션에서 감사 로그(TASK_COMPLETE 등)도 한 줄 남긴다 (CLAUDE.md 「감사 로그 대상 동작」, 08 감사 로그 조회).
  * <p>
  * 판정 순서: 없음·못 봄(404·403) → 상시 업무(409) → 상태(409) → 권한(403).
  * 권한 규칙은 {@link TaskActionPolicy}.
@@ -37,6 +42,7 @@ import java.util.List;
 public class TaskActionService {
 
     static final String ALWAYS_NOT_ACTIONABLE = "상시 업무는 완료·취소·확인 대상이 아닙니다. 메모를 남겨주세요.";
+    private static final String AUDIT_TARGET = "TASK";
 
     private final TaskQueryService query;
     private final TaskRepository tasks;
@@ -44,6 +50,7 @@ public class TaskActionService {
     private final TaskAssignment assignment;
     private final TaskGenerationService generation;
     private final TransactionTemplate transaction;
+    private final AuditLogger audit;
     private final Clock clock;
 
     /**
@@ -69,7 +76,7 @@ public class TaskActionService {
         Long onBehalfOf = role == Role.ASSIGNEE ? null : assignment.firstAssigneeId(task.getCourseId(), task.getAreaId());
         task.complete(user.id(), now);
         saveOrConflict(task, ErrorCode.TASK_ALREADY_DONE);
-        logs.save(CompletionLog.of(task.getId(), CompletionAction.COMPLETE, user.id(), role, onBehalfOf, now, memo));
+        record(CompletionLog.of(task.getId(), CompletionAction.COMPLETE, user.id(), role, onBehalfOf, now, memo));
         return respond(user, ctx);
     }
 
@@ -94,7 +101,7 @@ public class TaskActionService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         task.cancelCompletion(generation.currentPlan(ctx.course(), ctx.template(), task.getCycleNo()), now);
         saveOrConflict(task, ErrorCode.TASK_NOT_DONE);
-        logs.save(CompletionLog.of(task.getId(), CompletionAction.CANCEL, user.id(),
+        record(CompletionLog.of(task.getId(), CompletionAction.CANCEL, user.id(),
                 TaskActionPolicy.actingRole(user, false), null, now, null));
         return respond(user, ctx);
     }
@@ -145,7 +152,7 @@ public class TaskActionService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         task.cancelReview(now);
         saveOrConflict(task, ErrorCode.TASK_NOT_CONFIRMED);
-        logs.save(CompletionLog.of(task.getId(), CompletionAction.REVIEW_CANCEL, user.id(),
+        record(CompletionLog.of(task.getId(), CompletionAction.REVIEW_CANCEL, user.id(),
                 TaskActionPolicy.actingRole(user, false), null, now, null));
         return respond(user, ctx);
     }
@@ -163,7 +170,7 @@ public class TaskActionService {
         if (!TaskActionPolicy.canMemo(ctx.access(), ctx.assignedHere(), ctx.facts())) {
             throw new BusinessException(ErrorCode.OUT_OF_SCOPE, TaskQueryService.OUT_OF_SCOPE_MESSAGE);
         }
-        logs.save(CompletionLog.of(ctx.task().getId(), CompletionAction.MEMO, user.id(),
+        record(CompletionLog.of(ctx.task().getId(), CompletionAction.MEMO, user.id(),
                 TaskActionPolicy.actingRole(user, ctx.assignedHere()), null, OffsetDateTime.now(clock), memo.strip()));
         return respond(user, ctx);
     }
@@ -184,9 +191,29 @@ public class TaskActionService {
         OffsetDateTime now = OffsetDateTime.now(clock);
         task.review(user.id(), now);
         saveOrConflict(task, ErrorCode.TASK_NOT_CONFIRMABLE);
-        logs.save(CompletionLog.of(task.getId(), CompletionAction.REVIEW, user.id(),
+        record(CompletionLog.of(task.getId(), CompletionAction.REVIEW, user.id(),
                 TaskActionPolicy.actingRole(user, false), null, now, null));
         return ctx;
+    }
+
+    /**
+     * 처리 기록 한 줄 + 감사 로그 한 줄. 메모 내용은 처리 기록에만 두고 감사 로그엔 메모가 있었는지만 남긴다.
+     */
+    private void record(CompletionLog log) {
+        CompletionLog saved = logs.save(log);
+        AuditAction action = switch (saved.getAction()) {
+            case COMPLETE -> AuditAction.TASK_COMPLETE;
+            case CANCEL -> AuditAction.TASK_CANCEL;
+            case REVIEW -> AuditAction.TASK_REVIEW;
+            case REVIEW_CANCEL -> AuditAction.TASK_REVIEW_CANCEL;
+            case MEMO -> AuditAction.TASK_MEMO;
+        };
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("completionLogId", saved.getId());
+        changes.put("actorRole", saved.getActorRole().name());
+        changes.put("onBehalfOfId", saved.getOnBehalfOfId());
+        changes.put("withMemo", saved.getMemo() != null && !saved.getMemo().isBlank());
+        audit.log(action, AUDIT_TARGET, saved.getTaskId(), saved.getActorId(), changes);
     }
 
     /** 바로 반영해 동시 처리를 여기서 잡는다 (먼저 끝난 쪽이 이김) */
