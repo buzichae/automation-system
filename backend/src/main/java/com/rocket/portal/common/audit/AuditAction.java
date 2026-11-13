@@ -36,6 +36,16 @@ public enum AuditAction {
     COURSE_IMPORT,
     /** CSV 가져오기로 바뀐 과정 하나 (바뀐 항목, 재계산 건수, 가져오기 작업 ID) */
     COURSE_IMPORT_UPDATE,
+    /** 할 일 완료 (대상 TASK. 원본은 completion_log, 여기엔 처리 기록 ID·역할·대신 처리 대상만) */
+    TASK_COMPLETE,
+    /** 할 일 완료 취소 */
+    TASK_CANCEL,
+    /** 리더 확인 */
+    TASK_REVIEW,
+    /** 리더 확인 취소 */
+    TASK_REVIEW_CANCEL,
+    /** 상시 업무 메모 */
+    TASK_MEMO,
     /** 과정 삭제. result ARCHIVED(보관) · DELETED(실제 삭제) (질의응답 28번) */
     COURSE_DELETE,
     /** 보관한 과정 복원 */
