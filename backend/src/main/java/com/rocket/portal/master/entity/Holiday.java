@@ -17,7 +17,7 @@ import java.time.OffsetDateTime;
 
 /**
  * 쉬는 날 (holiday): 공휴일·대체공휴일(API)과 회사 휴무일(MANUAL). 토·일은 계산기가 따로 본다.
- * TODO(공휴일 관리 API): 수동 등록·삭제, API 동기화를 만들 때 생성·변경 메서드 추가
+ * 회사 휴무일은 관리자가 추가·삭제한다 (POST·DELETE /api/admin/holidays). 공휴일(API) 동기화는 아직 없음.
  */
 @Entity
 @Table(name = "holiday")
@@ -41,4 +41,13 @@ public class Holiday {
 
     @Column(name = "created_at", insertable = false, updatable = false)
     private OffsetDateTime createdAt;
+
+    /** 회사 휴무일 (관리자 수동 추가) */
+    public static Holiday manual(LocalDate date, String name) {
+        Holiday h = new Holiday();
+        h.holidayDate = date;
+        h.name = name;
+        h.source = HolidaySource.MANUAL;
+        return h;
+    }
 }

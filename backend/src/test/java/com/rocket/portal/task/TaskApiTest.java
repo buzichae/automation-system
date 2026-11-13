@@ -405,6 +405,15 @@ class TaskApiTest {
 
             var row = jdbc.sql("SELECT status, completed_by FROM task WHERE id = :id").param("id", id).query().singleRow();
             assertThat(row).containsEntry("status", "DONE").containsEntry("completed_by", 4L);
+            // 감사 로그도 같은 트랜잭션에서 1건 (메모 내용은 처리 기록에만, 여기엔 있었는지만)
+            var audit = jdbc.sql("""
+                            SELECT actor_id, changes ->> 'actorRole' AS role, changes ->> 'withMemo' AS with_memo,
+                                   changes::text AS changes
+                              FROM audit_log WHERE action = 'TASK_COMPLETE' AND target_type = 'TASK' AND target_id = :id""")
+                    .param("id", id).query().singleRow();
+            assertThat(audit).containsEntry("actor_id", 4L).containsEntry("role", "ASSIGNEE")
+                    .containsEntry("with_memo", "true");
+            assertThat((String) audit.get("changes")).doesNotContain("자료 첨부함");
         }
 
         @Test
@@ -445,6 +454,8 @@ class TaskApiTest {
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("TASK_ALREADY_DONE"))
                     .andExpect(jsonPath("$.error.message").value("이미 완료된 할 일입니다."));
+            // 실패한 처리는 감사 로그를 남기지 않는다
+            assertThat(jdbc.sql("SELECT count(*) FROM audit_log").query(Integer.class).single()).isZero();
         }
 
         @Test
@@ -513,6 +524,10 @@ class TaskApiTest {
                     .query().singleRow();
             assertThat(row).containsEntry("status", "TODO").containsEntry("completed_by", null)
                     .containsEntry("completed_at", null);
+            assertThat(jdbc.sql("""
+                            SELECT count(*) FROM audit_log
+                             WHERE action = 'TASK_CANCEL' AND target_id = :id AND actor_id = 2""")
+                    .param("id", id).query(Integer.class).single()).isEqualTo(1);
         }
 
         @Test

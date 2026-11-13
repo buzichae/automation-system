@@ -222,3 +222,21 @@ X-XSRF-TOKEN: {{xsrf}}
 
 ### 22. 가져오기 기록 (최신순, 처리자·상태·건수)
 GET {{baseUrl}}/api/admin/imports
+
+
+### 23. 과정 삭제 → 200 { id, result }. 처리 기록이 있으면 ARCHIVED(보관, 복원 가능), 없으면 DELETED(실제 삭제)
+DELETE {{baseUrl}}/api/admin/courses/1
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 23-1. 보관 목록 (보관된 과정만)
+GET {{baseUrl}}/api/admin/courses?archived=true
+
+
+### 23-2. 보관한 과정 복원 → 200 과정 항목. 보관 안 된 과정이면 409 COURSE_NOT_ARCHIVED, 실제 삭제한 과정은 404
+POST {{baseUrl}}/api/admin/courses/1/restore
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js

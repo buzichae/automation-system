@@ -7,6 +7,7 @@ import com.rocket.portal.common.exception.ErrorCode;
 import com.rocket.portal.common.response.PageResponse;
 import com.rocket.portal.course.dto.CourseCreateRequest;
 import com.rocket.portal.course.dto.CourseCreateResponse;
+import com.rocket.portal.course.dto.CourseDeleteResponse;
 import com.rocket.portal.course.dto.CourseResponse;
 import com.rocket.portal.course.dto.CourseUpdateRequest;
 import com.rocket.portal.course.dto.CourseUpdateResponse;
@@ -59,6 +60,7 @@ import java.util.stream.Collectors;
  * 등록        관리자. 템플릿대로 할 일 자동 생성, 담당자 없는 영역에도 생성 (20번), 없는 이메일은 경고 후 미배정 (29번)
  * 배정 변경    관리자·리더(자기 범위). 미완료 할 일은 새 담당자에게 넘어가고 완료 기록은 그대로 (19번, 13번)
  * 일정 변경    관리자. 미완료만 재계산, 완료는 그대로, 주기가 어긋나면 확인 필요, 이력 1건 (26번, C01)
+ * 삭제·복원    관리자. 처리 기록이 있으면 보관(복원 가능), 없으면 실제 삭제 (22·28번)
  * </pre>
  */
 @Service
@@ -294,6 +296,64 @@ public class CourseService {
         changes.put("needsAttentionCount", result.flagged());
         audit.log(AuditAction.COURSE_RESCHEDULE, AUDIT_TARGET, course.getId(), user.id(), changes);
         return result;
+    }
+
+    // ------------------------------------------------------------------ 삭제·복원
+
+    /**
+     * 과정 삭제 (질의응답 22·28번, 추가 답변). 관리자 전용.
+     * 처리 기록(완료·취소·확인·메모)이 하나라도 있으면 보관: 할 일·처리 기록은 지우지 않고 목록·상세·알림 대상에서 빠진다.
+     * 처리 기록이 없으면 실제 삭제: 할 일·담당 배정·일정 이력·알림은 DB 의 ON DELETE CASCADE 로 함께 지워진다.
+     * 이미 보관된 과정은 404 (보관 목록에서 복원만 가능). 어느 쪽이든 감사 로그 1건.
+     */
+    @Transactional
+    public CourseDeleteResponse delete(CurrentUser user, Long id) {
+        RolePolicy.requireAdmin(user);
+        Course course = findLiveCourse(id);
+        boolean hasLogs = jdbc.sql("""
+                        SELECT EXISTS (SELECT 1 FROM completion_log l JOIN task t ON t.id = l.task_id
+                                        WHERE t.course_id = :courseId)""")
+                .param("courseId", course.getId())
+                .query(Boolean.class).single();
+
+        CourseDeleteResponse.Result result;
+        if (hasLogs) {
+            course.archive(user.id(), OffsetDateTime.now(clock));
+            result = CourseDeleteResponse.Result.ARCHIVED;
+        } else {
+            courses.delete(course);
+            courses.flush();
+            result = CourseDeleteResponse.Result.DELETED;
+        }
+
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("externalKey", course.getExternalKey());
+        changes.put("name", course.getName());
+        changes.put("result", result.name());
+        audit.log(AuditAction.COURSE_DELETE, AUDIT_TARGET, course.getId(), user.id(), changes);
+        return new CourseDeleteResponse(course.getId(), result);
+    }
+
+    /**
+     * 보관한 과정 복원 (질의응답 28번). 관리자 전용.
+     * 할 일·처리 기록은 보관 전 그대로 두고 다시 계산하지 않는다. 보관 동안 지난 마감은 복원 후 기한 지남으로 보인다.
+     */
+    @Transactional
+    public CourseResponse restore(CurrentUser user, Long id) {
+        RolePolicy.requireAdmin(user);
+        Course course = courses.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "과정을 찾을 수 없습니다."));
+        if (!course.isDeleted()) {
+            throw new BusinessException(ErrorCode.COURSE_NOT_ARCHIVED);
+        }
+        course.restore(OffsetDateTime.now(clock));
+        courses.flush();
+
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("externalKey", course.getExternalKey());
+        changes.put("name", course.getName());
+        audit.log(AuditAction.COURSE_RESTORE, AUDIT_TARGET, course.getId(), user.id(), changes);
+        return assembler.toResponse(course);
     }
 
     // ------------------------------------------------------------------ 도우미

@@ -18,6 +18,10 @@ public enum AuditAction {
     MASTER_CREATE,
     /** 기준 정보 수정 (바뀐 항목의 이전·이후 값) */
     MASTER_UPDATE,
+    /** 회사 휴무일 추가 (날짜·이름, 마감을 다시 계산한 할 일 수) */
+    HOLIDAY_CREATE,
+    /** 회사 휴무일 삭제 (날짜·이름, 마감을 다시 계산한 할 일 수) */
+    HOLIDAY_DELETE,
     /** 템플릿 항목 등록 (콘텐츠 수정) */
     TEMPLATE_CREATE,
     /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */
@@ -33,5 +37,19 @@ public enum AuditAction {
     /** CSV 가져오기로 바뀐 과정 하나 (바뀐 항목, 재계산 건수, 가져오기 작업 ID) */
     COURSE_IMPORT_UPDATE,
     /** 관리자 설정 변경 (대상 SETTING, 바뀐 항목의 이전·이후 값) */
-    SETTING_UPDATE
+    SETTING_UPDATE,
+    /** 할 일 완료 (대상 TASK. 원본은 completion_log, 여기엔 처리 기록 ID·역할·대신 처리 대상만) */
+    TASK_COMPLETE,
+    /** 할 일 완료 취소 */
+    TASK_CANCEL,
+    /** 리더 확인 */
+    TASK_REVIEW,
+    /** 리더 확인 취소 */
+    TASK_REVIEW_CANCEL,
+    /** 상시 업무 메모 */
+    TASK_MEMO,
+    /** 과정 삭제. result ARCHIVED(보관) · DELETED(실제 삭제) (질의응답 28번) */
+    COURSE_DELETE,
+    /** 보관한 과정 복원 */
+    COURSE_RESTORE
 }

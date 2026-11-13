@@ -38,6 +38,10 @@ public enum ErrorCode {
     // TODO(확인 필요): 명세서에 없는 코드. 승인 대기 계정은 승인·거절 API 로만 처리한다
     USER_PENDING(HttpStatus.CONFLICT, "승인 대기 사용자는 승인·거절로 처리합니다."),
 
+    // 06-admin-users-master.md 휴무일 (메시지·코드는 명세서 제안 그대로)
+    HOLIDAY_DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 날짜입니다."),
+    HOLIDAY_READONLY(HttpStatus.FORBIDDEN, "공휴일은 삭제할 수 없습니다."),
+    HOLIDAY_SYNC_FAILED(HttpStatus.BAD_GATEWAY, "공휴일 갱신에 실패했습니다. 기존 목록을 유지합니다."),
     // 02-tasks.md
     TASK_ALREADY_DONE(HttpStatus.CONFLICT, "이미 완료된 할 일입니다."),
     TASK_NOT_DONE(HttpStatus.CONFLICT, "완료 상태가 아닙니다."),
@@ -50,6 +54,7 @@ public enum ErrorCode {
     KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),
     EXTERNAL_KEY_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 외부 키입니다."),
     EXTERNAL_KEY_ARCHIVED(HttpStatus.CONFLICT, "보관된 과정의 외부 키입니다. 먼저 복원하세요."),
+    COURSE_NOT_ARCHIVED(HttpStatus.CONFLICT, "보관된 과정이 아닙니다."),
     UNSUPPORTED_FILE_TYPE(HttpStatus.BAD_REQUEST, "지원하지 않는 파일 형식입니다."),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 큽니다."),
     IMPORT_NOT_APPLICABLE(HttpStatus.CONFLICT, "미리보기 상태가 아닌 작업입니다."),
