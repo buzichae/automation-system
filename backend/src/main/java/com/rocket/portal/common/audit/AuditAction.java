@@ -31,5 +31,15 @@ public enum AuditAction {
     /** 과정 CSV 가져오기 적용 1회 (대상 IMPORT_JOB. 파일 이름·건수). 추가된 과정은 COURSE_CREATE 로 따로 남음 */
     COURSE_IMPORT,
     /** CSV 가져오기로 바뀐 과정 하나 (바뀐 항목, 재계산 건수, 가져오기 작업 ID) */
-    COURSE_IMPORT_UPDATE
+    COURSE_IMPORT_UPDATE,
+    /** 할 일 완료 (대상 TASK. 원본은 completion_log, 여기엔 처리 기록 ID·역할·대신 처리 대상만) */
+    TASK_COMPLETE,
+    /** 할 일 완료 취소 */
+    TASK_CANCEL,
+    /** 리더 확인 */
+    TASK_REVIEW,
+    /** 리더 확인 취소 */
+    TASK_REVIEW_CANCEL,
+    /** 상시 업무 메모 */
+    TASK_MEMO
 }

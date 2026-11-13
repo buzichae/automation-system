@@ -1,0 +1,39 @@
+# 관리 · 시스템 API 확인 (IntelliJ HTTP Client, 08-admin-system.md)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 감사 로그는 앱에서 한 처리(완료·승인·과정 등록 등)만 쌓입니다. 시드로 넣은 처리 기록은 감사 로그에 없습니다.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 관리자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 감사 로그 (최신순) → { items: [{ id, at, actor, action, targetType, targetId, detail, changes }], page, size, total }
+GET {{baseUrl}}/api/admin/audit
+
+
+### 3-1. 거르기: 기간(KST 날짜, 양 끝 포함) · 처리한 사람 이메일 · 동작
+GET {{baseUrl}}/api/admin/audit?from=2026-11-01&to=2026-11-30&user=admin01@example.com&action=COURSE_CREATE&page=1&size=20
+
+
+### 3-2. 할 일 처리만 (TASK_COMPLETE · TASK_CANCEL · TASK_REVIEW · TASK_REVIEW_CANCEL · TASK_MEMO)
+GET {{baseUrl}}/api/admin/audit?action=TASK_COMPLETE
+
+
+### 3-3. 모르는 동작 → 400 VALIDATION_FAILED
+GET {{baseUrl}}/api/admin/audit?action=NOT_AN_ACTION
