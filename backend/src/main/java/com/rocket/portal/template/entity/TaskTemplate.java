@@ -157,7 +157,8 @@ public class TaskTemplate {
 
     /** 지금 내용. 수정할 때 바뀐 필드만 덮어쓰는 출발점 */
     public Content content() {
-        return new Content(templateKey, name, stage, areaId, tags, baseDateType,
+        // tags 컬럼은 NULL 가능 (CSV·직접 넣은 행) → 빈 목록
+        return new Content(templateKey, name, stage, areaId, tags == null ? List.of() : tags, baseDateType,
                 defaultOffset(), lengthOffset(LengthType.LONG), lengthOffset(LengthType.SHORT),
                 performer, systemName, documentId, requiresLeaderCheck);
     }
