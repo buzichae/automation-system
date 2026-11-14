@@ -77,27 +77,12 @@ public class SettingService {
     @Transactional
     public SettingResponse update(CurrentUser admin, JsonNode body) {
         RolePolicy.requireAdmin(admin);
-        if (body == null || !body.isObject()) {
-            throw invalid("요청 본문은 JSON 객체여야 합니다.");
-        }
-        for (String field : READ_ONLY) {
-            if (body.has(field)) {
-                throw invalid("읽기 전용 항목은 바꿀 수 없습니다. (" + field + ")");
-            }
-        }
-
-        // 먼저 모두 검사하고 나서 바꾼다 (하나라도 틀리면 아무것도 바꾸지 않음)
-        List<String> domains = body.has("allowedDomains") ? parseDomains(body.get("allowedDomains")) : null;
-        LocalTime sendTime = body.has("alertSendTime") ? parseTime(body.get("alertSendTime")) : null;
-        Integer dueSoon = body.has("dueSoonBusinessDays")
-                ? parseInt(body.get("dueSoonBusinessDays"), "dueSoonBusinessDays", 0, MAX_DUE_SOON_DAYS,
-                "임박 기준 영업일은 0~" + MAX_DUE_SOON_DAYS + " 사이여야 합니다.")
-                : null;
-        boolean retentionSent = body.has("questionLogRetentionDays");
-        Integer retention = retentionSent && !body.get("questionLogRetentionDays").isNull()
-                ? parseInt(body.get("questionLogRetentionDays"), "questionLogRetentionDays", 1, MAX_RETENTION_DAYS,
-                "보관 일수는 1 이상이어야 합니다.")
-                : null;
+        Patch patch = check(body);
+        List<String> domains = patch.allowedDomains();
+        LocalTime sendTime = patch.alertSendTime();
+        Integer dueSoon = patch.dueSoonBusinessDays();
+        boolean retentionSent = patch.retentionSent();
+        Integer retention = patch.questionLogRetentionDays();
         if (domains == null && sendTime == null && dueSoon == null && !retentionSent) {
             throw invalid("바꿀 항목(allowedDomains, alertSendTime, dueSoonBusinessDays, questionLogRetentionDays)을 입력해 주세요.");
         }
@@ -135,6 +120,40 @@ public class SettingService {
             audit.log(AuditAction.SETTING_UPDATE, AUDIT_TARGET, s.getId(), admin.id(), changes);
         }
         return toResponse(s);
+    }
+
+    /** 보낸 값 검사만 한다 (저장 안 함). 틀리면 400, 읽기 전용 항목이 있으면 400 */
+    public Patch check(JsonNode body) {
+        if (body == null || !body.isObject()) {
+            throw invalid("요청 본문은 JSON 객체여야 합니다.");
+        }
+        for (String field : READ_ONLY) {
+            if (body.has(field)) {
+                throw invalid("읽기 전용 항목은 바꿀 수 없습니다. (" + field + ")");
+            }
+        }
+
+        // 먼저 모두 검사하고 나서 바꾼다 (하나라도 틀리면 아무것도 바꾸지 않음)
+        List<String> domains = body.has("allowedDomains") ? parseDomains(body.get("allowedDomains")) : null;
+        LocalTime sendTime = body.has("alertSendTime") ? parseTime(body.get("alertSendTime")) : null;
+        Integer dueSoon = body.has("dueSoonBusinessDays")
+                ? parseInt(body.get("dueSoonBusinessDays"), "dueSoonBusinessDays", 0, MAX_DUE_SOON_DAYS,
+                "임박 기준 영업일은 0~" + MAX_DUE_SOON_DAYS + " 사이여야 합니다.")
+                : null;
+        boolean retentionSent = body.has("questionLogRetentionDays");
+        Integer retention = retentionSent && !body.get("questionLogRetentionDays").isNull()
+                ? parseInt(body.get("questionLogRetentionDays"), "questionLogRetentionDays", 1, MAX_RETENTION_DAYS,
+                "보관 일수는 1 이상이어야 합니다.")
+                : null;
+        return new Patch(domains, sendTime, dueSoon, retentionSent, retention);
+    }
+
+    /**
+     * 바꿀 값 (보낸 항목만, 검사 통과한 값). 안 보낸 항목은 null, 보관 일수는 보냈는지(retentionSent)로 null 과 구분.
+     * 설정 가져오기 미리보기도 저장 없이 같은 검사를 쓴다.
+     */
+    public record Patch(List<String> allowedDomains, LocalTime alertSendTime, Integer dueSoonBusinessDays,
+                        boolean retentionSent, Integer questionLogRetentionDays) {
     }
 
     /**
