@@ -10,6 +10,7 @@
 **/.model-cache
 **/data
 !frontend/src/mocks/data/db.ts
+!frontend/src/mocks/data/tasks.ts
 local-data
 local-config
 **/client_secret*.json

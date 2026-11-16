@@ -25,7 +25,7 @@ export function TopBar() {
   return (
     <header className="h-14 w-full shrink-0 bg-white dark:bg-zinc-900 shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] flex items-center gap-4 px-[22px] relative z-20">
       <Link to={paths.myTasks} className="flex items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-orange-600">
-        <img src="/logo.svg" alt="" className="size-10 rounded-lg" />
+        <img src={`${import.meta.env.BASE_URL}logo.svg`} alt="" className="size-10 rounded-lg" />
         <span className="text-3xl leading-10 font-normal text-black dark:text-stone-50">AX 포털</span>
       </Link>
       <span className="flex-1" />
