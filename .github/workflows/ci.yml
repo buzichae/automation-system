@@ -71,7 +71,10 @@ jobs:
       - name: Parse all operational Shell scripts
         run: |
           for script in infra/scripts/*.sh; do
-            sh -n "$script"
+            case "$(head -n 1 "$script")" in
+              '#!/usr/bin/env bash'|'#!/bin/bash') bash -n "$script" ;;
+              *) sh -n "$script" ;;
+            esac
           done
       - uses: actions/setup-python@v5
         with:

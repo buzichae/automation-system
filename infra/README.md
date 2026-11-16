@@ -112,6 +112,53 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -
 
 2026-11-16 Windows Docker에서 네 서비스의 헬스체크를 통과했습니다. Spring 컨테이너에서 NLP 헬스체크에 접근했고, 토큰 없는 문서 조회는 `401`을 반환했습니다. 테스트용 서비스 토큰과 사용자 문맥으로 NLP의 문서 목록과 예시 PDF를 조회했습니다. NLP 컨테이너 재생성 후 기존 SQLite의 무결성과 예시 PDF 4개의 해시를 확인했습니다. 브라우저의 물어보기·문서 API는 Spring에서 인증·권한 확인 후 NLP를 호출하는 코드가 반영된 뒤 통합 검증합니다.
 
+### Spring·NLP 암호화 백업과 복구
+
+세 Compose 파일로 띄운 Spring·NLP 구성에서 실행합니다. Bash, Docker Compose, GnuPG(`gpg`)가 필요합니다. Windows에서는 Git Bash를 사용합니다. `pg_dump`와 SQLite 온라인 백업으로 각각 스냅샷을 만들고, SQLite에 등록된 PDF를 함께 담습니다. 원본 서비스는 실행 상태를 유지합니다. 두 DB의 스냅샷 시점은 서로 다를 수 있습니다.
+
+| 환경변수 | 용도 | 기본값 | 필수 여부 |
+| --- | --- | --- | --- |
+| BACKUP_DIR | 암호화 파일 저장 폴더. 운영은 Mac에 동기화된 Google 공유 드라이브 폴더, 로컬 시험은 일반 폴더 | 없음 | 필수 |
+| BACKUP_GPG_RECIPIENT | 운영 측에서 확인한 공개키의 전체 지문 | 없음 | 필수 |
+| BACKUP_RETENTION_DAYS | 스크립트가 만든 암호화 파일의 보관 일수 | `14` | 선택 |
+| SPRING_LOCAL_ENV_FILE | Compose 환경 파일 경로 | `.env.spring-local` | 선택 |
+
+운영 측이 제공한 공개키를 `gpg --import`로 백업 실행 계정의 키 저장소에 넣고 지문을 대조합니다. 복호화 개인키는 운영 측이 Mac 밖에 보관합니다. 아래 값을 환경에 맞게 바꿉니다.
+
+```sh
+export BACKUP_DIR="$PWD/local-data/spring-backups"
+export BACKUP_GPG_RECIPIENT='<확인한 공개키 지문>'
+export BACKUP_RETENTION_DAYS=14
+bash infra/scripts/backup-spring-portal.sh
+```
+
+동기화 폴더에는 `.tar.gz.gpg` 파일을 게시합니다. 임시 평문은 로컬 임시 폴더에 만들고 종료 시 정리합니다. 백업이 성공하면 같은 폴더에서 이 스크립트가 만든 암호화 파일 중 보관 기간이 지난 파일을 정리합니다. 운영 Mac에서는 백업 실행 계정의 키 저장소와 공유 드라이브 경로를 설정하고 매일 실행하도록 등록합니다.
+
+복원은 신뢰할 수 있는 백업 파일과 복호화 키가 있는 환경에서 진행합니다. 아래 임시 작업 폴더는 복원이 끝날 때까지 보관합니다.
+
+```sh
+umask 077
+archive='<복원할 암호화 백업의 절대 경로>'
+restore_dir=$(mktemp -d)
+mkdir "$restore_dir/nlp-state"
+gpg --output "$restore_dir/portal.tar.gz" --decrypt "$archive" &&
+    tar -xzf "$restore_dir/portal.tar.gz" -C "$restore_dir" postgres.dump nlp-state.tar.gz &&
+    tar -xzf "$restore_dir/nlp-state.tar.gz" -C "$restore_dir/nlp-state" &&
+    sh infra/scripts/check-db-restore.sh "$restore_dir/postgres.dump"
+```
+
+리허설 스크립트는 임시 컨테이너에서 PostgreSQL 복원을 검증합니다. 새 장비가 같은 Spring Compose 구성을 사용한다면 빈 DB 서비스만 먼저 띄우고, Spring이 연결하기 전에 덤프를 적용합니다. 복원 대상 장비의 환경 파일과 Compose 파일을 지정합니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml up -d --wait db
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml exec -T db sh -c \
+    'exec pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --single-transaction --exit-on-error --no-owner --no-acl' < "$restore_dir/postgres.dump"
+```
+
+NLP가 꺼진 상태에서 풀어낸 `nlp-state`를 비어 있는 NLP 상태 경로에 배치합니다. 파일 소유권을 새 NLP 실행 계정에 맞추고, 서비스 시작 후 로그인·데이터 조회와 PDF 열람을 확인합니다. 복구를 마치면 임시 폴더의 복호화 파일을 정리합니다. 백업에는 환경변수 파일, 키, 모델 캐시가 포함되지 않으므로 배포 설정과 모델 준비 절차는 별도로 확보합니다.
+
+2026-11-16 Windows Docker 리허설에서 공개키만으로 암호화하고 별도 개인키로 복호화했습니다. 보관 기간을 넘긴 백업만 정리됐습니다. 격리 PostgreSQL에 복구한 사용자 21명·할 일 480건은 원본과 일치했고 SQLite 무결성과 PDF 4개 해시도 확인했습니다. 압축을 푼 뒤 격리 DB 시작·복원·비교에는 5초가 걸렸습니다. 운영 Mac의 공유 드라이브 동기화, 일일 실행, 빈 장비 전체 복구 시간은 운영 장비에서 확인합니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`·`dev` push와 PR에서 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다. 같은 브랜치나 PR에 새 실행이 시작되면 이전 실행을 취소합니다. 프론트엔드, NLP, 운영 스크립트 검사는 `itlab-fast` 러너를 쓰고, Compose 검사는 Docker를 사용할 수 있는 `itlab` 러너를 씁니다.
