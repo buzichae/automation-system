@@ -1,0 +1,14 @@
+services:
+  spring:
+    networks: [edge, data, nlp-backend]
+
+  nlp:
+    extends:
+      file: ../nlp/compose.service.yaml
+      service: nlp
+    networks: [nlp-backend]
+    volumes:
+      - ../local-data/spring-nlp:/data
+
+networks:
+  nlp-backend:

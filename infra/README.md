@@ -93,6 +93,25 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -
 
 2026-11-12 Windows Docker 검증에서 브라우저 로그인, 새로고침 후 세션 유지, 내 할 일 API 34건 조회, 로그아웃 후 API `401`을 확인했습니다. `/itlab/portal`로 바꾼 구성에서도 정적 파일과 Spring API가 설정한 경로에서 응답했습니다.
 
+## Spring 구성에 NLP 추가하기
+
+저장소 루트의 `.env.spring-local`에 로컬 검증용 `NLP_SERVICE_TOKEN`을 설정합니다. 무작위로 생성한 토큰을 사용합니다. 저장소 루트에 `local-data/spring-nlp` 폴더를 만든 뒤 세 Compose 파일을 함께 지정합니다. macOS/Linux에서 폴더를 만든 계정의 UID·GID가 1000과 다르면 각각 `id -u`, `id -g`의 값으로 `LOCAL_UID`, `LOCAL_GID`를 설정합니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml up -d --build --wait --wait-timeout 650
+```
+
+처음에는 NLP 이미지와 임베딩 모델을 내려받는 시간이 걸릴 수 있습니다. 이전 프록시 실행에 NLP를 추가하면 같은 프로젝트 이름과 PostgreSQL 볼륨을 사용합니다. NLP는 Spring과 같은 전용 Docker 네트워크에서 `http://nlp:8765`로 응답하고, 호스트에는 Nginx 포트만 열립니다. 이 네트워크는 초기 모델 다운로드를 위해 외부로 나가는 연결을 허용합니다.
+
+| 환경변수 | 용도 | 기본값 | 필수 여부 |
+| --- | --- | --- | --- |
+| NLP_SERVICE_TOKEN | NLP 서버 간 인증 토큰 | 없음 | NLP 구성을 띄울 때 필수 |
+| LOCAL_UID, LOCAL_GID | NLP 컨테이너가 호스트 폴더에 쓸 때 사용할 사용자·그룹 ID | `1000`, `1000` | 선택 |
+
+`local-data/spring-nlp/state`에는 SQLite 상태 DB와 `uploads` 폴더가 남습니다. 모델과 벡터 캐시도 `local-data/spring-nlp` 안에 보관합니다. 종료할 때는 같은 세 Compose 파일로 `down`을 실행합니다.
+
+2026-11-16 Windows Docker에서 네 서비스의 헬스체크를 통과했습니다. Spring 컨테이너에서 NLP 헬스체크에 접근했고, 토큰 없는 문서 조회는 `401`을 반환했습니다. 테스트용 서비스 토큰과 사용자 문맥으로 NLP의 문서 목록과 예시 PDF를 조회했습니다. NLP 컨테이너 재생성 후 기존 SQLite의 무결성과 예시 PDF 4개의 해시를 확인했습니다. 브라우저의 물어보기·문서 API는 Spring에서 인증·권한 확인 후 NLP를 호출하는 코드가 반영된 뒤 통합 검증합니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`·`dev` push와 PR에서 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다. 같은 브랜치나 PR에 새 실행이 시작되면 이전 실행을 취소합니다. 프론트엔드, NLP, 운영 스크립트 검사는 `itlab-fast` 러너를 쓰고, Compose 검사는 Docker를 사용할 수 있는 `itlab` 러너를 씁니다.
