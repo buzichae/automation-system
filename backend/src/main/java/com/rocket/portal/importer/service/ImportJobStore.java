@@ -46,12 +46,17 @@ public class ImportJobStore {
     }
 
     public long createJob(String fileName, long actorId, int total, ImportCounts counts) {
+        return createJob(TYPE_COURSE, fileName, actorId, total, counts);
+    }
+
+    /** @param type COURSE · TEMPLATE · LIST · SETTING (import_job.job_type) */
+    public long createJob(String type, String fileName, long actorId, int total, ImportCounts counts) {
         return jdbc.sql("""
                         INSERT INTO import_job (job_type, file_name, actor_id, status, total_count, create_count,
                                                 update_count, unchanged_count, error_count, missing_count)
                         VALUES (:type, :fileName, :actorId, :status, :total, :add, :change, :same, :error, :missing)
                         RETURNING id""")
-                .param("type", TYPE_COURSE).param("fileName", fileName).param("actorId", actorId)
+                .param("type", type).param("fileName", fileName).param("actorId", actorId)
                 .param("status", STATUS_PREVIEW).param("total", total)
                 .param("add", counts.add()).param("change", counts.change()).param("same", counts.same())
                 .param("error", counts.error()).param("missing", counts.missing())
@@ -60,30 +65,45 @@ public class ImportJobStore {
 
     public void insertRows(long jobId, List<Result> results) {
         for (Result r : results) {
-            String key = r.externalKey();
-            jdbc.sql("""
-                            INSERT INTO import_job_row (job_id, row_no, row_key, result, errors, warnings, raw_data, diff)
-                            VALUES (:jobId, :rowNo, :rowKey, :result, CAST(:errors AS jsonb), CAST(:warnings AS jsonb),
-                                    CAST(:raw AS jsonb), CAST(:diff AS jsonb))""")
-                    .param("jobId", jobId)
-                    .param("rowNo", r.line())
-                    .param("rowKey", key == null || key.isEmpty() ? null
-                            : key.substring(0, Math.min(key.length(), MAX_ROW_KEY_LENGTH)))
-                    .param("result", r.kind().name())
-                    .param("errors", json.writeValueAsString(r.errors()))
-                    .param("warnings", json.writeValueAsString(r.warnings()))
-                    .param("raw", json.writeValueAsString(r.raw()))
-                    .param("diff", json.writeValueAsString(r.changes()))
-                    .update();
+            insertRow(jobId, r.line(), r.externalKey(), r.kind().name(), r.errors(), r.warnings(), r.raw(), r.changes());
         }
+    }
+
+    /** 줄 하나. 값은 JSON 으로 저장한다 (raw 는 적용할 때 다시 판정하는 원래 값) */
+    public void insertRow(long jobId, int rowNo, String key, String result, Object errors, Object warnings, Object raw,
+                          Object diff) {
+        jdbc.sql("""
+                        INSERT INTO import_job_row (job_id, row_no, row_key, result, errors, warnings, raw_data, diff)
+                        VALUES (:jobId, :rowNo, :rowKey, :result, CAST(:errors AS jsonb), CAST(:warnings AS jsonb),
+                                CAST(:raw AS jsonb), CAST(:diff AS jsonb))""")
+                .param("jobId", jobId)
+                .param("rowNo", rowNo)
+                .param("rowKey", key == null || key.isEmpty() ? null
+                        : key.substring(0, Math.min(key.length(), MAX_ROW_KEY_LENGTH)))
+                .param("result", result)
+                .param("errors", json.writeValueAsString(errors))
+                .param("warnings", json.writeValueAsString(warnings))
+                .param("raw", json.writeValueAsString(raw))
+                .param("diff", json.writeValueAsString(diff))
+                .update();
+    }
+
+    /** 작업 종류 (적용 API 가 종류별 서비스로 나눌 때). 없으면 빈 값 */
+    public Optional<String> jobType(long jobId) {
+        return jdbc.sql("SELECT job_type FROM import_job WHERE id = :id").param("id", jobId).query(String.class).optional();
     }
 
     /** 과정 가져오기 작업을 잠그고 읽는다. 없으면 빈 값 */
     public Optional<Job> lockCourseJob(long jobId) {
+        return lockJob(jobId, TYPE_COURSE);
+    }
+
+    /** 그 종류의 작업을 잠그고 읽는다 (적용 중복 방지). 없으면 빈 값 */
+    public Optional<Job> lockJob(long jobId, String type) {
         return jdbc.sql("""
                         SELECT id, file_name, status, error_count FROM import_job
                          WHERE id = :id AND job_type = :type FOR UPDATE""")
-                .param("id", jobId).param("type", TYPE_COURSE)
+                .param("id", jobId).param("type", type)
                 .query((rs, n) -> new Job(rs.getLong("id"), rs.getString("file_name"), rs.getString("status"),
                         rs.getInt("error_count")))
                 .optional();
@@ -98,6 +118,12 @@ public class ImportJobStore {
                 .param("id", jobId)
                 .query((rs, n) -> new RawRow(rs.getInt("row_no"), json.readValue(rs.getString("raw"), type)))
                 .list();
+    }
+
+    /** 파일 줄의 원래 값 JSON 문자열 (「이번 파일에 없음」 제외), 줄 순서. 설정 가져오기용 */
+    public List<String> rawJson(long jobId) {
+        return jdbc.sql("SELECT raw_data::text FROM import_job_row WHERE job_id = :id AND row_no > 0 ORDER BY row_no")
+                .param("id", jobId).query(String.class).list();
     }
 
     /** 적용 완료. 건수는 적용할 때 다시 판정한 값으로 */

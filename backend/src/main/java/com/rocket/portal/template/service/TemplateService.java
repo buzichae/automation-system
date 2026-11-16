@@ -252,7 +252,7 @@ public class TemplateService {
     private static TemplateResponse toResponse(TaskTemplate t, String businessName, Map<Long, String> areaNames) {
         return new TemplateResponse(t.getId(), t.getTemplateKey(), businessName, t.getName(), t.getStage(),
                 t.getAreaId() == null ? null : areaNames.get(t.getAreaId()),
-                List.copyOf(t.getTags()), t.getBaseDateType(),
+                t.getTags() == null ? List.of() : List.copyOf(t.getTags()), t.getBaseDateType(),   // tags 컬럼은 NULL 가능
                 new OffsetsDto(t.defaultOffset(), t.lengthOffset(com.rocket.portal.course.entity.LengthType.LONG),
                         t.lengthOffset(com.rocket.portal.course.entity.LengthType.SHORT)),
                 t.getPerformer(), t.getSystemName(), t.getDocumentId(), t.isRequiresLeaderCheck(), t.isActive());

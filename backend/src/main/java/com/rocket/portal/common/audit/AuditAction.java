@@ -51,5 +51,7 @@ public enum AuditAction {
     /** 과정 삭제. result ARCHIVED(보관) · DELETED(실제 삭제) (질의응답 28번) */
     COURSE_DELETE,
     /** 보관한 과정 복원 */
-    COURSE_RESTORE
+    COURSE_RESTORE,
+    /** 설정 가져오기 적용 1회 (템플릿·목록·설정, 대상 IMPORT_JOB). 바뀐 항목은 각 관리 API 와 같은 기록이 따로 남음 */
+    CONFIG_IMPORT
 }

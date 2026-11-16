@@ -7,7 +7,7 @@ import java.time.OffsetDateTime;
 /**
  * 가져오기 기록 한 건 (GET /api/admin/imports).
  *
- * @param kind   COURSE (설정 가져오기 등은 그 기능을 만들 때 추가)
+ * @param kind   COURSE (과정 CSV) · TEMPLATE · LIST · SETTING (설정 가져오기)
  * @param at     적용했으면 적용 시각, 아니면 미리보기 시각
  * @param status PREVIEW · APPLIED · CANCELED
  */
