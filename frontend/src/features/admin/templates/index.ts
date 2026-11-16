@@ -1,3 +1,4 @@
+export { AdminTemplatesPage } from './pages/AdminTemplatesPage';
 export { useCreateTemplate, usePreviewTemplate, useTemplates, useUpdateTemplate } from './hooks';
 export type {
   BaseDateType,

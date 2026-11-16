@@ -1,3 +1,5 @@
+export { AdminAskPage } from './pages/AdminAskPage';
+export { JobStatusNotice } from './components/JobStatusNotice';
 export {
   useJob,
   useKnowledge,

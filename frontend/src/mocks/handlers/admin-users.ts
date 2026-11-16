@@ -105,4 +105,23 @@ export const adminUserHandlers = [
     target.roles = body.roles;
     return HttpResponse.json({ user: target });
   }),
+
+  // 이름·소속·상태 수정(관리자). 마지막 활성 관리자는 비활성화할 수 없다
+  http.patch(`${API}/:id`, async ({ params, request }) => {
+    const approver = requireApprover();
+    if (approver instanceof Response) return approver;
+    if (!approver.isAdmin) return fail(403, 'FORBIDDEN', '권한이 없습니다.');
+    const target = users.find((u) => u.id === Number(params.id));
+    if (!target) return fail(404, 'NOT_FOUND', '사용자를 찾을 수 없습니다.');
+    const body = (await request.json()) as { name?: string; orgUnit?: string; areas?: string[]; status?: 'ACTIVE' | 'INACTIVE' };
+    const activeAdmins = users.filter((u) => u.status === 'ACTIVE' && u.roles.some((r) => r.role === 'ADMIN'));
+    if (body.status === 'INACTIVE' && activeAdmins.length === 1 && activeAdmins[0].id === target.id) {
+      return fail(422, 'LAST_ADMIN', '마지막 관리자는 비활성화할 수 없습니다.');
+    }
+    if (body.name !== undefined) target.name = body.name;
+    if (body.orgUnit !== undefined) target.orgUnit = body.orgUnit;
+    if (body.areas !== undefined) target.areas = body.areas;
+    if (body.status !== undefined) target.status = body.status;
+    return HttpResponse.json({ user: target });
+  }),
 ];

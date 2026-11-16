@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
+import { EmptyState } from '@/components/common/EmptyState';
+import { ErrorState } from '@/components/common/ErrorState';
+import { LoadingState } from '@/components/common/LoadingState';
+import { useBusinessStore } from '@/stores/business';
+import type { BaseDateType, Template } from '../api';
+import { TemplateEditDialog } from '../components/TemplateEditDialog';
+import { useTemplates } from '../hooks';
+
+const BASE_LABEL: Record<BaseDateType, string> = {
+  START_DATE: '시작일',
+  END_DATE: '종료일',
+  MONTHLY_CYCLE_END: '월주기종료일',
+  ALWAYS: '상시',
+};
+
+const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
+const strong = 'font-bold text-zinc-900 dark:text-stone-50';
+
+function offsetsText(t: Template) {
+  if (!t.offsets) return '-';
+  const show = (n: number | null) => (n == null ? '-' : String(n));
+  return `${show(t.offsets.default)} / ${show(t.offsets.long)} / ${show(t.offsets.short)}`;
+}
+
+/**
+ * 할 일 템플릿 (관리자, 시안 기준). 템플릿은 사업별이라 상단에서 사업을 골라야 한다.
+ * 수정은 오프셋·리더 확인만(시안 팝업). 등록·사용 안 함은 시안이 없어 아직 없다.
+ */
+export function AdminTemplatesPage() {
+  const business = useBusinessStore((s) => s.business);
+  const templates = useTemplates(business ?? '');
+  const [editing, setEditing] = useState<Template | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const columns: DataTableColumn<Template>[] = [
+    { key: 'key', header: '키', className: 'w-[12.2%] pl-10', cell: (t) => <span className={strong}>{t.templateKey}</span> },
+    {
+      key: 'name',
+      header: '이름',
+      className: 'w-[17.9%] pl-0',
+      cell: (t) => (
+        <span className={strong}>
+          {t.name}
+          {!t.active && <span className="ml-1 text-sm font-medium text-stone-500">(사용 안 함)</span>}
+        </span>
+      ),
+    },
+    { key: 'stage', header: '단계', className: 'w-[7.7%] pl-0', cell: (t) => <span className={cellText}>{t.stage}</span> },
+    { key: 'area', header: '영역', className: 'w-[8.2%] pl-0', cell: (t) => <span className={cellText}>{t.area}</span> },
+    { key: 'base', header: '기준일', className: 'w-[10.7%] pl-0', cell: (t) => <span className={cellText}>{BASE_LABEL[t.baseDate]}</span> },
+    { key: 'offsets', header: '오프셋(기본/장기/단기)', className: 'w-[17.4%] pl-0', cell: (t) => <span className={cellText}>{offsetsText(t)}</span> },
+    { key: 'review', header: '리더 확인', className: 'w-[16.6%] pl-0', cell: (t) => <span className={`${cellText} pl-[15px]`}>{t.needsReview ? '필요' : '-'}</span> },
+    {
+      key: 'edit',
+      header: <span className="sr-only">수정</span>,
+      className: 'pl-0',
+      cell: (t) => (
+        <button
+          type="button"
+          onClick={() => {
+            setNotice(null);
+            setEditing(t);
+          }}
+          className="rounded-lg bg-zinc-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+        >
+          수정
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <div className="flex flex-col">
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">할 일 템플릿</h1>
+      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+        수정하면 미완료 할 일에도 적용돼요. 이미 끝낸 할 일이 새 규칙과 어긋나면 「확인 필요」로 표시돼요.
+      </p>
+
+      {notice && (
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+          {notice}
+        </p>
+      )}
+
+      <div className="mt-[29px]">
+        {business === null ? (
+          <EmptyState title="위에서 사업을 고르면 그 사업의 템플릿을 볼 수 있어요." />
+        ) : templates.isPending ? (
+          <LoadingState label="템플릿을 불러오는 중" />
+        ) : templates.isError ? (
+          <ErrorState title="템플릿을 불러오지 못했어요." onRetry={() => void templates.refetch()} />
+        ) : templates.data.items.length === 0 ? (
+          <EmptyState title="이 사업에 등록된 템플릿이 없어요." />
+        ) : (
+          <DataTable className="table-fixed" caption="할 일 템플릿" columns={columns} rows={templates.data.items} getRowKey={(t) => t.id} />
+        )}
+      </div>
+
+      <TemplateEditDialog
+        template={editing}
+        onClose={() => setEditing(null)}
+        onDone={(t, affected) => {
+          setEditing(null);
+          setNotice(`${t.templateKey} 템플릿을 저장했어요. 미완료 마감 ${affected.recalculatedCount}건 다시 계산 · 확인 필요 ${affected.needsAttentionCount}건`);
+        }}
+      />
+    </div>
+  );
+}

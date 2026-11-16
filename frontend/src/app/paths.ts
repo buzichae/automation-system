@@ -3,5 +3,18 @@ export const paths = {
   login: '/login',
   pending: '/pending',
   myTasks: '/my-tasks',
+  courses: '/courses',
+  notices: '/notices',
+  docs: '/docs',
+  /** 문서 보기. 이동할 때는 `generatePath(paths.docDetail, { id })` */
+  docDetail: '/docs/:id',
+  leader: '/leader',
   adminUsers: '/admin/users',
+  adminCourses: '/admin/courses',
+  adminImport: '/admin/import',
+  adminTemplates: '/admin/templates',
+  adminDocs: '/admin/docs',
+  adminAsk: '/admin/ask',
+  adminMaster: '/admin/master',
+  adminSystem: '/admin/system',
 } as const;

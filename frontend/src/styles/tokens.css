@@ -1,13 +1,25 @@
 @theme {
-  /* 색 · 스타일 가이드 */
-  --color-brand-orange: #FF6000;   /* Primary · VIBRANT ORANGE */
+  /* 색 · 스타일 가이드 (2026-11-16 최신) */
+  --color-brand-orange:   #FF6000;   /* Primary · VIBRANT ORANGE */
+  --color-brand-black:    #1C1C1C;   /* LION BLACK */
+  --color-brand-warning:  #DF6C68;   /* Warning */
+  --color-brand-line:     #D8DADE;   /* LINE GREY */
+  --color-brand-bg-light: #F2F2F2;   /* Light Mode BackGround */
+
+  /* 이전 가이드에만 있던 색. 새 가이드에서 빠졌는지 확인 전까지 둔다(코드에서 쓰는 곳 없음) */
   --color-brand-layer:  #F9F9F9;   /* Secondary · LAYER WHITE */
-  --color-brand-black:  #1C1C1C;   /* LION BLACK */
   --color-brand-grey:   #F2EDE6;   /* BASE GREY */
   --color-brand-yellow: #FFE066;   /* UTILITY YELLOW */
 
-  /* Figma 코드의 orange-600 = Primary */
-  --color-orange-600: #FF6000;
+  /*
+   * Figma 코드는 가장 가까운 Tailwind 색 이름으로 나오므로, 그 이름의 값을 가이드 HEX로 덮어쓴다.
+   * 시안 코드를 그대로 옮겨도 가이드 색이 나온다. (Dark Mode BackGround·회색 단계는 디자이너 확인 뒤 추가)
+   */
+  --color-orange-600: #FF6000;   /* Primary */
+  --color-zinc-900:   #1C1C1C;   /* LION BLACK */
+  --color-red-400:    #DF6C68;   /* Warning */
+  --color-gray-300:   #D8DADE;   /* LINE GREY */
+  --color-zinc-100:   #F2F2F2;   /* Light Mode BackGround */
 
   /* 글꼴 */
   --font-title-ko: "SUITE", "Pretendard", system-ui, sans-serif;

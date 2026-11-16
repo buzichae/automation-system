@@ -1,39 +1,33 @@
-import { Link, Outlet, useNavigate } from 'react-router';
-import { useLogout, useMe } from '@/features/auth';
-import { paths } from '../paths';
+import { Outlet } from 'react-router';
+import { ChatWidget } from '@/features/ask';
+import { useMe } from '@/features/auth';
+import { FeedDrawer } from '@/features/leader';
+import { TaskDetailPanel } from '@/features/tasks';
+import { SideNav } from './SideNav';
+import { TopBar } from './TopBar';
 
-/** 로그인 후 화면의 바깥 프레임: 상단 바(이름·로그아웃)와 승인 담당자용 메뉴. 임시 버전. */
+/**
+ * 로그인 후 화면의 바깥 프레임: 상단 바 + 사이드 메뉴 + 본문 카드 + 할 일 상세 패널 + 챗봇 (+ 리더·관리자는 처리 기록 서랍) (시안 기준).
+ * 넓은 화면에서는 상단 바·사이드 메뉴를 고정하고 본문만 스크롤한다(사이드 메뉴의 로그아웃이 늘 아래에 보이도록).
+ */
 export function AppLayout() {
-  const navigate = useNavigate();
-  const { data } = useMe();
-  const logout = useLogout();
-
-  const roles = data?.user.roles.map((r) => r.role) ?? [];
-  const canApprove = roles.includes('ADMIN') || roles.includes('LEADER');
-
-  async function handleLogout() {
-    await logout.mutateAsync().catch(() => undefined);
-    navigate(paths.login, { replace: true });
-  }
+  const { data: me } = useMe();
+  const isLeader = (me?.user.roles ?? []).some((r) => r.role === 'LEADER' || r.role === 'ADMIN');
 
   return (
-    <div className="min-h-screen w-full bg-zinc-100 dark:bg-neutral-900 text-zinc-900 dark:text-stone-50">
-      <header className="flex items-center gap-4 px-4 h-14 bg-white dark:bg-zinc-900 border-b border-stone-300 dark:border-stone-700">
-        <Link to={paths.myTasks} className="font-bold focus-visible:outline-2 focus-visible:outline-orange-600">AX 포털</Link>
-        <nav aria-label="주 메뉴" className="flex items-center gap-3 text-sm">
-          <Link to={paths.myTasks} className="hover:text-orange-600">내 할 일</Link>
-          {canApprove && <Link to={paths.adminUsers} className="hover:text-orange-600">가입 승인</Link>}
-        </nav>
-        <span className="flex-1" />
-        {data && <span className="text-sm text-stone-500 dark:text-stone-400">{data.user.name}</span>}
-        <button type="button" onClick={() => void handleLogout()} disabled={logout.isPending}
-                className="h-8 px-3 rounded-lg text-xs font-semibold bg-zinc-100 dark:bg-neutral-800 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600">
-          로그아웃
-        </button>
-      </header>
-      <main className="mx-auto max-w-5xl p-4">
-        <Outlet />
-      </main>
+    <div className="min-h-screen w-full flex flex-col bg-zinc-100 dark:bg-neutral-900 text-zinc-900 dark:text-stone-50 lg:h-screen lg:overflow-hidden">
+      <TopBar />
+      <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
+        <SideNav />
+        <main className="flex flex-1 flex-col min-w-0 p-4 lg:overflow-y-auto lg:pl-[52px] lg:pr-[59px] lg:pt-[37px] lg:pb-0">
+          <div className="flex-1 bg-white dark:bg-zinc-900 rounded-sm shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] p-4 lg:p-[62px] lg:pt-12">
+            <Outlet />
+          </div>
+        </main>
+      </div>
+      {isLeader && <FeedDrawer />}
+      <TaskDetailPanel />
+      <ChatWidget />
     </div>
   );
 }

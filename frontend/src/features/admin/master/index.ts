@@ -1,3 +1,4 @@
+export { AdminMasterPage } from './pages/AdminMasterPage';
 export {
   useAreas,
   useBusinesses,

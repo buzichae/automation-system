@@ -1,3 +1,4 @@
+export { AdminCoursesPage } from './pages/AdminCoursesPage';
 export {
   useAdminCourses,
   useCreateCourse,

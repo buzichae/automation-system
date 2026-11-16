@@ -1,3 +1,4 @@
+export { ChatWidget } from './components/ChatWidget';
 export { useAskExamples, useAskQuestion, useReportNoAnswer, useSelectCandidate } from './hooks';
 export { askKeys } from './keys';
 export type {

@@ -1,10 +1,16 @@
-import type { Area, OrgUnit, RoleAssignment, User } from '@/types/api';
+import type { Area, Business, OrgUnit, RoleAssignment, User } from '@/types/api';
 
 /** 개발용 가짜 데이터. 새로고침하면 처음 상태로 돌아간다 (로그인 세션만 sessionStorage에 유지). */
 export const orgUnits: OrgUnit[] = [
   { id: 1, name: '조직 단위 1', order: 1, active: true, isPublic: false },
   { id: 2, name: '조직 단위 2', order: 2, active: true, isPublic: false },
   { id: 3, name: '조직 단위 3', order: 3, active: true, isPublic: false },
+  { id: 4, name: '조직 단위 4', order: 4, active: false, isPublic: false },
+];
+
+export const businesses: Business[] = [
+  { id: 1, name: '사업 1', order: 1, active: true },
+  { id: 2, name: '사업 2', order: 2, active: true },
 ];
 
 export const areas: Area[] = [
