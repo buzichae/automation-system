@@ -362,12 +362,12 @@ class AuthApiTest {
         }
 
         @Test
-        @DisplayName("사람 세션으로는 연동 API 를 부를 수 없다 (403)")
+        @DisplayName("사람 세션으로는 연동 API 를 부를 수 없다 (서비스 토큰 없음 → 401 INVALID_TOKEN)")
         void integrationApiDeniedForSession() throws Exception {
             Cookie session = loginCookie("lead01@example.com");
-            mvc.perform(get("/api/integration/v1/tasks").cookie(session))
-                    .andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+            mvc.perform(get("/api/integration/courses/summary").cookie(session))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.error.code").value("INVALID_TOKEN"));
         }
     }
 

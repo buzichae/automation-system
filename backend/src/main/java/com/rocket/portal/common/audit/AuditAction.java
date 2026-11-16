@@ -38,6 +38,10 @@ public enum AuditAction {
     COURSE_IMPORT_UPDATE,
     /** 관리자 설정 변경 (대상 SETTING, 바뀐 항목의 이전·이후 값) */
     SETTING_UPDATE,
+    /** 서비스 토큰 발급 (대상 API_CLIENT. 이름·권한·허용 사업·토큰 앞자리, 원문은 남기지 않음) */
+    API_CLIENT_ISSUE,
+    /** 서비스 토큰 폐기 (대상 API_CLIENT) */
+    API_CLIENT_REVOKE,
     /** 할 일 완료 (대상 TASK. 원본은 completion_log, 여기엔 처리 기록 ID·역할·대신 처리 대상만) */
     TASK_COMPLETE,
     /** 할 일 완료 취소 */

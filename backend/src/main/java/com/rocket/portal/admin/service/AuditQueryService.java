@@ -47,6 +47,7 @@ public class AuditQueryService {
               WHEN 'BUSINESS' THEN b.name
               WHEN 'AREA' THEN ar.name
               WHEN 'ORG_UNIT' THEN o.name
+              WHEN 'API_CLIENT' THEN ac.name
               WHEN 'IMPORT_JOB' THEN (a.changes ->> 'fileName') || ' · 추가 ' || COALESCE(a.changes ->> 'added', '0')
                                      || ' · 변경 ' || COALESCE(a.changes ->> 'changed', '0')
               WHEN 'HOLIDAY' THEN (a.changes ->> 'date') || COALESCE(' ' || (a.changes ->> 'name'), '')
@@ -64,6 +65,7 @@ public class AuditQueryService {
              LEFT JOIN business b ON a.target_type = 'BUSINESS' AND b.id = a.target_id
              LEFT JOIN area ar ON a.target_type = 'AREA' AND ar.id = a.target_id
              LEFT JOIN org_unit o ON a.target_type = 'ORG_UNIT' AND o.id = a.target_id
+             LEFT JOIN api_client ac ON a.target_type = 'API_CLIENT' AND ac.id = a.target_id
             """;
 
     private final JdbcClient jdbc;

@@ -66,3 +66,47 @@ Content-Type: application/json
 ### 6. 적용 (과정 가져오기와 같은 API) → { added, changed, recalculatedTasks }. 오류가 있으면 422 IMPORT_HAS_ERRORS
 POST {{baseUrl}}/api/admin/imports/{{configJobId}}/apply
 X-XSRF-TOKEN: {{xsrf}}
+
+
+### 7. 서비스 토큰 발급 → 201, token(원문)은 이 응답에서 한 번만. 다음 요청을 위해 변수에 저장
+POST {{baseUrl}}/api/admin/api-clients
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "현황판 연동",
+  "scope": "READ",
+  "businesses": ["사업 1"]
+}
+
+> {%
+    client.global.set("serviceToken", response.body.token);
+    client.global.set("apiClientId", response.body.id);
+%}
+
+
+### 8. 서비스 토큰 목록 (원문 없음, 폐기한 토큰은 REVOKED)
+GET {{baseUrl}}/api/admin/api-clients
+
+
+### 9. 연동 API: 과정 하나 요약 (Bearer 토큰만, 세션 쿠키 불필요). 허용 밖 사업·보관 과정은 404
+GET {{baseUrl}}/api/integration/courses/C-0001~3/summary
+Authorization: Bearer {{serviceToken}}
+
+
+### 10. 연동 API: 여러 과정 요약 (from = 그날 이후 끝나는 과정)
+GET {{baseUrl}}/api/integration/courses/summary?from=2026-11-01
+Authorization: Bearer {{serviceToken}}
+
+
+### 11. 토큰 없이 연동 API → 401 INVALID_TOKEN
+GET {{baseUrl}}/api/integration/courses/summary
+
+
+### 12. 호출 기록 (최신순, 토큰 없음·틀림 호출도 남음)
+GET {{baseUrl}}/api/admin/api-clients/logs?clientId={{apiClientId}}
+
+
+### 13. 토큰 폐기 → 204. 그 뒤 9번을 다시 부르면 401 (P04)
+DELETE {{baseUrl}}/api/admin/api-clients/{{apiClientId}}
+X-XSRF-TOKEN: {{xsrf}}

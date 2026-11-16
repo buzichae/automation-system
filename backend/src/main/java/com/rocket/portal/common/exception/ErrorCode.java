@@ -14,6 +14,8 @@ public enum ErrorCode {
     // 공통 (README)
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "입력값 유효성 검증 실패"),
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    /** 08-admin-system.md 연동 API: 서비스 토큰이 없거나 틀렸거나 폐기됨 (P04) */
+    INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "유효하지 않거나 폐기된 토큰입니다."),
     ACCOUNT_PENDING(HttpStatus.FORBIDDEN, "승인 대기 중인 계정입니다."),
     FORBIDDEN(HttpStatus.FORBIDDEN, "권한이 없습니다."),
     OUT_OF_SCOPE(HttpStatus.FORBIDDEN, "담당 범위 밖의 요청입니다."),

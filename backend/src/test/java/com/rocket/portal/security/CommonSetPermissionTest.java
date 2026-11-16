@@ -3,7 +3,6 @@ package com.rocket.portal.security;
 import com.rocket.portal.security.TaskScopePolicy.Access;
 import com.rocket.portal.security.TaskScopePolicy.TaskLocation;
 import com.rocket.portal.user.entity.Role;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 여기서는 권한 판정({@link TaskScopePolicy}) 단위로 확인한다. 「거부」는 볼 수 없음(NONE) 또는 확인 불가(VIEW 이하).
  * P01·P02 의 할 일·확인 API 테스트는 TaskApiTest.CommonSet (거부 = 403, CLAUDE.md 임시안).
  * P01 의 「요약」(과정 상세 GET /api/courses/{id}) API 테스트는 TaskApiTest.CourseRead
+ * P04·P05(서비스 토큰)는 실제 토큰·필터가 필요해 integration.ApiClientApiTest.Integration 에서 확인 (p04InvalidToken, p05Separation)
  */
 class CommonSetPermissionTest {
 
@@ -66,17 +66,5 @@ class CommonSetPermissionTest {
                 .containsExactlyInAnyOrder("ASSIGNEE", "LEADER", "ADMIN");
         // CSV 의 「열람 전용」은 역할 없음 → 아무 할 일도 못 본다
         assertThat(TaskScopePolicy.access(user(ORG_1), task(ORG_1, AREA_1))).isEqualTo(Access.NONE);
-    }
-
-    @Test
-    @Disabled("연동 API(서비스 토큰) 미구현 — api_client 발급·폐기와 Bearer 필터를 만들 때 활성화")
-    @DisplayName("P04 폐기한 서비스 토큰으로 요약 API 호출 → 401")
-    void p04() {
-    }
-
-    @Test
-    @Disabled("연동 API(서비스 토큰) 미구현 — Bearer 필터를 만들 때 활성화 (토큰으로 일반 API 거부)")
-    @DisplayName("P05 서비스 토큰으로 완료 API(일반 API) 호출 → 거부")
-    void p05() {
     }
 }
