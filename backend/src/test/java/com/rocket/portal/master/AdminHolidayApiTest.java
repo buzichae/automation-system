@@ -264,7 +264,7 @@ class AdminHolidayApiTest {
     }
 
     @Test
-    @DisplayName("공휴일 갱신: 외부 API 연결 전이라 502 HOLIDAY_SYNC_FAILED, 상태에 실패로 남고 기존 공휴일은 그대로")
+    @DisplayName("공휴일 갱신: API 키가 없으면 502 HOLIDAY_SYNC_FAILED, 상태에 실패로 남고 기존 공휴일은 그대로 (API 연결은 HolidaySyncApiTest)")
     void sync() throws Exception {
         mvc.perform(get("/api/admin/holidays/sync-status").cookie(loginAs(ADMIN)))
                 .andExpect(status().isOk())

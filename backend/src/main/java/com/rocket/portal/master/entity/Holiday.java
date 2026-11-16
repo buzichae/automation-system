@@ -50,4 +50,18 @@ public class Holiday {
         h.source = HolidaySource.MANUAL;
         return h;
     }
+
+    /** 공휴일 (공공데이터포털 특일 정보 API 갱신) */
+    public static Holiday fromApi(LocalDate date, String name) {
+        Holiday h = new Holiday();
+        h.holidayDate = date;
+        h.name = name;
+        h.source = HolidaySource.API;
+        return h;
+    }
+
+    /** API 갱신에서 이름이 바뀐 공휴일 (마감 당김 사유에 쓰임) */
+    public void rename(String name) {
+        this.name = name;
+    }
 }

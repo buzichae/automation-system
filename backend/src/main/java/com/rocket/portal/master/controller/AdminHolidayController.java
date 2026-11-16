@@ -4,6 +4,7 @@ import com.rocket.portal.master.dto.HolidayAdminResponses.Created;
 import com.rocket.portal.master.dto.HolidayAdminResponses.Deleted;
 import com.rocket.portal.master.dto.HolidayAdminResponses.Impact;
 import com.rocket.portal.master.dto.HolidayAdminResponses.SyncStatus;
+import com.rocket.portal.master.dto.HolidayAdminResponses.Synced;
 import com.rocket.portal.master.dto.HolidayRequest;
 import com.rocket.portal.master.service.HolidayAdminService;
 import com.rocket.portal.security.CurrentUser;
@@ -52,11 +53,10 @@ public class AdminHolidayController {
         return ResponseEntity.ok(holidayAdminService.delete(user, id));
     }
 
-    /** 공휴일 갱신. 외부 API 연결 전이라 지금은 항상 502 HOLIDAY_SYNC_FAILED (기존 목록 유지) */
+    /** 공휴일 갱신 (공공데이터포털 특일 정보 API). 실패하면 502 HOLIDAY_SYNC_FAILED (기존 목록 유지) */
     @PostMapping("/sync")
-    public ResponseEntity<Void> sync(@AuthenticationPrincipal CurrentUser user) {
-        holidayAdminService.sync(user);
-        return ResponseEntity.noContent().build();
+    public ResponseEntity<Synced> sync(@AuthenticationPrincipal CurrentUser user) {
+        return ResponseEntity.ok(holidayAdminService.sync(user));
     }
 
     /** 마지막 공휴일 갱신 결과와 API 키 설정 여부 */

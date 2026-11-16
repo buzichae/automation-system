@@ -33,6 +33,17 @@ public final class HolidayAdminResponses {
     }
 
     /**
+     * 공휴일 갱신 결과 (POST /api/admin/holidays/sync).
+     *
+     * @param result            SUCCESS (실패는 502 HOLIDAY_SYNC_FAILED)
+     * @param added             새로 들어온 공휴일 수
+     * @param removed           API 에서 빠져 지운 공휴일 수 (회사 휴무일은 지우지 않음)
+     * @param recalculatedTasks 마감을 다시 계산한 미완료 할 일 수
+     */
+    public record Synced(String result, int added, int removed, OffsetDateTime ranAt, int recalculatedTasks) {
+    }
+
+    /**
      * 공휴일 갱신 상태 (scheduled_job HOLIDAY_SYNC).
      *
      * @param result        SUCCESS / FAILED, 한 번도 안 돌았으면 null

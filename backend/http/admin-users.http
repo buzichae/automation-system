@@ -345,7 +345,7 @@ X-XSRF-TOKEN: {{xsrf}}
 > save-xsrf.js
 
 
-### 16-3. 공휴일 갱신 → 지금은 외부 API 연결 전이라 502 HOLIDAY_SYNC_FAILED (기존 목록 유지)
+### 16-3. 공휴일 갱신 (특일 정보 API, 올해·내년) → 200 { result, added, removed, ranAt, recalculatedTasks }. HOLIDAY_API_KEY 가 없거나 API 실패면 502 HOLIDAY_SYNC_FAILED (기존 목록 유지)
 POST {{baseUrl}}/api/admin/holidays/sync
 X-XSRF-TOKEN: {{xsrf}}
 

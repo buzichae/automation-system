@@ -22,6 +22,8 @@ public enum AuditAction {
     HOLIDAY_CREATE,
     /** 회사 휴무일 삭제 (날짜·이름, 마감을 다시 계산한 할 일 수) */
     HOLIDAY_DELETE,
+    /** 공휴일 갱신으로 바뀐 것이 있을 때 (대상 HOLIDAY, 대상 ID 없음. 추가·삭제·이름 변경 날짜와 재계산 건수). 자동 갱신은 처리한 사람 없음 */
+    HOLIDAY_SYNC,
     /** 템플릿 항목 등록 (콘텐츠 수정) */
     TEMPLATE_CREATE,
     /** 템플릿 항목 수정. 미완료 할 일 재계산 건수 포함 */

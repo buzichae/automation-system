@@ -49,7 +49,9 @@ public class AuditQueryService {
               WHEN 'ORG_UNIT' THEN o.name
               WHEN 'IMPORT_JOB' THEN (a.changes ->> 'fileName') || ' · 추가 ' || COALESCE(a.changes ->> 'added', '0')
                                      || ' · 변경 ' || COALESCE(a.changes ->> 'changed', '0')
-              WHEN 'HOLIDAY' THEN (a.changes ->> 'date') || COALESCE(' ' || (a.changes ->> 'name'), '')
+              WHEN 'HOLIDAY' THEN COALESCE((a.changes ->> 'date') || COALESCE(' ' || (a.changes ->> 'name'), ''),
+                                          '공휴일 갱신 · 추가 ' || COALESCE(a.changes ->> 'added', '0')
+                                          || ' · 삭제 ' || COALESCE(a.changes ->> 'removed', '0'))
             END""";
 
     private static final String FROM_SQL = """

@@ -4,10 +4,12 @@ import com.rocket.portal.common.audit.AuditAction;
 import com.rocket.portal.common.audit.AuditLogger;
 import com.rocket.portal.common.exception.BusinessException;
 import com.rocket.portal.common.exception.ErrorCode;
+import com.rocket.portal.common.time.ClockConfig;
 import com.rocket.portal.master.dto.HolidayAdminResponses.Created;
 import com.rocket.portal.master.dto.HolidayAdminResponses.Deleted;
 import com.rocket.portal.master.dto.HolidayAdminResponses.Impact;
 import com.rocket.portal.master.dto.HolidayAdminResponses.SyncStatus;
+import com.rocket.portal.master.dto.HolidayAdminResponses.Synced;
 import com.rocket.portal.master.dto.HolidayRequest;
 import com.rocket.portal.master.entity.Holiday;
 import com.rocket.portal.master.entity.HolidaySource;
@@ -15,12 +17,10 @@ import com.rocket.portal.master.repository.HolidayRepository;
 import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.security.RolePolicy;
 import com.rocket.portal.task.service.TaskGenerationService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -33,14 +33,13 @@ import java.util.Map;
  * 회사 휴무일을 추가·삭제하면 같은 트랜잭션에서 미완료 할 일의 마감을 다시 계산한다
  * ({@link TaskGenerationService#syncHolidays()}: 아직 마감이 지나지 않은 미완료만, 완료는 그대로).
  * <p>
- * 공공데이터포털 공휴일 갱신은 아직 연결하지 않았다(외부 API 연결은 다음 작업).
- * 지금은 갱신을 부르면 실패로 기록하고 502 를 돌려주며, 기존 공휴일은 그대로 둔다.
+ * 공공데이터포털 공휴일 갱신은 {@link HolidaySyncService} (수동 갱신·자동 갱신 공통).
  */
 @Service
 public class HolidayAdminService {
 
     /** scheduled_job 의 공휴일 갱신 작업 이름 (V1 마이그레이션에서 넣은 행) */
-    static final String SYNC_JOB = "HOLIDAY_SYNC";
+    static final String SYNC_JOB = HolidaySyncService.SYNC_JOB;
     private static final String AUDIT_TARGET = "HOLIDAY";
 
     private final HolidayRepository holidays;
@@ -48,19 +47,17 @@ public class HolidayAdminService {
     private final TaskGenerationService taskGeneration;
     private final AuditLogger audit;
     private final JdbcClient jdbc;
-    private final Clock clock;
-    private final boolean keyConfigured;
+    private final HolidaySyncService syncService;
 
     public HolidayAdminService(HolidayRepository holidays, HolidayService holidayService,
-                               TaskGenerationService taskGeneration, AuditLogger audit, JdbcClient jdbc, Clock clock,
-                               @Value("${holiday.api-key:}") String apiKey) {
+                               TaskGenerationService taskGeneration, AuditLogger audit, JdbcClient jdbc,
+                               HolidaySyncService syncService) {
         this.holidays = holidays;
         this.holidayService = holidayService;
         this.taskGeneration = taskGeneration;
         this.audit = audit;
         this.jdbc = jdbc;
-        this.clock = clock;
-        this.keyConfigured = apiKey != null && !apiKey.isBlank();
+        this.syncService = syncService;
     }
 
     /**
@@ -110,23 +107,12 @@ public class HolidayAdminService {
     }
 
     /**
-     * 공휴일 갱신 (POST /api/admin/holidays/sync).
-     * TODO(공휴일 API 연결): 공공데이터포털 특일 정보 API 를 불러 API 출처 행만 바꾸고 syncHolidays() 로 마감을 다시 계산.
-     * 지금은 연결 전이라 실패로 기록하고 502 (기존 목록 유지). 트랜잭션 없이 기록해 예외로 되돌려지지 않게 한다.
+     * 공휴일 갱신 (POST /api/admin/holidays/sync). 특일 정보 API 로 API 출처 행만 바꾸고 마감을 다시 계산.
+     * 실패하면 기존 목록을 유지하고 502 ({@link HolidaySyncService#run}). 트랜잭션은 그 안에서 나눠 쓴다
      */
-    public void sync(CurrentUser admin) {
+    public Synced sync(CurrentUser admin) {
         RolePolicy.requireAdmin(admin);
-        String message = keyConfigured
-                ? "공휴일 API 연결이 아직 준비되지 않았습니다. 기존 목록을 유지합니다."
-                : "공휴일 API 키가 설정되지 않았습니다. 기존 목록을 유지합니다.";
-        OffsetDateTime now = OffsetDateTime.now(clock);
-        jdbc.sql("""
-                        UPDATE scheduled_job
-                           SET last_started_at = :now, last_finished_at = :now, last_status = 'FAIL', last_message = :message
-                         WHERE job_name = :job""")
-                .param("now", now).param("message", message).param("job", SYNC_JOB)
-                .update();
-        throw new BusinessException(ErrorCode.HOLIDAY_SYNC_FAILED, message);
+        return syncService.run(admin.id());
     }
 
     /** 공휴일 갱신 상태 (GET /api/admin/holidays/sync-status). 키는 설정 여부만 알려 준다 */
@@ -136,12 +122,17 @@ public class HolidayAdminService {
         return jdbc.sql("SELECT last_finished_at, last_status, last_message FROM scheduled_job WHERE job_name = :job")
                 .param("job", SYNC_JOB)
                 .query((rs, n) -> new SyncStatus(
-                        rs.getObject("last_finished_at", OffsetDateTime.class),
+                        kst(rs.getObject("last_finished_at", OffsetDateTime.class)),
                         resultName(rs.getString("last_status")),
                         rs.getString("last_message"),
-                        keyConfigured))
+                        syncService.isConfigured()))
                 .optional()
-                .orElse(new SyncStatus(null, null, null, keyConfigured));
+                .orElse(new SyncStatus(null, null, null, syncService.isConfigured()));
+    }
+
+    /** DB 에서 읽은 시각은 UTC 라 응답 형식(+09:00)에 맞춘다 */
+    private static OffsetDateTime kst(OffsetDateTime at) {
+        return at == null ? null : at.atZoneSameInstant(ClockConfig.KST).toOffsetDateTime();
     }
 
     /** DB 값(SUCCESS · FAIL · RUNNING) → 응답 값(SUCCESS · FAILED). 실행 중이거나 기록 없음은 null */

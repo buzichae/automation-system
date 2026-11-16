@@ -57,8 +57,11 @@ alert:
     enabled: ${ALERT_SCHEDULER_ENABLED:true}
 
 holiday:
-  # 공공데이터포털 특일 정보 API 키 (.env 에만). 비어 있으면 공휴일 갱신(POST /api/admin/holidays/sync)은 502
+  # 공공데이터포털 특일 정보 API 키 (.env 에만, 운영 키는 운영 측 발급). 비어 있으면 자동 갱신 안 함, 수동 갱신은 502
   api-key: ${HOLIDAY_API_KEY:}
+  sync:
+    # 공휴일 자동 갱신 (하루 1번, 실패하면 1시간 뒤 다시). 키가 없으면 돌지 않는다
+    enabled: ${HOLIDAY_SYNC_ENABLED:true}
 
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
