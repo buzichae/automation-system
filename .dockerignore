@@ -9,6 +9,7 @@
 **/dist
 **/.model-cache
 **/data
+!frontend/src/mocks/data/db.ts
 local-data
 local-config
 **/client_secret*.json

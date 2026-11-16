@@ -73,6 +73,26 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml r
 
 종료는 같은 `--env-file`과 `-f` 옵션으로 `docker compose down`을 실행합니다. DB 데이터는 이 프로젝트 전용 볼륨에 남습니다.
 
+## Spring 배포용 프론트와 프록시 로컬 검증
+
+Docker Compose 2.24.4 이상에서 위의 `.env.spring-local`을 사용합니다. 배포용으로 빌드한 프론트는 Nginx가 제공하고, 같은 주소의 API 요청은 Spring에 전달합니다. 로컬 HTTP와 시험용 로그인으로 검증하는 구성입니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml up -d --build --wait
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml run --rm spring --seed
+```
+
+`http://127.0.0.1:3080/portal/login`에서 예시 계정 `user01@example.com`으로 로그인합니다. 프록시만 루프백 포트를 열고 Spring과 PostgreSQL은 Docker 네트워크에서 통신합니다. 이 구성은 기존 개발용 Compose와 다른 프로젝트 이름과 DB 볼륨을 사용합니다. 예시 데이터 입력은 빈 업무 DB에서만 실행합니다.
+
+| 환경변수 | 용도 | 기본값 | 필수 여부 |
+| --- | --- | --- | --- |
+| BASE_PATH | 프론트·Spring·프록시가 공통으로 쓰는 접속 경로 | `/portal` | 선택 |
+| SPRING_LOCAL_PROXY_PORT | 브라우저 접속용 루프백 포트 | `3080` | 선택 |
+
+`BASE_PATH`는 `/itlab/portal`처럼 `/`로 시작하고 끝에 `/`가 없는 하위 경로입니다. 값을 바꾸면 프론트 빌드에 경로가 반영되도록 `up`을 `--build`와 함께 다시 실행합니다. 종료할 때는 동일한 `--env-file`과 두 `-f` 옵션으로 `docker compose down`을 실행합니다.
+
+2026-11-12 Windows Docker 검증에서 브라우저 로그인, 새로고침 후 세션 유지, 내 할 일 API 34건 조회, 로그아웃 후 API `401`을 확인했습니다. `/itlab/portal`로 바꾼 구성에서도 정적 파일과 Spring API가 설정한 경로에서 응답했습니다.
+
 ## CI
 
 `.github/workflows/ci.yml`은 `main`·`dev` push와 PR에서 다음 검사를 실행합니다. GitHub Actions에서 수동 실행도 가능합니다. 같은 브랜치나 PR에 새 실행이 시작되면 이전 실행을 취소합니다. 프론트엔드, NLP, 운영 스크립트 검사는 `itlab-fast` 러너를 쓰고, Compose 검사는 Docker를 사용할 수 있는 `itlab` 러너를 씁니다.

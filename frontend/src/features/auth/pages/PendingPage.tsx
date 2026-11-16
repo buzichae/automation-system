@@ -34,7 +34,7 @@ export function PendingPage() {
     <div className="w-96 max-w-full p-7 bg-white dark:bg-zinc-900 rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:outline dark:outline-[0.50px] dark:outline-offset-[-0.50px] dark:outline-stone-300 flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <div className="size-12 px-1 py-[3px] bg-orange-600 rounded-lg flex items-center overflow-hidden">
-          <img className="flex-1 self-stretch" src="/logo.svg" alt="" />
+          <img className="flex-1 self-stretch" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
         </div>
         <div className="flex-1">
           <div className={`${ink} text-lg font-bold leading-6 ${PW}`}>AX 포털</div>

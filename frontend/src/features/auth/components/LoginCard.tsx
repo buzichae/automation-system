@@ -15,7 +15,7 @@ type LoginCardProps = {
 const PW = "font-['Pretendard']";
 const SU = "font-['SUITE']";
 
-export function LoginCard({ onSubmit, error = null, notice = null, pending = false, logoSrc = '/logo.svg' }: LoginCardProps) {
+export function LoginCard({ onSubmit, error = null, notice = null, pending = false, logoSrc = `${import.meta.env.BASE_URL}logo.svg` }: LoginCardProps) {
   const emailId = useId();
   const pwId = useId();
   const errId = useId();
