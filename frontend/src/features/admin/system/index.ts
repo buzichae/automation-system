@@ -10,6 +10,8 @@ export type {
   AuditEntry,
   AuditQuery,
   SettingsImportPreview,
+  SettingsImportRow,
+  SettingsImportTarget,
   SettingsPatch,
   SystemSettings,
   TransferKind,

@@ -44,7 +44,8 @@ export type OrgUnitInput = {
 export type OrgUnitPatch = Partial<OrgUnitInput>;
 
 /** 휴무일 영향 미리보기: 그 날짜가 쉬는 날이 되면(또는 풀리면) 마감이 바뀌는 미완료 할 일 수 */
-export type HolidayImpact = { date: string; affectedTasks: number };
+/** holiday: 그 날짜가 이미 쉬는 날인지. true면 affectedTasks는 쉬는 날이 풀릴 때 바뀌는 수 */
+export type HolidayImpact = { date: string; holiday: boolean; affectedTasks: number };
 
 export type HolidayInput = { date: string; name: string };
 
@@ -56,7 +57,8 @@ export type HolidayDeleted = { id: number; date: string; recalculatedTasks: numb
 
 /** 공공데이터 특일 정보 API로 갱신한 결과. API 출처 행만 덮어쓰고 수동 등록은 유지한다 */
 export type HolidaySyncResult = {
-  result: 'SUCCESS' | 'FAILED';
+  /** 성공만 온다. 실패는 502 HOLIDAY_SYNC_FAILED(기존 목록 유지) */
+  result: 'SUCCESS';
   added: number;
   removed: number;
   ranAt: string;

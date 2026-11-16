@@ -28,10 +28,11 @@ export type ImportPreview = { jobId: number; summary: ImportCounts; rows: Import
 
 export type ImportApplied = { added: number; changed: number; recalculatedTasks: number };
 
-/** 가져오기 작업 기록. kind·status의 전체 값은 명세에 예시만 있어 확인 필요 */
+/** 가져오기 작업 기록 (kind·status 값은 백엔드 `ImportJobStore`·`ConfigKind` 기준) */
 export type ImportJob = {
   id: number;
-  kind: 'COURSE' | 'SETTINGS';
+  /** 과정 가져오기 COURSE, 설정 가져오기 TEMPLATE · LIST · SETTING */
+  kind: 'COURSE' | 'TEMPLATE' | 'LIST' | 'SETTING';
   fileName: string;
   actor: Person;
   at: string;

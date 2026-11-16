@@ -1,5 +1,6 @@
 import { api, apiDownload } from '@/lib/api/client';
 import { toQueryString } from '@/lib/api/query-string';
+import type { ImportIssue, ImportRowKind } from '@/features/admin/imports';
 import type { Paged, Person } from '@/types/api';
 
 /**
@@ -34,10 +35,29 @@ export type SettingsPatch = Partial<
  */
 export type TransferKind = 'templates' | 'lists' | 'settings';
 
+/** 묶음 이름: templates(템플릿) · businesses · orgUnits · areas(목록) · settings(설정) */
+export type SettingsImportTarget = 'templates' | 'businesses' | 'orgUnits' | 'areas' | 'settings';
+
+/** 설정 가져오기 미리보기의 항목 하나 */
+export type SettingsImportRow = {
+  target: SettingsImportTarget;
+  /** 그 묶음 안 순번(1부터). 「이번 파일에 없음」은 null */
+  line: number | null;
+  /** 템플릿 「사업 / 템플릿 키」, 사업·조직 단위 이름, 영역 code, 설정은 settings */
+  key: string;
+  kind: ImportRowKind;
+  changes: { field: string; before: string | null; after: string | null }[];
+  /** 하나라도 있으면 적용할 수 없다(예: UNKNOWN_BUSINESS → lists를 먼저 가져오기) */
+  errors: ImportIssue[];
+};
+
 /** 설정 가져오기 미리보기. 저장하지 않으며, 적용은 과정 가져오기와 같은 `useApplyImport`(jobId)를 쓴다 */
 export type SettingsImportPreview = {
   jobId: number;
-  changes: { target: string; add: number; change: number; missing: number }[];
+  kind: TransferKind;
+  /** 묶음별 건수 */
+  changes: { target: SettingsImportTarget; add: number; change: number; same: number; missing: number; error: number }[];
+  rows: SettingsImportRow[];
 };
 
 export type AuditQuery = {
@@ -63,6 +83,8 @@ export type AuditEntry = {
   targetType: string;
   targetId: number | null;
   detail: string | null;
+  /** 저장한 변경 내용 그대로(명세서에 없는 추가 필드). 동작마다 모양이 달라 화면은 펼쳐 보이기만 한다 */
+  changes: Record<string, unknown> | null;
 };
 
 export function getSettings() {

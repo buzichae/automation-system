@@ -32,7 +32,7 @@ export const masterHandlers = [
   }),
   http.get(`${API}/admin/holidays/impact`, ({ request }) => {
     const date = new URL(request.url).searchParams.get('date') ?? '';
-    return HttpResponse.json({ date, affectedTasks: 2 });
+    return HttpResponse.json({ date, holiday: holidays.some((h) => h.date === date), affectedTasks: 2 });
   }),
   http.post(`${API}/admin/holidays`, async ({ request }) => {
     const body = (await request.json()) as { date: string; name: string };

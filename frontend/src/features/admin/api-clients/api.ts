@@ -38,6 +38,7 @@ export type ApiClientsQuery = { page?: number; size?: number };
 /** 연동 API 호출 기록 한 줄 */
 export type ApiClientLog = {
   id: number;
+  clientId: number | null;
   clientName: string;
   at: string;
   method: string;

@@ -15,7 +15,7 @@ const field =
   'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
 const button = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
-/** 회사 휴무일 추가 팝업 (시안 기준). 날짜를 고르면 다시 계산될 미완료 마감 수를 미리 보여 준다 */
+/** 회사 휴무일 추가 팝업 (시안 기준). 날짜를 고르면 다시 계산될 미완료 마감 수를 미리 보여 주고, 이미 쉬는 날이면 막는다 */
 export function HolidayAddDialog({ open, onDone, onClose }: HolidayAddDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -52,6 +52,7 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
     e.preventDefault();
     setLocalError(null);
     if (!date || !name.trim()) return setLocalError('날짜와 이름을 입력해 주세요.');
+    if (impact.data?.holiday) return setLocalError('이미 쉬는 날이에요. 다른 날짜를 골라 주세요.');
     create.mutate({ date, name: name.trim() }, { onSuccess: onDone });
   }
 
@@ -69,7 +70,9 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
         <input id="holiday-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={field} />
       </div>
       {date && impact.data && (
-        <p className="mt-1 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">추가하면 미완료 마감 {impact.data.affectedTasks}건이 다시 계산돼요.</p>
+        <p className="mt-1 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+          {impact.data.holiday ? '이미 쉬는 날이에요. 다른 날짜를 골라 주세요.' : `추가하면 미완료 마감 ${impact.data.affectedTasks}건이 다시 계산돼요.`}
+        </p>
       )}
       <div className="mt-[24px] flex flex-col gap-1">
         <label htmlFor="holiday-name" className={label}>
