@@ -63,6 +63,14 @@ holiday:
     # 공휴일 자동 갱신 (하루 1번, 실패하면 1시간 뒤 다시). 키가 없으면 돌지 않는다
     enabled: ${HOLIDAY_SYNC_ENABLED:true}
 
+nlp:
+  # 물어보기·문서 NLP 서비스 주소 (compose 안에서는 http://nlp:8765). 비어 있으면 물어보기·문서 API 는 503 NLP_UNAVAILABLE
+  url: ${AI_SERVER_URL:}
+  # NLP 서버 간 인증 토큰 (NLP 와 같은 값, .env 에만). 로그·응답에 남기지 않는다
+  service-token: ${NLP_SERVICE_TOKEN:}
+  # NLP 응답(헤더)을 기다리는 최대 시간. 넘으면 504 NLP_TIMEOUT
+  timeout: ${NLP_TIMEOUT:30s}
+
 seed:
   # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
   path: ${SEED_PATH:../seed}

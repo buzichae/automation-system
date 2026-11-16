@@ -45,6 +45,22 @@
       "type": "java.time.Duration",
       "description": "자동·수동 갱신이 실패한 뒤 자동으로 다시 시도할 때까지 간격.",
       "defaultValue": "PT1H"
+    },
+    {
+      "name": "nlp.url",
+      "type": "java.lang.String",
+      "description": "물어보기·문서 NLP 서비스 주소 (compose 안에서는 http://nlp:8765). 비어 있으면 503 NLP_UNAVAILABLE. 환경변수 AI_SERVER_URL."
+    },
+    {
+      "name": "nlp.service-token",
+      "type": "java.lang.String",
+      "description": "NLP 서버 간 인증 토큰 (NLP 와 같은 값, Authorization: Bearer). 환경변수 NLP_SERVICE_TOKEN (.env 에만)."
+    },
+    {
+      "name": "nlp.timeout",
+      "type": "java.time.Duration",
+      "description": "NLP 응답(헤더)을 기다리는 최대 시간. 넘으면 504 NLP_TIMEOUT. 환경변수 NLP_TIMEOUT.",
+      "defaultValue": "30s"
     }
   ]
 }

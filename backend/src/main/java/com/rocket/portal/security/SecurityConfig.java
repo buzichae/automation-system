@@ -10,12 +10,19 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CsrfException;
 import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter;
+import org.springframework.security.web.header.writers.frameoptions.XFrameOptionsHeaderWriter.XFrameOptionsMode;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 import java.time.Clock;
 
@@ -27,6 +34,7 @@ import java.time.Clock;
  * 그 외 /api/**    로그인 필요. 승인 대기·비활성 판정은 {@link AccountStatusFilter}
  * CSRF             XSRF-TOKEN 쿠키 → 상태 변경 요청에 X-XSRF-TOKEN 헤더 (프론트 전달 필요). 연동 API 는 제외
  * 오류 응답        401 UNAUTHENTICATED / 403 FORBIDDEN 을 명세서 공통 형식으로
+ * iframe           기본 X-Frame-Options DENY, PDF 원본(GET /api/documents/{id}/file)만 사이트 안 뷰어용 SAMEORIGIN (04)
  * </pre>
  * <p>
  * 역할별 접근(담당자·리더·관리자)과 범위(조직 단위·영역)는 URL 이 아니라 서비스 계층에서 검사한다
@@ -36,6 +44,10 @@ import java.time.Clock;
 @EnableWebSecurity
 @EnableConfigurationProperties(AuthProperties.class)
 public class SecurityConfig {
+
+    /** 사이트 안 PDF 뷰어(iframe)에서 여는 경로 (04 GET /api/documents/{id}/file) */
+    private static final RequestMatcher PDF_VIEWER =
+            PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.GET, "/api/documents/*/file");
 
     @Bean
     public SecurityContextRepository securityContextRepository() {
@@ -52,6 +64,12 @@ public class SecurityConfig {
         http
                 .securityContext(c -> c.securityContextRepository(contextRepository))
                 .csrf(CsrfConfigurer::spa)
+                .headers(h -> h
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(PDF_VIEWER,
+                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.SAMEORIGIN)))
+                        .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(new NegatedRequestMatcher(PDF_VIEWER),
+                                new XFrameOptionsHeaderWriter(XFrameOptionsMode.DENY))))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
                         // 연동 API 는 IntegrationSecurityConfig 체인이 먼저 받아 여기 올 일이 없다 (와도 거부)

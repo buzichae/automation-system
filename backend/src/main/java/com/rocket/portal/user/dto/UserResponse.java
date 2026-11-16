@@ -7,7 +7,7 @@ import com.rocket.portal.user.entity.UserStatus;
 import java.util.List;
 
 /**
- * 공통 객체 User (명세서 v3 README). 이름 값은 화면 표시용으로 ID 대신 이름을 내려준다.
+ * 공통 객체 User (명세서 v4 README). 이름 값은 화면 표시용으로 ID 대신 이름을 내려준다.
  *
  * @param orgUnit 소속 조직 단위 이름, 없으면 null
  * @param areas   소속 영역 이름 (영역 순서대로)
