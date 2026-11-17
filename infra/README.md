@@ -53,6 +53,10 @@ pgvector가 포함된 이미지를 사용하지만 `CREATE EXTENSION vector`와 
 | SPRING_LOCAL_LOGIN_PASSWORD | 시험용 로그인 공통 비밀번호 | 없음 | 필수 |
 | SPRING_LOCAL_PORT | Spring API 직접 확인용 루프백 포트 | 8081 | 선택 |
 | SPRING_LOCAL_FRONTEND_PORT | 브라우저 접속용 루프백 포트 | 3000 | 선택 |
+| SPRING_LOCAL_MEMORY_LIMIT | Spring 컨테이너 메모리 상한 | `1g` | 선택 |
+| JAVA_TOOL_OPTIONS | Spring 컨테이너 JVM 옵션 | `-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError` | 선택 |
+
+Spring 컨테이너는 `restart: unless-stopped`로 실행합니다. 메모리 설정은 8GB 운영 Mac의 시작값입니다. 운영 장비에서 요청을 처리할 때 실제 사용량을 측정해 조정합니다. [Spring 메모리 설정](../docs/SPRING_BACKEND.md#메모리)
 
 ```sh
 docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml up -d --build --wait

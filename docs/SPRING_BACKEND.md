@@ -81,9 +81,9 @@ Docker 로 프론트·Spring·DB 를 함께 띄우는 방법은 [infra/README.md
 
 | 설정 | 권장값 | 어디에 |
 |---|---|---|
-| 컨테이너 메모리 상한 | `1g` | compose 의 `spring` 서비스 (`mem_limit: 1g` 또는 `deploy.resources.limits.memory`) |
+| 컨테이너 메모리 상한 | `1g` | `infra/compose.spring-local.yaml`의 `spring.mem_limit` (`SPRING_LOCAL_MEMORY_LIMIT`으로 변경) |
 | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError` | `spring` 서비스 환경변수 |
-| 재시작 정책 | `restart: unless-stopped` | compose 의 `spring` 서비스 (지금 Spring compose 에는 없음. DB·NLP 는 이미 이 값) |
+| 재시작 정책 | `restart: unless-stopped` | `infra/compose.spring-local.yaml`의 `spring.restart` |
 
 - `MaxRAMPercentage=70`: 힙을 컨테이너 상한의 70%(1GB 면 약 700MB)까지 씁니다. 나머지 약 300MB 는 클래스 정보(Metaspace)·스레드·JIT 코드 캐시 몫입니다
 - `ExitOnOutOfMemoryError`: 메모리가 모자라면 어중간하게 살아 있지 않고 바로 종료합니다. 위 재시작 정책과 함께 써야 자동으로 다시 뜹니다

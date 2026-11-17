@@ -20,7 +20,10 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile.spring
+    mem_limit: ${SPRING_LOCAL_MEMORY_LIMIT:-1g}
+    restart: unless-stopped
     environment:
+      JAVA_TOOL_OPTIONS: "${JAVA_TOOL_OPTIONS:--XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError}"
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: portal_spring
