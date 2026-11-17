@@ -11,7 +11,7 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 public class PortalApplication {
 
 	public static void main(String[] args) {
-		// 시드 명령(--seed, --seed-reset)은 웹 서버 없이 실행하고 끝나면 종료한다
+		// 시드 명령(--seed, --seed-reset, --seed-large)은 웹 서버 없이 실행하고 끝나면 종료한다
 		if (SeedCommandRunner.isSeedCommand(args)) {
 			SpringApplication app = new SpringApplication(PortalApplication.class);
 			app.setWebApplicationType(WebApplicationType.NONE);

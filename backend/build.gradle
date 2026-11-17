@@ -49,8 +49,27 @@ dependencies {
 }
 
 tasks.named('test') {
-	useJUnitPlatform()
+	useJUnitPlatform {
+		// 성능 측정(대용량 데이터)은 오래 걸려 일반 테스트에서 뺀다 → ./gradlew perfTest
+		excludeTags 'perf'
+	}
 	finalizedBy 'jacocoTestReport'
+}
+
+// 성능 측정: 대용량 예시 데이터(과정 300개·할 일 약 2만 건)에서 주요 API p95 (목표 0.5초 이하)
+// 결과는 build/reports/perf/result.md. 테스트용 DB(Testcontainers)에서만 돌고 개발 DB 는 건드리지 않는다
+tasks.register('perfTest', Test) {
+	group = 'verification'
+	description = '대용량 데이터 성능 측정 (주요 API p95)'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'perf'
+	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
 }
 
 // 커버리지 보고서: build/reports/jacoco/test/html/index.html
@@ -74,3 +93,6 @@ def seedTask = { String name, String desc, List<String> seedArgs ->
 seedTask('seed', '예시 데이터 넣기 (DB가 비어 있어야 함)', ['--seed'])
 seedTask('seedReset', '예시 데이터 지우기 — 업무 테이블 전체 비움, 개발·시연 환경 전용', ['--seed-reset'])
 seedTask('reseed', '예시 데이터 지우고 다시 넣기', ['--seed-reset', '--seed'])
+// 성능 시험용: 과정 300개 · 할 일 약 2만 건 (기본 예시 데이터 위에 더함, 지우기는 seedReset)
+seedTask('seedLarge', '대용량 예시 데이터 더하기 — 과정 300개·할 일 약 2만 건 (기본 예시 데이터가 먼저 있어야 함)', ['--seed-large'])
+seedTask('reseedLarge', '예시 데이터 지우고 기본 + 대용량 다시 넣기', ['--seed-reset', '--seed', '--seed-large'])

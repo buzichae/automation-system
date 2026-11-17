@@ -121,6 +121,8 @@ src/main/resources/
   - 할 일은 `task/service/TaskGenerationService`(계산은 `schedule/TaskPlanner`)로 만듭니다. 과정 등록 API·CSV 가져오기도 같은 계산을 씁니다.
   - 처리 기록은 시각 순서대로 다시 재생해 `task` 캐시(status, completed_*, reviewed_*)를 맞춥니다. `actor_role`은 그 사람의 가장 높은 역할.
   - CSV 는 `common/csv/CsvReader`(BOM 제거, 열 이름으로 읽기)로 읽고, 한국어 값은 enum 의 `csvLabel`(`CsvLabeled`)로 바꿉니다.
+  - **대용량 예시 데이터**(성능 시험용, `seed/LargeDataSeeder`): `./gradlew seedLarge`(기본 예시 데이터 위에 과정 300개·할 일 약 2만 건, `--seed-large=50`처럼 과정 수 변경) / `./gradlew reseedLarge`(지우고 기본 + 대용량). 과정은 외부 키 `L-0001`~, 이름 「대용량 과정 0001」(중립 이름), 할 일은 과정 등록과 같은 계산, 마감 지난 할 일 80% 완료·그중 리더 확인 대상 절반 확인(처리 기록 먼저, task 캐시를 맞춤). 과정마다 따로 커밋하므로 중간에 실패하면 `seedReset` 후 다시. 지우기는 `seedReset` 한 번
+  - **성능 측정**: `./gradlew perfTest`(일반 `test`에서는 `@Tag("perf")`로 뺌)가 테스트용 DB에 대용량을 넣고 주요 API p95를 재서 `build/reports/perf/result.md`에 남김(MockMvc, 서버 처리 시간). 실제 HTTP 부하는 `backend/perf/k6-main-apis.js`(조회만, 띄워 둔 개발·시연 서버에)
 
 ## 핵심 업무 규칙 (테스트로 반드시 검증)
 
@@ -267,6 +269,9 @@ docker compose up -d db  # PostgreSQL + pgvector만
 ./gradlew seed           # 넣기
 ./gradlew seedReset      # 지우기 (업무 테이블 전체)
 ./gradlew reseed         # 지우고 다시 넣기
+./gradlew seedLarge      # 대용량(과정 300개·할 일 약 2만 건) 더하기 — 기본 예시 데이터가 먼저
+./gradlew reseedLarge    # 지우고 기본 + 대용량
+./gradlew perfTest       # 성능 측정 (테스트용 DB, 결과 build/reports/perf/result.md)
 ```
 
 ## Git / 협업 컨벤션
