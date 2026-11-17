@@ -11,6 +11,7 @@ import com.rocket.portal.master.repository.AreaRepository;
 import com.rocket.portal.master.repository.OrgUnitRepository;
 import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.security.TaskActionPolicy;
+import com.rocket.portal.security.TaskActionPolicy.OwnerFacts;
 import com.rocket.portal.security.TaskActionPolicy.TaskFacts;
 import com.rocket.portal.security.TaskScopePolicy;
 import com.rocket.portal.security.TaskScopePolicy.Access;
@@ -63,9 +64,16 @@ public class TaskQueryService {
     private final TaskStatusService statusService;
     private final JdbcClient jdbc;
 
-    /** 처리 판정에 필요한 것을 한 번에 읽은 결과. logs 는 최신부터 */
+    /** 처리 판정에 필요한 것을 한 번에 읽은 결과. logs 는 최신부터. courseAssignee 는 이 과정의 담당자인지 */
     public record TaskContext(Task task, Course course, TaskTemplate template, Access access, boolean assignedHere,
-                              List<CompletionLog> logs) {
+                              boolean courseAssignee, List<CompletionLog> logs) {
+
+        /** 공통 업무(영역 없는 할 일) 맡기 판정 */
+        public OwnerFacts ownerFacts() {
+            return task.getAreaId() == null
+                    ? new OwnerFacts(true, task.getOwnerId(), courseAssignee)
+                    : OwnerFacts.NONE;
+        }
 
         public boolean always() {
             return template.getBaseDateType() == BaseDateType.ALWAYS;
@@ -109,7 +117,7 @@ public class TaskQueryService {
             throw new BusinessException(ErrorCode.OUT_OF_SCOPE, OUT_OF_SCOPE_MESSAGE);
         }
         boolean assignedHere = courseAssignee && assignment.isAssigned(task.getId(), user.id());
-        return new TaskContext(task, course, template, access, assignedHere,
+        return new TaskContext(task, course, template, access, assignedHere, courseAssignee,
                 logs.findByTaskIdOrderByActedAtDescIdDesc(task.getId()));
     }
 
@@ -120,6 +128,7 @@ public class TaskQueryService {
         TaskTemplate template = ctx.template();
 
         List<Long> logUserIds = new ArrayList<>();
+        logUserIds.add(task.getOwnerId());
         for (CompletionLog l : ctx.logs()) {
             logUserIds.add(l.getActorId());
             logUserIds.add(l.getOnBehalfOfId());
@@ -150,12 +159,13 @@ public class TaskQueryService {
                 reviewed,
                 task.isNeedsAttention(),
                 assigneeReader.load(List.of(course.getId())).of(course.getId(), task.getAreaId()),
+                people.apply(task.getOwnerId()),
                 template.getPerformer(),
                 template.getSystemName(),
                 linkedDocument(template.getDocumentId()),
                 ctx.logs().stream().map(l -> new Log(l.getId(), l.getAction(), people.apply(l.getActorId()),
                         l.getActorRole(), people.apply(l.getOnBehalfOfId()), kst(l.getActedAt()), l.getMemo())).toList(),
-                TaskActionPolicy.permissions(user, ctx.access(), ctx.assignedHere(), ctx.facts()));
+                TaskActionPolicy.permissions(user, ctx.access(), ctx.assignedHere(), ctx.facts(), ctx.ownerFacts()));
     }
 
     private LinkedDocument linkedDocument(Long documentId) {

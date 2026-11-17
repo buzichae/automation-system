@@ -6,6 +6,7 @@ import com.rocket.portal.task.dto.BulkReviewRequest;
 import com.rocket.portal.task.dto.BulkReviewResponse;
 import com.rocket.portal.task.dto.CompleteRequest;
 import com.rocket.portal.task.dto.MemoRequest;
+import com.rocket.portal.task.dto.OwnerRequest;
 import com.rocket.portal.task.dto.TaskDetailResponse;
 import com.rocket.portal.task.dto.TaskResponse;
 import com.rocket.portal.task.service.TaskActionService;
@@ -19,6 +20,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -108,6 +110,27 @@ public class TaskController {
     public ResponseEntity<TaskDetailResponse> memo(@AuthenticationPrincipal CurrentUser user, @PathVariable long id,
                                                    @Valid @RequestBody MemoRequest body) {
         return ResponseEntity.ok(taskActionService.memo(user, id, body.memo()));
+    }
+
+    /** 공통 업무 내가 맡기 (운영 측 답변 11/16, 백엔드 제안) */
+    @PostMapping("/{id}/claim")
+    public ResponseEntity<TaskDetailResponse> claim(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        return ResponseEntity.ok(taskActionService.claim(user, id));
+    }
+
+    /** 공통 업무 맡기 취소 (맡은 본인 또는 확인 범위의 리더·관리자) */
+    @PostMapping("/{id}/claim/cancel")
+    public ResponseEntity<TaskDetailResponse> releaseClaim(@AuthenticationPrincipal CurrentUser user,
+                                                           @PathVariable long id) {
+        return ResponseEntity.ok(taskActionService.releaseClaim(user, id));
+    }
+
+    /** 공통 업무를 맡을 사람 지정 (확인 범위의 리더·관리자). email 이 null 이면 비움 */
+    @PutMapping("/{id}/owner")
+    public ResponseEntity<TaskDetailResponse> assignOwner(@AuthenticationPrincipal CurrentUser user,
+                                                          @PathVariable long id,
+                                                          @RequestBody(required = false) OwnerRequest body) {
+        return ResponseEntity.ok(taskActionService.assignOwner(user, id, body == null ? null : body.email()));
     }
 
     /** 일부가 실패해도 항상 200 */

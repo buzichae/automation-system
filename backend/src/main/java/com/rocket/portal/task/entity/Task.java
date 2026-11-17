@@ -42,6 +42,13 @@ public class Task {
     @Column(name = "area_id")
     private Long areaId;
 
+    /**
+     * 공통 업무(영역 없는 할 일)를 맡은 사람 (운영 측 답변 11/16). null 이면 과정 담당자 모두.
+     * 영역이 있는 할 일은 과정 × 영역 담당자가 맡으므로 항상 null
+     */
+    @Column(name = "owner_id")
+    private Long ownerId;
+
     @Column(name = "cycle_no", nullable = false)
     private int cycleNo;
 
@@ -132,6 +139,12 @@ public class Task {
         copyPlan(p);
         this.updatedAt = now;
         return true;
+    }
+
+    /** 공통 업무를 맡을 사람을 정한다 (null 이면 비움). 판정(영역 없음·미완료·권한)은 서비스에서 먼저 한다 */
+    public void changeOwner(Long userId, OffsetDateTime now) {
+        this.ownerId = userId;
+        this.updatedAt = now;
     }
 
     /** 완료 처리. 처리 기록(completion_log)은 부르는 쪽에서 남긴다. 동시 완료는 @Version 으로 하나만 성공 */
@@ -255,6 +268,9 @@ public class Task {
 
     private void copyPlan(PlannedTask p) {
         this.areaId = p.areaId();
+        if (areaId != null) {
+            this.ownerId = null;   // 템플릿에 영역이 생기면 공통 업무가 아님
+        }
         this.cycleStartDate = p.cycleStartDate();
         this.cycleEndDate = p.cycleEndDate();
         this.baseDate = p.baseDate();

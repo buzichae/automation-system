@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
  * 과정 × 영역 담당자(course_area_manager)가 그 영역 할 일을 맡는다 (질의응답 19번).
  * <pre>
  * 영역이 있는 할 일   → 그 과정·그 영역의 담당자
- * 영역이 없는 할 일   → 그 과정의 담당자 누구나 (과정 공통 업무로 봄, TaskScopePolicy 임시안과 같음)
+ * 영역이 없는 할 일   → 그 과정의 담당자 누구나 (과정 공통 업무로 봄, TaskScopePolicy 임시안과 같음).
+ *                      단 맡은 사람(task.owner_id)이 있으면 그 사람만 (운영 측 답변 11/16)
  * </pre>
  * 담당자가 배정되지 않은 영역의 할 일은 담당자가 없으므로 리더·관리자만 완료한다 (20번).
  * <p>
@@ -21,10 +22,11 @@ public class TaskAssignment {
 
     /** 할 일 t 의 담당자에 :userId 가 있는지 */
     public static final String ASSIGNED_SQL = """
-            EXISTS (SELECT 1 FROM course_area_manager cam
-                     WHERE cam.course_id = t.course_id
-                       AND (t.area_id IS NULL OR cam.area_id = t.area_id)
-                       AND cam.user_id = :userId)""";
+            (EXISTS (SELECT 1 FROM course_area_manager cam
+                      WHERE cam.course_id = t.course_id
+                        AND (t.area_id IS NULL OR cam.area_id = t.area_id)
+                        AND cam.user_id = :userId)
+             AND (t.owner_id IS NULL OR t.owner_id = :userId))""";
 
     /** :userId 가 과정 c 의 담당자(어느 영역이든)인지. 할 일을 볼 수 있는지 판정에 쓴다 */
     public static final String COURSE_ASSIGNED_SQL = """
@@ -42,9 +44,12 @@ public class TaskAssignment {
 
     /**
      * 리더·관리자가 대신 처리할 때 기록할 원 담당자 (명세서 제안: onBehalfOf). 그 영역의 첫 담당자(배정 순서),
-     * 영역 없는 할 일은 과정의 첫 담당자. 시스템에 없는 이메일만 있거나 담당자가 없으면 null.
+     * 영역 없는 할 일은 맡은 사람, 없으면 과정의 첫 담당자. 시스템에 없는 이메일만 있거나 담당자가 없으면 null.
      */
-    public Long firstAssigneeId(long courseId, Long areaId) {
+    public Long firstAssigneeId(long courseId, Long areaId, Long ownerId) {
+        if (ownerId != null) {
+            return ownerId;
+        }
         String areaCondition = areaId == null ? "" : " AND area_id = :areaId";
         var query = jdbc.sql("SELECT user_id FROM course_area_manager WHERE course_id = :courseId" + areaCondition
                         + " AND user_id IS NOT NULL ORDER BY id LIMIT 1")
@@ -53,6 +58,31 @@ public class TaskAssignment {
             query = query.param("areaId", areaId);
         }
         return query.query(Long.class).optional().orElse(null);
+    }
+
+    /**
+     * 이 과정 담당자 중 이메일이 같은 활성 사용자 ID (공통 업무를 맡길 수 있는 사람). 없으면 null
+     */
+    public Long activeCourseAssigneeId(long courseId, String email) {
+        return jdbc.sql("""
+                        SELECT u.id FROM course_area_manager cam JOIN app_user u ON u.id = cam.user_id
+                         WHERE cam.course_id = :courseId AND lower(cam.email) = lower(:email) AND u.status = 'ACTIVE'
+                         LIMIT 1""")
+                .param("courseId", courseId).param("email", email)
+                .query(Long.class).optional().orElse(null);
+    }
+
+    /**
+     * 과정 담당에서 빠진 사람이 맡고 있던 공통 업무를 비운다 (다시 과정 담당자 모두의 일로).
+     * 담당 배정을 바꾼 뒤(flush 뒤) 부른다. 미완료 할 일만 (완료 기록의 맡은 사람은 그대로)
+     */
+    public void releaseOwnersNotAssigned(long courseId) {
+        jdbc.sql("""
+                        UPDATE task t SET owner_id = NULL, version = version + 1, updated_at = now()
+                         WHERE t.course_id = :courseId AND t.owner_id IS NOT NULL AND t.status = 'TODO'
+                           AND NOT EXISTS (SELECT 1 FROM course_area_manager cam
+                                            WHERE cam.course_id = t.course_id AND cam.user_id = t.owner_id)""")
+                .param("courseId", courseId).update();
     }
 
     /** 이 과정의 담당자인지 (보기 권한) */

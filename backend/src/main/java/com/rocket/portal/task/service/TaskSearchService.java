@@ -10,6 +10,7 @@ import com.rocket.portal.security.TaskActionPolicy;
 import com.rocket.portal.security.TaskActionPolicy.TaskFacts;
 import com.rocket.portal.security.TaskScopePolicy;
 import com.rocket.portal.security.TaskScopePolicy.Access;
+import com.rocket.portal.task.dto.TaskPerson;
 import com.rocket.portal.task.dto.TaskResponse;
 import com.rocket.portal.task.entity.TaskDisplayStatus;
 import com.rocket.portal.task.entity.TaskStatus;
@@ -268,7 +269,7 @@ public class TaskSearchService {
     /** 할 일 한 줄과 화면 상태. 조건(WHERE ...)은 뒤에 이어 붙인다 */
     static final String BASE_SQL = """
             SELECT t.id, t.course_id, c.external_key AS course_key, c.name AS course_name, t.template_id,
-                   tt.template_key, tt.name, tt.stage, a.name AS area_name, t.area_id, t.cycle_no,
+                   tt.template_key, tt.name, tt.stage, a.name AS area_name, t.area_id, t.owner_id, t.cycle_no,
                    t.base_date, t.offset_days, t.calculated_date, t.due_date, t.shift_reason,
                    t.requires_leader_check, t.status = 'DONE' AS done, t.completed_at, t.reviewed_at IS NOT NULL AS reviewed,
                    t.needs_attention, tt.base_date_type = 'ALWAYS' AS always,
@@ -289,7 +290,8 @@ public class TaskSearchService {
              WHERE t.status <> 'OBSOLETE' AND c.deleted_at IS NULL""";
 
     private record Row(long id, long courseId, String courseKey, String courseName, long templateId,
-                       String templateKey, String name, String stage, String area, Long areaId, int cycleNo,
+                       String templateKey, String name, String stage, String area, Long areaId, Long ownerId,
+                       int cycleNo,
                        LocalDate baseDate, Integer offsetDays, LocalDate rawDate, LocalDate dueDate,
                        String shiftReason, boolean reviewRequired, boolean done, boolean reviewed,
                        boolean needsAttention, boolean always, Long orgUnitId, boolean publicOrg,
@@ -300,7 +302,7 @@ public class TaskSearchService {
         return new Row(rs.getLong("id"), rs.getLong("course_id"), rs.getString("course_key"),
                 rs.getString("course_name"), rs.getLong("template_id"), rs.getString("template_key"),
                 rs.getString("name"), rs.getString("stage"), rs.getString("area_name"),
-                rs.getObject("area_id", Long.class), rs.getInt("cycle_no"),
+                rs.getObject("area_id", Long.class), rs.getObject("owner_id", Long.class), rs.getInt("cycle_no"),
                 rs.getObject("base_date", LocalDate.class), rs.getObject("offset_days", Integer.class),
                 rs.getObject("calculated_date", LocalDate.class), rs.getObject("due_date", LocalDate.class),
                 rs.getString("shift_reason"), rs.getBoolean("requires_leader_check"), rs.getBoolean("done"),
@@ -326,11 +328,12 @@ public class TaskSearchService {
                 .stream().collect(Collectors.toMap(TaskTemplate::getId,
                         t -> t.getTags() == null ? List.of() : List.copyOf(t.getTags())));
         TaskAssigneeReader.Assignees assignees = assigneeReader.load(rows.stream().map(Row::courseId).distinct().toList());
+        Function<Long, TaskPerson> owners = assigneeReader.people(rows.stream().map(Row::ownerId).toList());
         return rows.stream().map(r -> new TaskResponse(r.id(), r.courseId(), r.courseKey(), r.courseName(),
                 r.templateKey(), r.name(), r.stage(), r.area(), tags.getOrDefault(r.templateId(), List.of()),
                 r.cycleNo(), r.baseDate(), r.offsetDays(), r.rawDate(), r.dueDate(), r.shiftReason(), r.status(),
                 r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(), canConfirm(user, r),
-                assignees.of(r.courseId(), r.areaId()))).toList();
+                assignees.of(r.courseId(), r.areaId()), owners.apply(r.ownerId()))).toList();
     }
 
     /** "OVERDUE,DUE_SOON" → 목록. 모르는 값이면 400 */

@@ -42,7 +42,9 @@ import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.oneOf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -1291,6 +1293,132 @@ class TaskApiTest {
                     .andExpect(jsonPath("$.items[1].changes[*].field", contains("startDate")));
             call(USER01, "/api/courses/1/changes", "size", "1", "page", "2")
                     .andExpect(jsonPath("$.items[0].recalculatedTasks").value(3));
+        }
+    }
+
+    @Nested
+    @DisplayName("공통 업무 맡기 claim · claim/cancel · PUT owner (운영 측 답변 11/16)")
+    class CommonTaskOwner {
+
+        private ResultActions assign(String as, long taskId, String body) throws Exception {
+            return mvc.perform(put("/api/tasks/{id}/owner", taskId).cookie(loginAs(as)).with(xsrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body));
+        }
+
+        private Long owner(long taskId) {
+            return jdbc.sql("SELECT owner_id FROM task WHERE id = :id").param("id", taskId)
+                    .query((rs, n) -> rs.getObject("owner_id", Long.class)).list().getFirst();   // NULL 이면 null
+        }
+
+        private int ownerAudits(long taskId) {
+            return jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'TASK_OWNER_CHANGE' AND target_id = :id")
+                    .param("id", taskId).query(Integer.class).single();
+        }
+
+        @Test
+        @DisplayName("맡기 전에는 과정 담당자 모두, 맡으면 그 사람만 담당자로서 완료하고 다른 담당자는 보기만")
+        void claimMakesOnlyOwnerAssignee() throws Exception {
+            long id = taskId(COURSE_1, T_NO_AREA);
+            detail(USER02, id)
+                    .andExpect(jsonPath("$.owner").value(nullValue()))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(true))
+                    .andExpect(jsonPath("$.permissions.canClaim").value(true))
+                    .andExpect(jsonPath("$.permissions.canReleaseClaim").value(false))
+                    .andExpect(jsonPath("$.permissions.canAssignOwner").value(false));
+
+            action(USER01, id, "claim", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.owner.email").value(USER01))
+                    .andExpect(jsonPath("$.owner.name").value("담당자 1"))
+                    .andExpect(jsonPath("$.assignees[*].email", contains(USER01, USER02)))   // 맡을 수 있는 사람
+                    .andExpect(jsonPath("$.permissions.canClaim").value(false))
+                    .andExpect(jsonPath("$.permissions.canReleaseClaim").value(true));
+            action(USER01, id, "claim", null).andExpect(status().isOk());   // 다시 눌러도 그대로
+            assertThat(ownerAudits(id)).isEqualTo(1);
+
+            detail(USER02, id)
+                    .andExpect(jsonPath("$.owner.email").value(USER01))
+                    .andExpect(jsonPath("$.permissions.canComplete").value(false))
+                    .andExpect(jsonPath("$.permissions.canClaim").value(false))
+                    .andExpect(jsonPath("$.permissions.canReleaseClaim").value(false));
+            action(USER02, id, "claim", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALREADY_CLAIMED"));
+            action(USER02, id, "complete", null).andExpect(status().isForbidden());
+            action(USER02, id, "claim/cancel", null).andExpect(status().isForbidden());
+            mvc.perform(get("/api/tasks/my").cookie(loginAs(USER02)))
+                    .andExpect(jsonPath("$.items[*].templateKey", contains("T2")));
+            mvc.perform(get("/api/tasks/my").cookie(loginAs(USER01)))
+                    .andExpect(jsonPath("$.items[?(@.templateKey == 'TN')].owner.email", contains(USER01)));
+
+            action(USER01, id, "complete", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ASSIGNEE"));
+            action(USER01, id, "claim/cancel", null)   // 완료 뒤에는 맡기 대상 아님
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALREADY_DONE"));
+        }
+
+        @Test
+        @DisplayName("맡기 취소는 본인·확인 범위 리더, 지정은 확인 범위 리더·관리자. 리더가 대신 완료하면 맡은 사람이 원 담당자")
+        void releaseAndAssign() throws Exception {
+            long id = taskId(COURSE_1, T_NO_AREA);
+            action(USER01, id, "claim", null).andExpect(status().isOk());
+            action(USER01, id, "claim/cancel", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.owner").value(nullValue()));
+            action(USER01, id, "claim/cancel", null).andExpect(status().isOk());   // 이미 비었으면 그대로
+
+            detail(ORG_LEADER, id).andExpect(jsonPath("$.permissions.canAssignOwner").value(true));
+            assign(USER01, id, "{\"email\":\"" + USER02 + "\"}").andExpect(status().isForbidden());   // 담당자는 지정 불가
+            assign(ORG_LEADER, id, "{\"email\":\"" + USER02.toUpperCase() + "\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.owner.email").value(USER02));
+            assertThat(owner(id)).isEqualTo(5L);
+            String changes = jdbc.sql("""
+                            SELECT changes::text FROM audit_log WHERE action = 'TASK_OWNER_CHANGE' AND target_id = :id
+                             ORDER BY id DESC LIMIT 1""")
+                    .param("id", id).query(String.class).single();
+            assertThat(changes).contains("\"via\": \"ASSIGN\"", "\"after\": 5", "\"before\": null");
+
+            action(ORG_LEADER, id, "complete", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"))
+                    .andExpect(jsonPath("$.logs[0].onBehalfOf.email").value(USER02));
+            action(ADMIN, id, "cancel", null).andExpect(status().isOk());
+            assertThat(owner(id)).isEqualTo(5L);   // 완료 취소해도 맡은 사람은 그대로
+
+            assign(ADMIN, id, "{\"email\":null}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.owner").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("영역 있는 할 일 409 TASK_NOT_COMMON, 과정 담당자가 아니면 422 OWNER_NOT_ASSIGNEE, 범위 밖 리더 403")
+        void rejects() throws Exception {
+            long id = taskId(COURSE_1, T_NO_AREA);
+            action(USER01, taskId(COURSE_1, T_REVIEW), "claim", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_COMMON"));
+            assign(ADMIN, id, "{\"email\":\"" + ORG_LEADER + "\"}")
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.error.code").value("OWNER_NOT_ASSIGNEE"));
+            assign(OTHER_ORG_LEADER, id, "{\"email\":\"" + USER01 + "\"}").andExpect(status().isForbidden());
+            action(ORG_LEADER, id, "claim", null).andExpect(status().isForbidden());   // 과정 담당자가 아닌 리더는 지정으로
+            assertThat(owner(id)).isNull();
+            assertThat(ownerAudits(id)).isZero();
+        }
+
+        @Test
+        @DisplayName("과정 담당에서 빠지면 맡고 있던 공통 업무는 다시 과정 담당자 모두의 일")
+        void removedAssigneeReleases() throws Exception {
+            long id = taskId(COURSE_1, T_NO_AREA);
+            action(USER02, id, "claim", null).andExpect(status().isOk());
+            mvc.perform(patch("/api/admin/courses/{id}", COURSE_1).cookie(loginAs(ADMIN)).with(xsrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"assignees\":{\"영역 2\":[]}}"))
+                    .andExpect(status().isOk());
+            assertThat(owner(id)).isNull();
+            detail(USER01, id).andExpect(jsonPath("$.permissions.canComplete").value(true));
         }
     }
 

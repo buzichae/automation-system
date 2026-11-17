@@ -89,7 +89,8 @@ public final class TaskScopePolicy {
 
     /**
      * 할 일이 내 영역 업무인지. 담당자는 내 영역 할 일만 완료·메모할 수 있다.
-     * TODO(확인 필요): 영역이 없는 할 일(task.area_id NULL)은 과정 공통 업무로 보고 맡은 담당자 모두의 영역으로 둠
+     * 영역이 없는 할 일(task.area_id NULL)은 과정 공통 업무로 보고 맡은 담당자 모두의 영역으로 둔다 (보기 기준).
+     * 누가 완료·메모하는지는 맡은 사람(task.owner_id)까지 보는 TaskAssignment 가 정한다 (운영 측 답변 11/16)
      */
     public static boolean isMyArea(CurrentUser user, TaskLocation task) {
         return task.areaId() == null || user.areaIds().contains(task.areaId());

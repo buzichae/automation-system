@@ -29,6 +29,7 @@ import com.rocket.portal.master.repository.OrgUnitRepository;
 import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.security.RolePolicy;
 import com.rocket.portal.task.service.TaskGenerationService;
+import com.rocket.portal.task.service.TaskAssignment;
 import com.rocket.portal.task.service.TaskGenerationService.SchedulePreview;
 import com.rocket.portal.task.service.TaskGenerationService.SyncResult;
 import com.rocket.portal.template.entity.TaskTemplate;
@@ -82,6 +83,7 @@ public class CourseService {
     private final AppUserRepository users;
     private final TaskTemplateRepository templates;
     private final TaskGenerationService taskGeneration;
+    private final TaskAssignment taskAssignment;
     private final CourseViewAssembler assembler;
     private final AuditLogger audit;
     private final JdbcClient jdbc;
@@ -269,6 +271,9 @@ public class CourseService {
             changed.put(e.getKey().getName(), Map.of("before", before, "after", after));
         }
         managers.flush();
+        if (!changed.isEmpty()) {
+            taskAssignment.releaseOwnersNotAssigned(course.getId());   // 과정에서 빠진 사람이 맡은 공통 업무
+        }
 
         if (!changed.isEmpty()) {
             audit.log(AuditAction.COURSE_ASSIGNEES_CHANGE, AUDIT_TARGET, course.getId(), user.id(),

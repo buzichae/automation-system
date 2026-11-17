@@ -14,6 +14,10 @@ import com.rocket.portal.user.entity.Role;
  * 리더 확인   완료 · 확인 필요 · 아직 확인 전 · 확인 범위의 리더·관리자
  * 확인 취소   확인됨 · 관리자 (명세서 제안)
  * 메모       상시 업무 · (이 할 일의 담당자 또는 확인 범위의 리더·관리자)
+ * 공통 업무 맡기 (영역 없는 할 일, 운영 측 답변 11/16) · 미완료(상시 포함)
+ *   내가 맡기      맡은 사람이 없음 · 그 과정 담당자
+ *   맡기 취소      맡은 사람이 있음 · 맡은 본인 또는 확인 범위의 리더·관리자
+ *   맡을 사람 지정  확인 범위의 리더·관리자
  * </pre>
  * 메모는 명세서에 「볼 수 있는 사용자」로 되어 있지만, 운영 측 추가 답변(다른 영역 할 일은 완료·메모 불가)이 우선해
  * 완료와 같은 범위로 둔다. 같은 조직의 다른 영역을 보기만 하는 영역 리더도 메모 불가
@@ -34,17 +38,59 @@ public final class TaskActionPolicy {
         }
     }
 
+    /**
+     * 공통 업무 맡기 판정에 필요한 것.
+     *
+     * @param common         영역 없는 할 일인지
+     * @param ownerId        맡은 사람 (없으면 null)
+     * @param courseAssignee 이 사람이 그 과정의 담당자인지
+     */
+    public record OwnerFacts(boolean common, Long ownerId, boolean courseAssignee) {
+
+        /** 영역이 있는 할 일 (맡기 대상 아님) */
+        public static final OwnerFacts NONE = new OwnerFacts(false, null, false);
+    }
+
     /** 버튼 표시 여부 (상세 응답의 permissions) */
     public record Permissions(boolean canComplete, boolean canCancel, boolean canConfirm,
-                              boolean canCancelReview, boolean canMemo) {
+                              boolean canCancelReview, boolean canMemo,
+                              boolean canClaim, boolean canReleaseClaim, boolean canAssignOwner) {
+
+        /** 맡기 대상이 아닌 할 일 */
+        public Permissions(boolean canComplete, boolean canCancel, boolean canConfirm,
+                           boolean canCancelReview, boolean canMemo) {
+            this(canComplete, canCancel, canConfirm, canCancelReview, canMemo, false, false, false);
+        }
     }
 
     private TaskActionPolicy() {
     }
 
     public static Permissions permissions(CurrentUser user, Access access, boolean assignedHere, TaskFacts t) {
+        return permissions(user, access, assignedHere, t, OwnerFacts.NONE);
+    }
+
+    public static Permissions permissions(CurrentUser user, Access access, boolean assignedHere, TaskFacts t,
+                                          OwnerFacts o) {
         return new Permissions(canComplete(access, assignedHere, t), canCancel(user, access, t),
-                canConfirm(access, t), canCancelReview(user, t), canMemo(access, assignedHere, t));
+                canConfirm(access, t), canCancelReview(user, t), canMemo(access, assignedHere, t),
+                canClaim(access, t, o), canReleaseClaim(user, access, t, o), canAssignOwner(access, t, o));
+    }
+
+    public static boolean canClaim(Access access, TaskFacts t, OwnerFacts o) {
+        return claimable(t, o) && o.ownerId() == null && o.courseAssignee() && access.canView();
+    }
+
+    public static boolean canReleaseClaim(CurrentUser user, Access access, TaskFacts t, OwnerFacts o) {
+        return claimable(t, o) && o.ownerId() != null && (o.ownerId().equals(user.id()) || access.canReview());
+    }
+
+    public static boolean canAssignOwner(Access access, TaskFacts t, OwnerFacts o) {
+        return claimable(t, o) && access.canReview();
+    }
+
+    private static boolean claimable(TaskFacts t, OwnerFacts o) {
+        return o.common() && t.status() == TaskStatus.TODO;
     }
 
     public static boolean canComplete(Access access, boolean assignedHere, TaskFacts t) {

@@ -73,7 +73,8 @@ public class TaskActionService {
 
         OffsetDateTime now = OffsetDateTime.now(clock);
         Role role = TaskActionPolicy.actingRole(user, ctx.assignedHere());
-        Long onBehalfOf = role == Role.ASSIGNEE ? null : assignment.firstAssigneeId(task.getCourseId(), task.getAreaId());
+        Long onBehalfOf = role == Role.ASSIGNEE ? null
+                : assignment.firstAssigneeId(task.getCourseId(), task.getAreaId(), task.getOwnerId());
         task.complete(user.id(), now);
         saveOrConflict(task, ErrorCode.TASK_ALREADY_DONE);
         record(CompletionLog.of(task.getId(), CompletionAction.COMPLETE, user.id(), role, onBehalfOf, now, memo));
@@ -216,6 +217,89 @@ public class TaskActionService {
         audit.log(action, AUDIT_TARGET, saved.getTaskId(), saved.getActorId(), changes);
     }
 
+    // ------------------------------------------------------------------ 공통 업무 맡기 (운영 측 답변 11/16)
+
+    /**
+     * 내가 맡기. 영역 없는 미완료 할 일 · 맡은 사람이 없음 · 그 과정 담당자. 이미 내가 맡았으면 그대로 200.
+     * 다른 사람이 먼저 맡았으면(동시에 눌렀을 때 포함) 409 TASK_ALREADY_CLAIMED
+     */
+    @Transactional
+    public TaskDetailResponse claim(CurrentUser user, long id) {
+        TaskContext ctx = ownerTarget(user, id);
+        Long owner = ctx.task().getOwnerId();
+        if (owner != null && owner.equals(user.id())) {
+            return query.toResponse(user, ctx);
+        }
+        if (owner != null) {
+            throw new BusinessException(ErrorCode.TASK_ALREADY_CLAIMED);
+        }
+        if (!TaskActionPolicy.canClaim(ctx.access(), ctx.facts(), ctx.ownerFacts())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "이 과정의 담당자만 맡을 수 있습니다.");
+        }
+        return changeOwner(user, ctx, user.id(), "CLAIM");
+    }
+
+    /** 맡기 취소. 맡은 본인 또는 확인 범위의 리더·관리자. 맡은 사람이 없으면 그대로 200 */
+    @Transactional
+    public TaskDetailResponse releaseClaim(CurrentUser user, long id) {
+        TaskContext ctx = ownerTarget(user, id);
+        if (ctx.task().getOwnerId() == null) {
+            return query.toResponse(user, ctx);
+        }
+        if (!TaskActionPolicy.canReleaseClaim(user, ctx.access(), ctx.facts(), ctx.ownerFacts())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "맡은 사람이나 리더·관리자만 취소할 수 있습니다.");
+        }
+        return changeOwner(user, ctx, null, "RELEASE");
+    }
+
+    /**
+     * 맡을 사람 지정 (확인 범위의 리더·관리자). email 이 비면 비움.
+     * 그 과정 담당자(활성 사용자)가 아니면 422 OWNER_NOT_ASSIGNEE
+     */
+    @Transactional
+    public TaskDetailResponse assignOwner(CurrentUser user, long id, String email) {
+        TaskContext ctx = ownerTarget(user, id);
+        if (!TaskActionPolicy.canAssignOwner(ctx.access(), ctx.facts(), ctx.ownerFacts())) {
+            throw new BusinessException(ErrorCode.FORBIDDEN, "맡을 사람 지정 권한이 없습니다.");
+        }
+        Long ownerId = null;
+        if (email != null && !email.isBlank()) {
+            ownerId = assignment.activeCourseAssigneeId(ctx.course().getId(), email.strip());
+            if (ownerId == null) {
+                throw new BusinessException(ErrorCode.OWNER_NOT_ASSIGNEE);
+            }
+        }
+        if (java.util.Objects.equals(ownerId, ctx.task().getOwnerId())) {
+            return query.toResponse(user, ctx);
+        }
+        return changeOwner(user, ctx, ownerId, "ASSIGN");
+    }
+
+    /** 맡기 대상인지: 없음·못 봄(404·403) → 영역 있음(409) → 완료됨(409) */
+    private TaskContext ownerTarget(CurrentUser user, long id) {
+        TaskContext ctx = query.load(user, id);
+        if (ctx.task().getAreaId() != null) {
+            throw new BusinessException(ErrorCode.TASK_NOT_COMMON);
+        }
+        if (ctx.task().getStatus() != TaskStatus.TODO) {
+            throw new BusinessException(ErrorCode.TASK_ALREADY_DONE);
+        }
+        return ctx;
+    }
+
+    private TaskDetailResponse changeOwner(CurrentUser user, TaskContext ctx, Long ownerId, String via) {
+        Task task = ctx.task();
+        Long before = task.getOwnerId();
+        task.changeOwner(ownerId, OffsetDateTime.now(clock));
+        saveOrConflict(task, ErrorCode.TASK_ALREADY_CLAIMED);
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("before", before);
+        changes.put("after", ownerId);
+        changes.put("via", via);
+        audit.log(AuditAction.TASK_OWNER_CHANGE, AUDIT_TARGET, task.getId(), user.id(), changes);
+        return query.toResponse(user, query.load(user, task.getId()));   // 맡은 사람이 바뀌면 담당 판정도 바뀜
+    }
+
     /** 바로 반영해 동시 처리를 여기서 잡는다 (먼저 끝난 쪽이 이김) */
     private void saveOrConflict(Task task, ErrorCode onConflict) {
         try {
@@ -228,7 +312,7 @@ public class TaskActionService {
     /** 처리 뒤 상세. 기록은 방금 남긴 것까지 다시 읽는다 */
     private TaskDetailResponse respond(CurrentUser user, TaskContext before) {
         TaskContext after = new TaskContext(before.task(), before.course(), before.template(), before.access(),
-                before.assignedHere(), logs.findByTaskIdOrderByActedAtDescIdDesc(before.task().getId()));
+                before.assignedHere(), before.courseAssignee(), logs.findByTaskIdOrderByActedAtDescIdDesc(before.task().getId()));
         return query.toResponse(user, after);
     }
 }

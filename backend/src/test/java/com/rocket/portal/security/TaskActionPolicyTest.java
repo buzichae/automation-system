@@ -1,5 +1,6 @@
 package com.rocket.portal.security;
 
+import com.rocket.portal.security.TaskActionPolicy.OwnerFacts;
 import com.rocket.portal.security.TaskActionPolicy.Permissions;
 import com.rocket.portal.security.TaskActionPolicy.TaskFacts;
 import com.rocket.portal.security.TaskScopePolicy.Access;
@@ -67,6 +68,30 @@ class TaskActionPolicyTest {
         // 보기만 되는 범위 (같은 조직의 다른 영역)
         assertThat(TaskActionPolicy.permissions(LEADER, Access.VIEW, false, DONE_BY_ASSIGNEE))
                 .isEqualTo(new Permissions(false, false, false, false, false));
+    }
+
+    @Test
+    @DisplayName("공통 업무 맡기 (운영 측 답변 11/16): 담당자는 비었을 때 맡기·본인만 취소, 확인 범위 리더는 취소·지정")
+    void commonTaskOwner() {
+        OwnerFacts free = new OwnerFacts(true, null, true);
+        OwnerFacts mine = new OwnerFacts(true, 100L, true);
+        OwnerFacts others = new OwnerFacts(true, 7L, true);
+
+        assertThat(TaskActionPolicy.permissions(ASSIGNEE, Access.VIEW, true, TODO, free))
+                .isEqualTo(new Permissions(true, false, false, false, false, true, false, false));
+        assertThat(TaskActionPolicy.permissions(ASSIGNEE, Access.VIEW, true, TODO, mine))
+                .isEqualTo(new Permissions(true, false, false, false, false, false, true, false));
+        assertThat(TaskActionPolicy.permissions(ASSIGNEE, Access.VIEW, false, TODO, others))
+                .isEqualTo(new Permissions(false, false, false, false, false, false, false, false));
+        // 과정 담당자가 아닌 리더는 맡지 않고 지정·취소만
+        assertThat(TaskActionPolicy.permissions(LEADER, Access.REVIEW, false, TODO, new OwnerFacts(true, 7L, false)))
+                .isEqualTo(new Permissions(true, false, false, false, false, false, true, true));
+        // 보기만 되는 리더는 지정 불가
+        assertThat(TaskActionPolicy.canAssignOwner(Access.VIEW, TODO, free)).isFalse();
+        // 완료된 할 일 · 영역 있는 할 일은 맡기 대상 아님
+        assertThat(TaskActionPolicy.permissions(ADMIN, Access.REVIEW, false, DONE_BY_ASSIGNEE, mine))
+                .isEqualTo(new Permissions(false, true, true, false, false));
+        assertThat(TaskActionPolicy.canAssignOwner(Access.REVIEW, TODO, OwnerFacts.NONE)).isFalse();
     }
 
     @Test

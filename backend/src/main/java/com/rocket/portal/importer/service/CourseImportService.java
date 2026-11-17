@@ -29,6 +29,7 @@ import com.rocket.portal.master.entity.Area;
 import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.security.RolePolicy;
 import com.rocket.portal.task.service.TaskGenerationService;
+import com.rocket.portal.task.service.TaskAssignment;
 import com.rocket.portal.task.service.TaskGenerationService.SyncResult;
 import com.rocket.portal.user.entity.AppUser;
 import com.rocket.portal.user.repository.AppUserRepository;
@@ -83,6 +84,7 @@ public class CourseImportService {
     private final CourseScheduleHistoryRepository histories;
     private final AppUserRepository users;
     private final TaskGenerationService taskGeneration;
+    private final TaskAssignment taskAssignment;
     private final AuditLogger audit;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -279,6 +281,7 @@ public class CourseImportService {
             }
         }
         managers.flush();
+        taskAssignment.releaseOwnersNotAssigned(course.getId());   // 과정에서 빠진 사람이 맡은 공통 업무
     }
 
     /** 이번 파일에 있던 과정(추가·변경·그대로)의 마지막 가져오기 시각 */

@@ -152,3 +152,27 @@ GET {{baseUrl}}/api/home/leader
 
 ### 23. 리더 홈 처리 기록 피드 (최신순, 기본 12건)
 GET {{baseUrl}}/api/home/leader/feed?page=1&size=12
+
+### 24. 공통 업무 내가 맡기 (영역 없는 할 일, 그 과정 담당자) → 200, owner 가 나. 다른 사람이 맡았으면 409 TASK_ALREADY_CLAIMED,
+###     영역 있는 할 일이면 409 TASK_NOT_COMMON (ID 는 영역 없는 할 일로 바꾸세요)
+POST {{baseUrl}}/api/tasks/1/claim
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+### 25. 맡기 취소 → 200, owner null (맡은 본인 또는 확인 범위 리더·관리자, 아니면 403)
+POST {{baseUrl}}/api/tasks/1/claim/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+### 26. 맡을 사람 지정 (리더·관리자로 로그인한 뒤) → 200. 과정 담당자가 아니면 422 OWNER_NOT_ASSIGNEE, "email": null 이면 비움
+PUT {{baseUrl}}/api/tasks/1/owner
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user01@example.com"
+}
+
+> save-xsrf.js
