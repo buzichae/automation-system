@@ -101,7 +101,7 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -
 docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml up -d --build --wait --wait-timeout 650
 ```
 
-처음에는 NLP 이미지와 임베딩 모델을 내려받는 시간이 걸릴 수 있습니다. 이전 프록시 실행에 NLP를 추가하면 같은 프로젝트 이름과 PostgreSQL 볼륨을 사용합니다. NLP는 Spring과 같은 전용 Docker 네트워크에서 `http://nlp:8765`로 응답하고, 호스트에는 Nginx 포트만 열립니다. 이 네트워크는 초기 모델 다운로드를 위해 외부로 나가는 연결을 허용합니다.
+처음에는 NLP 이미지와 임베딩 모델을 내려받는 시간이 걸릴 수 있습니다. 이전 프록시 실행에 NLP를 추가하면 같은 프로젝트 이름과 PostgreSQL 볼륨을 사용합니다. Compose는 Spring에 `AI_SERVER_URL=http://nlp:8765/`를 설정하고 두 서비스에 같은 `NLP_SERVICE_TOKEN`을 전달합니다. 기본 구성에서 호스트에는 Nginx 포트만 열립니다. NLP 네트워크는 초기 모델 다운로드를 위해 외부로 나가는 연결을 허용합니다.
 
 | 환경변수 | 용도 | 기본값 | 필수 여부 |
 | --- | --- | --- | --- |
@@ -110,7 +110,26 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -
 
 `local-data/spring-nlp/state`에는 SQLite 상태 DB와 `uploads` 폴더가 남습니다. 모델과 벡터 캐시도 `local-data/spring-nlp` 안에 보관합니다. 종료할 때는 같은 세 Compose 파일로 `down`을 실행합니다.
 
-2026-11-16 Windows Docker에서 네 서비스의 헬스체크를 통과했습니다. Spring 컨테이너에서 NLP 헬스체크에 접근했고, 토큰 없는 문서 조회는 `401`을 반환했습니다. 테스트용 서비스 토큰과 사용자 문맥으로 NLP의 문서 목록과 예시 PDF를 조회했습니다. NLP 컨테이너 재생성 후 기존 SQLite의 무결성과 예시 PDF 4개의 해시를 확인했습니다. 브라우저의 물어보기·문서 API는 Spring에서 인증·권한 확인 후 NLP를 호출하는 코드가 반영된 뒤 통합 검증합니다.
+2026-11-16 Windows Docker에서 네 서비스의 헬스체크를 통과했습니다. Spring 컨테이너에서 NLP 헬스체크에 접근했고, 토큰 없는 문서 조회는 `401`을 반환했습니다. 테스트용 서비스 토큰과 사용자 문맥으로 NLP의 문서 목록과 예시 PDF를 조회했습니다. NLP 컨테이너 재생성 후 기존 SQLite의 무결성과 예시 PDF 4개의 해시를 확인했습니다.
+
+### IntelliJ에서 Spring을 직접 실행할 때
+
+위에서 준비한 `.env.spring-local`과 데이터 폴더를 사용합니다. 저장소 루트에서 개발용 override를 마지막에 지정하고 `nlp`만 시작합니다. 이 override를 지정하면 Docker가 NLP 포트를 `127.0.0.1:8765`에 바인딩합니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml -f infra/compose.spring-nlp.dev.yaml up -d --build --wait --wait-timeout 650 nlp
+```
+
+IntelliJ의 Spring 실행 구성에 다음 환경변수를 추가합니다. 데이터베이스 연결과 시험용 로그인 설정은 [Spring 백엔드 실행 안내](../backend/CLAUDE.md#빌드실행)를 따릅니다.
+
+- `AI_SERVER_URL=http://127.0.0.1:8765/`
+- `NLP_SERVICE_TOKEN`에는 `.env.spring-local`과 같은 토큰을 넣습니다.
+
+브라우저에서 `http://127.0.0.1:8765/api/health`를 열어 `ready: true`를 확인할 수 있습니다. 개발이 끝나면 기본 Compose 파일 세 개로 `nlp`를 다시 올려 호스트 포트 바인딩을 제거합니다.
+
+```sh
+docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -f infra/compose.spring-proxy.yaml -f infra/compose.spring-nlp.yaml up -d --wait --wait-timeout 650 nlp
+```
 
 ### Spring·NLP 암호화 백업과 복구
 
