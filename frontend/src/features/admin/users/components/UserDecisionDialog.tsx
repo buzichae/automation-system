@@ -3,6 +3,7 @@ import { useAreas, useOrgUnits } from '@/features/admin/master';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import type { Role, RoleAssignment, User } from '@/types/api';
+import { USER_NAME_MAX } from '../api';
 import { useApproveUser, useRejectUser } from '../hooks';
 import { ROLE_LABEL } from '../labels';
 
@@ -40,7 +41,7 @@ function errorText(e: unknown) {
 
 /**
  * 관리자 승인·거절 팝업 (시안 없음 — 템플릿 수정 팝업과 같은 모양).
- * 승인: 역할 하나 · 소속 조직 단위(필수) · 영역(한 사람당 하나까지) · 리더면 범위. 거절: 사유(선택).
+ * 승인: 이름(필수, 가입 때 받은 이름이 기본값) · 역할 하나 · 소속 조직 단위(필수) · 영역(한 사람당 하나까지) · 리더면 범위. 거절: 사유(선택).
  */
 export function UserDecisionDialog({ decision, onDone, onClose }: UserDecisionDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -77,6 +78,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
   const orgOptions = (orgUnits.data?.items ?? []).filter((o) => o.active).map((o) => o.name);
   const areaOptions = (areas.data?.items ?? []).filter((a) => a.active).map((a) => a.name);
 
+  const [name, setName] = useState(user.name ?? '');
   const [role, setRole] = useState<Role>('ASSIGNEE');
   const [orgUnit, setOrgUnit] = useState('');
   const [area, setArea] = useState('');
@@ -94,6 +96,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
       reject.mutate({ id: user.id, reason: reason.trim() || undefined }, { onSuccess: (res) => onDone(`${res.user.email} 계정을 거절했어요.`) });
       return;
     }
+    if (!name.trim()) return setLocalError('이름을 입력해 주세요.');
     if (!orgUnit) return setLocalError('소속 조직 단위를 골라 주세요.');
     if (role === 'LEADER' && leaderScope === 'AREA' && !area) return setLocalError('리더가 맡을 영역을 골라 주세요.');
     const roles: RoleAssignment[] =
@@ -103,7 +106,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
           ? [{ role, scopeType: leaderScope, scopeValue: leaderScope === 'ORG_UNIT' ? orgUnit : area }]
           : [{ role, scopeType: null, scopeValue: null }];
     approve.mutate(
-      { id: user.id, roles, orgUnit, areas: area ? [area] : [] },
+      { id: user.id, name: name.trim(), roles, orgUnit, areas: area ? [area] : [] },
       { onSuccess: (res) => onDone(`${res.user.email} 계정을 승인했어요. 연결된 과정 담당 자리: ${res.linkedCourseCount}개`) },
     );
   }
@@ -116,6 +119,9 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
 
       {kind === 'approve' ? (
         <>
+          <Field id="decision-name" title="이름 (필수)">
+            <input id="decision-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={USER_NAME_MAX} className={field} />
+          </Field>
           <Field id="decision-role" title="역할">
             <select id="decision-role" value={role} onChange={(e) => setRole(e.target.value as Role)} className={cn(field, 'cursor-pointer')}>
               {GRANTABLE.map((r) => (

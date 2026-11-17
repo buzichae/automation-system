@@ -8,7 +8,7 @@ import { useMe } from '@/features/auth';
 import { tableActionButton } from '@/features/tasks';
 import { ApiError } from '@/lib/api/errors';
 import type { Role, RoleAssignment, User } from '@/types/api';
-import type { ApproveInput } from '../api';
+import { USER_NAME_MAX, type ApproveInput } from '../api';
 import { useApproveUser, useRejectUser, useUsers } from '../hooks';
 import { ROLE_LABEL } from '../labels';
 
@@ -19,7 +19,7 @@ const PAGE_SIZE = 100;
 type ScopeKind = 'ORG_UNIT' | 'AREA';
 const SCOPE_LABEL: Record<ScopeKind, string> = { ORG_UNIT: '조직 단위', AREA: '영역' };
 
-type Draft = { role: Role; scope: ScopeKind; value: string; reason: string };
+type Draft = { name: string; role: Role; scope: ScopeKind; value: string; reason: string };
 
 const control =
   'h-9 rounded-sm bg-stone-200 dark:bg-zinc-700 px-2 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 focus-visible:outline-2 focus-visible:outline-orange-600';
@@ -60,15 +60,18 @@ export function LeaderApprovalPage() {
   const scopeKinds: ScopeKind[] = ['ORG_UNIT', 'AREA'];
   const grantableRoles: Role[] = ['ASSIGNEE', 'LEADER'];
 
-  /** 줄의 입력값. 범위값이 목록에 없으면(목록을 늦게 받았을 때 등) 첫 항목으로 맞춘다 */
-  function draftOf(id: number): Draft {
-    const base = drafts[id] ?? { role: 'ASSIGNEE', scope: 'ORG_UNIT', value: '', reason: '' };
+  /**
+   * 줄의 입력값. 이름은 가입 때 받은 이름(서버가 이메일 앞부분으로 채워 둔 값)을 기본으로 둔다.
+   * 범위값이 목록에 없으면(목록을 늦게 받았을 때 등) 첫 항목으로 맞춘다
+   */
+  function draftOf(user: User): Draft {
+    const base = drafts[user.id] ?? { name: user.name ?? '', role: 'ASSIGNEE', scope: 'ORG_UNIT', value: '', reason: '' };
     const options = base.scope === 'ORG_UNIT' ? orgOptions : areaOptions;
     return { ...base, value: options.includes(base.value) ? base.value : (options[0] ?? '') };
   }
 
-  function update(id: number, patch: Partial<Draft>) {
-    setDrafts((prev) => ({ ...prev, [id]: { ...draftOf(id), ...patch } }));
+  function update(user: User, patch: Partial<Draft>) {
+    setDrafts((prev) => ({ ...prev, [user.id]: { ...draftOf(user), ...patch } }));
   }
 
   function toInput(d: Draft): ApproveInput {
@@ -78,13 +81,13 @@ export function LeaderApprovalPage() {
       d.role === 'LEADER'
         ? [{ role: 'LEADER', scopeType: d.scope, scopeValue: d.value }]
         : [{ role: 'ASSIGNEE', scopeType: null, scopeValue: null }];
-    return { roles, orgUnit, areas: d.scope === 'AREA' ? [d.value] : [] };
+    return { name: d.name.trim(), roles, orgUnit, areas: d.scope === 'AREA' ? [d.value] : [] };
   }
 
   function handleApprove(user: User) {
     setNotice(null);
     approve.mutate(
-      { id: user.id, ...toInput(draftOf(user.id)) },
+      { id: user.id, ...toInput(draftOf(user)) },
       { onSuccess: (res) => setNotice(`${res.user.email} 계정을 승인했어요. 연결된 과정 담당 자리: ${res.linkedCourseCount}개`) },
     );
   }
@@ -92,7 +95,7 @@ export function LeaderApprovalPage() {
   function handleReject(user: User) {
     setNotice(null);
     reject.mutate(
-      { id: user.id, reason: draftOf(user.id).reason.trim() },
+      { id: user.id, reason: draftOf(user).reason.trim() },
       { onSuccess: (res) => setNotice(`${res.user.email} 계정을 거절했어요.`) },
     );
   }
@@ -103,18 +106,33 @@ export function LeaderApprovalPage() {
     {
       key: 'email',
       header: '이메일',
-      className: 'w-[22.5%] pl-10',
+      className: 'w-[18%] pl-10',
       cell: (u) => <span className="break-all font-medium text-zinc-900 dark:text-stone-50">{u.email}</span>,
+    },
+    {
+      key: 'name',
+      header: '이름',
+      className: 'w-[12%] pl-0 pr-3',
+      cell: (u) => (
+        <input
+          aria-label={`${u.email} 이름`}
+          value={draftOf(u).name}
+          onChange={(e) => update(u, { name: e.target.value })}
+          maxLength={USER_NAME_MAX}
+          placeholder="이름 (필수)"
+          className={`${control} w-full placeholder:text-neutral-500`}
+        />
+      ),
     },
     {
       key: 'role',
       header: '역할',
-      className: 'w-[12.3%] pl-0',
+      className: 'w-[10%] pl-0',
       cell: (u) => (
           <select
             aria-label={`${u.email} 역할`}
-            value={draftOf(u.id).role}
-            onChange={(e) => update(u.id, { role: e.target.value as Role })}
+            value={draftOf(u).role}
+            onChange={(e) => update(u, { role: e.target.value as Role })}
             className={`${control} pr-0.5 cursor-pointer`}
           >
             {grantableRoles.map((r) => (
@@ -128,16 +146,16 @@ export function LeaderApprovalPage() {
     {
       key: 'scope',
       header: '범위 유형',
-      className: 'w-[15.3%] pl-0',
+      className: 'w-[12%] pl-0',
       cell: (u) => {
-        const d = draftOf(u.id);
+        const d = draftOf(u);
         return (
           <select
             aria-label={`${u.email} 범위 유형`}
             value={d.scope}
             onChange={(e) => {
               const scope = e.target.value as ScopeKind;
-              update(u.id, { scope, value: (scope === 'ORG_UNIT' ? orgOptions : areaOptions)[0] ?? '' });
+              update(u, { scope, value: (scope === 'ORG_UNIT' ? orgOptions : areaOptions)[0] ?? '' });
             }}
             className={`${control} pr-0.5 cursor-pointer`}
           >
@@ -153,15 +171,15 @@ export function LeaderApprovalPage() {
     {
       key: 'value',
       header: '범위값',
-      className: 'w-[15.7%] pl-0',
+      className: 'w-[13%] pl-0',
       cell: (u) => {
-        const d = draftOf(u.id);
+        const d = draftOf(u);
         const options = d.scope === 'ORG_UNIT' ? orgOptions : areaOptions;
         return (
           <select
             aria-label={`${u.email} 범위값`}
             value={d.value}
-            onChange={(e) => update(u.id, { value: e.target.value })}
+            onChange={(e) => update(u, { value: e.target.value })}
             className={`${control} max-w-full pr-0.5 cursor-pointer`}
           >
             {options.map((o) => (
@@ -176,12 +194,12 @@ export function LeaderApprovalPage() {
     {
       key: 'reason',
       header: <span className="sr-only">거절 사유</span>,
-      className: 'w-[13.6%] pl-0',
+      className: 'w-[13%] pl-0',
       cell: (u) => (
         <input
           aria-label={`${u.email} 거절 사유`}
-          value={draftOf(u.id).reason}
-          onChange={(e) => update(u.id, { reason: e.target.value })}
+          value={draftOf(u).reason}
+          onChange={(e) => update(u, { reason: e.target.value })}
           placeholder="거절 사유 (필수)"
           className={`${control} w-44 max-w-full placeholder:text-neutral-500`}
         />
@@ -190,9 +208,9 @@ export function LeaderApprovalPage() {
     {
       key: 'reject',
       header: <span className="sr-only">거절</span>,
-      className: 'w-[10%] pl-0',
+      className: 'w-[9%] pl-0',
       cell: (u) => (
-        <button type="button" disabled={!canApprove || pending || draftOf(u.id).reason.trim() === ''} onClick={() => handleReject(u)} className={rejectButton}>
+        <button type="button" disabled={!canApprove || pending || draftOf(u).reason.trim() === ''} onClick={() => handleReject(u)} className={rejectButton}>
           거절
         </button>
       ),
@@ -202,7 +220,7 @@ export function LeaderApprovalPage() {
       header: <span className="sr-only">승인</span>,
       className: 'pl-0',
       cell: (u) => (
-        <button type="button" disabled={!canApprove || pending || draftOf(u.id).value === ''} onClick={() => handleApprove(u)} className={tableActionButton}>
+        <button type="button" disabled={!canApprove || pending || draftOf(u).value === '' || draftOf(u).name.trim() === ''} onClick={() => handleApprove(u)} className={tableActionButton}>
           승인
         </button>
       ),
