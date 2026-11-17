@@ -244,6 +244,80 @@ class AdminUserApiTest {
         }
     }
 
+    // ------------------------------------------------------------------ 사용자 미리 등록
+
+    @Nested
+    @DisplayName("사용자 미리 등록 POST /api/admin/users (운영 측 답변 11/16)")
+    class Create {
+
+        private ResultActions create(String asEmail, String body) throws Exception {
+            return mvc.perform(post("/api/admin/users").cookie(loginAs(asEmail)).with(xsrf())
+                    .contentType(MediaType.APPLICATION_JSON).content(body));
+        }
+
+        private static String body(String email) {
+            return "{\"email\":\"" + email + "\",\"name\":\" 새 담당자 \",\"orgUnit\":\"조직 단위 1\","
+                    + "\"areas\":[\"영역 1\"],\"roles\":" + ASSIGNEE_ROLE + "}";
+        }
+
+        private long newUserId() {
+            return jdbc.sql("SELECT id FROM app_user WHERE email = 'new01@example.com'").query(Long.class).single();
+        }
+
+        @Test
+        @DisplayName("관리자가 등록하면 바로 활성: 처음 로그인부터 승인 대기 없이 쓰고, 같은 이메일의 빈 담당 자리는 연결")
+        void createsActiveUser() throws Exception {
+            jdbc.sql("INSERT INTO course_area_manager (course_id, area_id, email, user_id) VALUES (1, 2, 'new01@example.com', NULL)")
+                    .update();
+
+            create("admin01@example.com", body("  New01@Example.com "))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.user.email").value("new01@example.com"))
+                    .andExpect(jsonPath("$.user.name").value("새 담당자"))
+                    .andExpect(jsonPath("$.user.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.user.orgUnit").value("조직 단위 1"))
+                    .andExpect(jsonPath("$.linkedCourseCount").value(1));
+            long id = newUserId();
+            assertThat(auditCount("USER_CREATE", id)).isEqualTo(1);
+            assertThat(jdbc.sql("SELECT count(*) FROM user_role WHERE user_id = :id AND role = 'ASSIGNEE'")
+                    .param("id", id).query(Integer.class).single()).isEqualTo(1);
+            assertThat(jdbc.sql("SELECT count(*) FROM course_area_manager WHERE email = 'new01@example.com' AND user_id = :id")
+                    .param("id", id).query(Integer.class).single()).isEqualTo(1);
+
+            mvc.perform(get("/api/tasks/my").cookie(loginAs("new01@example.com")))
+                    .andExpect(status().isOk());   // 승인 대기라면 403
+        }
+
+        @Test
+        @DisplayName("관리자만 (리더 403), 있는 이메일 409 (승인 대기는 USER_PENDING), 허용 도메인 밖 403, 형식 400")
+        void rejects() throws Exception {
+            create("lead01@example.com", body("new01@example.com"))
+                    .andExpect(status().isForbidden());
+            create("admin01@example.com", body("USER01@example.com"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("EMAIL_DUPLICATE"));
+            create("admin01@example.com", body("wait01@example.com"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("USER_PENDING"));
+            create("admin01@example.com", body("not-an-email"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.fields[0].field").value("email"));
+            create("admin01@example.com", body("new01@example.com").replace(ASSIGNEE_ROLE, "[]"))
+                    .andExpect(status().isBadRequest());
+            create("admin01@example.com", body("new01@example.com").replace("조직 단위 1", "없는 조직"))
+                    .andExpect(status().isBadRequest());
+
+            jdbc.sql("UPDATE setting SET allowed_login_domains = '[\"example.com\"]'::jsonb WHERE id = 1").update();
+            create("admin01@example.com", body("new01@other.example.org"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("DOMAIN_NOT_ALLOWED"));
+
+            assertThat(jdbc.sql("SELECT count(*) FROM app_user").query(Integer.class).single()).isEqualTo(5);
+            assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'USER_CREATE'")
+                    .query(Integer.class).single()).isZero();
+        }
+    }
+
     // ------------------------------------------------------------------ 사용자 목록
 
     @Nested

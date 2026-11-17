@@ -250,6 +250,22 @@ X-XSRF-TOKEN: {{xsrf}}
 
 > save-xsrf.js
 
+### 12-5. 사용자 미리 등록 (관리자 전용) → 201 { user, linkedCourseCount }, 바로 ACTIVE.
+###      있는 이메일 409 EMAIL_DUPLICATE, 승인 대기 이메일 409 USER_PENDING, 허용 도메인 밖 403 DOMAIN_NOT_ALLOWED
+POST {{baseUrl}}/api/admin/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "pre01@example.com",
+  "name": "미리 등록한 담당자",
+  "orgUnit": "조직 단위 1",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
 
 ### 13. 사업 등록 → 201 (순서 없으면 맨 뒤, active 기본 true). 같은 이름 다시 → 409 NAME_DUPLICATE
 POST {{baseUrl}}/api/admin/businesses

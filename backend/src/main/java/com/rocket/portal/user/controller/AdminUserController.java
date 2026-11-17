@@ -6,6 +6,7 @@ import com.rocket.portal.user.dto.ApproveRequest;
 import com.rocket.portal.user.dto.ApproveResponse;
 import com.rocket.portal.user.dto.RejectRequest;
 import com.rocket.portal.user.dto.RolesRequest;
+import com.rocket.portal.user.dto.UserCreateRequest;
 import com.rocket.portal.user.dto.UserEnvelope;
 import com.rocket.portal.user.dto.UserResponse;
 import com.rocket.portal.user.dto.UserUpdateRequest;
@@ -13,6 +14,7 @@ import com.rocket.portal.user.entity.UserStatus;
 import com.rocket.portal.user.service.AdminUserService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -44,6 +46,13 @@ public class AdminUserController {
                                                            @RequestParam(defaultValue = "1") int page,
                                                            @RequestParam(defaultValue = "20") int size) {
         return ResponseEntity.ok(adminUserService.list(user, status, q, page, size));
+    }
+
+    /** 사용자 미리 등록 (관리자 전용, 바로 활성). 운영 측 답변 11/16, 백엔드 제안 */
+    @PostMapping
+    public ResponseEntity<ApproveResponse> create(@AuthenticationPrincipal CurrentUser user,
+                                                  @Valid @RequestBody UserCreateRequest body) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(adminUserService.create(user, body));
     }
 
     /** 가입 거절 (승인 대기 → 비활성). 본문(사유)은 없어도 된다 */

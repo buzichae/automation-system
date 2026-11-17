@@ -1,5 +1,6 @@
 package com.rocket.portal.user.service;
 
+import com.rocket.portal.auth.service.LoginDomainPolicy;
 import com.rocket.portal.common.audit.AuditAction;
 import com.rocket.portal.common.audit.AuditLogger;
 import com.rocket.portal.common.exception.BusinessException;
@@ -15,6 +16,7 @@ import com.rocket.portal.security.RolePolicy;
 import com.rocket.portal.user.dto.ApproveRequest;
 import com.rocket.portal.user.dto.ApproveResponse;
 import com.rocket.portal.user.dto.RoleRequest;
+import com.rocket.portal.user.dto.UserCreateRequest;
 import com.rocket.portal.user.dto.UserResponse;
 import com.rocket.portal.user.dto.UserUpdateRequest;
 import com.rocket.portal.user.entity.AppUser;
@@ -25,6 +27,7 @@ import com.rocket.portal.user.entity.UserStatus;
 import com.rocket.portal.user.repository.AppUserRepository;
 import com.rocket.portal.user.repository.UserRoleRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -38,6 +41,7 @@ import java.time.OffsetDateTime;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -54,6 +58,7 @@ import java.util.Set;
  * 5. 범위 판정                                 403 OUT_OF_SCOPE / ROLE_NOT_ALLOWED
  * 6. 저장 + 감사 로그 (같은 트랜잭션)
  * </pre>
+ * 사용자 미리 등록(운영 측 답변 11/16)은 관리자만. 승인과 같은 입력에 이메일을 더해 바로 활성으로 만든다.
  */
 @Service
 @RequiredArgsConstructor
@@ -68,6 +73,7 @@ public class AdminUserService {
     private final OrgUnitRepository orgUnits;
     private final AreaRepository areas;
     private final UserProfileService profiles;
+    private final LoginDomainPolicy domainPolicy;
     private final AuditLogger audit;
     private final JdbcClient jdbc;
     private final Clock clock;
@@ -151,13 +157,7 @@ public class AdminUserService {
         }
         users.flush();
 
-        // 29번: 과정이 먼저 등록되고 담당자가 나중에 가입할 수 있다 → 같은 이메일의 빈 담당 자리를 이 사람에게 연결
-        int linked = jdbc.sql("""
-                        UPDATE course_area_manager SET user_id = :userId
-                         WHERE email = :email AND user_id IS NULL""")
-                .param("userId", user.getId())
-                .param("email", user.getEmail())
-                .update();
+        int linked = linkCourseSeats(user);
 
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("before", Map.of("status", "PENDING", "name", before));
@@ -171,6 +171,73 @@ public class AdminUserService {
         audit.log(AuditAction.USER_APPROVE, AUDIT_TARGET, user.getId(), approver.id(), changes);
 
         return new ApproveResponse(profiles.profile(user.getId()), linked);
+    }
+
+    /**
+     * 사용자 미리 등록 (POST /api/admin/users, 운영 측 답변 11/16). 관리자만. 승인 대기 없이 바로 활성.
+     * <pre>
+     * 관리자가 아님                 403 FORBIDDEN
+     * 허용 도메인이 아닌 이메일      403 DOMAIN_NOT_ALLOWED (로그인과 같은 기준)
+     * 이미 있는 이메일              승인 대기면 409 USER_PENDING (승인·거절로), 그 밖은 409 EMAIL_DUPLICATE
+     * 조직 단위·영역·역할 형식       400 VALIDATION_FAILED (승인과 같음)
+     * </pre>
+     * 같은 이메일의 빈 과정 담당 자리는 승인처럼 이 사람에게 연결한다 (29번).
+     */
+    @Transactional
+    public ApproveResponse create(CurrentUser admin, UserCreateRequest request) {
+        RolePolicy.requireAdmin(admin);
+        String email = request.email().strip().toLowerCase(Locale.ROOT);
+        if (!domainPolicy.isAllowed(email)) {
+            throw new BusinessException(ErrorCode.DOMAIN_NOT_ALLOWED);
+        }
+        users.findByEmail(email).ifPresent(existing -> {
+            throw new BusinessException(existing.isPending() ? ErrorCode.USER_PENDING : ErrorCode.EMAIL_DUPLICATE);
+        });
+
+        Long orgUnitId = orgUnitId(request.orgUnit());
+        Set<Long> areaIds = new LinkedHashSet<>();
+        for (String name : request.areasOrEmpty()) {
+            areaIds.add(areaId(name));
+        }
+        Set<RoleGrant> grants = toGrants(request.roles());
+        for (RoleGrant g : grants) {
+            RolePolicy.requireCanGrant(admin, orgUnitId, g.role(), g.scopeType(), g.scopeValue());
+        }
+
+        AppUser user;
+        try {
+            user = users.saveAndFlush(AppUser.createActive(email, request.name(), orgUnitId, areaIds,
+                    OffsetDateTime.now(clock)));
+        } catch (DataIntegrityViolationException e) {
+            throw new BusinessException(ErrorCode.EMAIL_DUPLICATE);   // 같은 이메일로 동시에 등록·첫 로그인
+        }
+        for (RoleGrant g : grants) {
+            roles.save(UserRole.create(user.getId(), g.role(), g.scopeType(), g.scopeValue(), admin.id()));
+        }
+        users.flush();
+        int linked = linkCourseSeats(user);
+
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("after", Map.of(
+                "email", user.getEmail(),
+                "status", user.getStatus().name(),
+                "name", user.getName(),
+                "orgUnitId", orgUnitId,
+                "areaIds", List.copyOf(areaIds),
+                "roles", grants.stream().map(AdminUserService::auditRole).toList()));
+        changes.put("linkedCourseCount", linked);
+        audit.log(AuditAction.USER_CREATE, AUDIT_TARGET, user.getId(), admin.id(), changes);
+        return new ApproveResponse(profiles.profile(user.getId()), linked);
+    }
+
+    /** 29번: 과정이 먼저 등록되고 담당자가 나중에 생길 수 있다 → 같은 이메일의 빈 담당 자리를 이 사람에게 연결 */
+    private int linkCourseSeats(AppUser user) {
+        return jdbc.sql("""
+                        UPDATE course_area_manager SET user_id = :userId
+                         WHERE email = :email AND user_id IS NULL""")
+                .param("userId", user.getId())
+                .param("email", user.getEmail())
+                .update();
     }
 
     /** 역할·범위 변경. 역할 줄을 통째로 교체한다 (PUT /api/admin/users/{id}/roles) */

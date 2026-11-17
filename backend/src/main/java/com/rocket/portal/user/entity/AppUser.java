@@ -80,6 +80,18 @@ public class AppUser {
     }
 
     /**
+     * 관리자가 미리 등록한 사용자 (운영 측 답변 11/16). 승인 대기 없이 바로 활성이라 처음 로그인하면 바로 쓴다.
+     *
+     * @param areaIds 소속 영역. 한 사람당 0개 또는 1개
+     */
+    public static AppUser createActive(String email, String name, Long orgUnitId, Set<Long> areaIds,
+                                       OffsetDateTime at) {
+        AppUser user = createPending(email, name);
+        user.approve(name, orgUnitId, areaIds, at);
+        return user;
+    }
+
+    /**
      * 가입 승인: 승인 대기 → 활성, 이름·소속 조직 단위·영역을 정한다 (질의응답 9·12번).
      * 이름은 승인하면서 입력한다 (운영 측 답변 11/16). 상태 확인(승인 대기인지)은 서비스에서 먼저 한다.
      *

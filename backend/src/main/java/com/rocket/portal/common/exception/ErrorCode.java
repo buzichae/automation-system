@@ -39,6 +39,8 @@ public enum ErrorCode {
     CODE_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 코드입니다."),
     // TODO(확인 필요): 명세서에 없는 코드. 승인 대기 계정은 승인·거절 API 로만 처리한다
     USER_PENDING(HttpStatus.CONFLICT, "승인 대기 사용자는 승인·거절로 처리합니다."),
+    // TODO(추후 논의): 명세서에 없는 코드. 사용자 미리 등록 (운영 측 답변 11/16, API 모양은 백엔드 제안)
+    EMAIL_DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 이메일입니다."),
 
     // 06-admin-users-master.md 휴무일 (메시지·코드는 명세서 제안 그대로)
     HOLIDAY_DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 날짜입니다."),

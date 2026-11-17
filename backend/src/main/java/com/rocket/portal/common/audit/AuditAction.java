@@ -8,6 +8,8 @@ public enum AuditAction {
 
     /** 가입 승인 (소속·영역·역할 지정) */
     USER_APPROVE,
+    /** 관리자가 사용자를 미리 등록 (이메일·이름·소속·영역·역할, 바로 활성) */
+    USER_CREATE,
     /** 가입 거절 (승인 대기 → 비활성, 사유 포함) */
     USER_REJECT,
     /** 역할·범위 변경 */
