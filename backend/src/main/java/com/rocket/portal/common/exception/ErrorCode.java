@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 
 /**
  * API 오류 코드 (HTTP 상태 + 코드 + 한글 메시지).
- * 코드·메시지는 명세서 v3 README 공통 에러와 각 문서의 Errors 표를 따른다.
+ * 코드·메시지는 명세서 v4 README 공통 에러와 각 문서의 Errors 표를 따른다.
  * 새 코드가 필요하면 명세서에서 먼저 찾고, 없으면 TODO(확인 필요)로 남긴다.
  */
 @Getter
@@ -51,6 +51,10 @@ public enum ErrorCode {
     TASK_NOT_CONFIRMABLE(HttpStatus.CONFLICT, "확인할 수 없는 할 일입니다."),
     TASK_NOT_CONFIRMED(HttpStatus.CONFLICT, "확인된 할 일이 아닙니다."),
     TASK_NOT_ALWAYS(HttpStatus.CONFLICT, "상시 업무에만 메모를 남길 수 있습니다."),
+
+    // 04-ask-documents.md (NLP 프록시에서 Spring 이 만드는 코드, 메시지·코드는 명세서 그대로)
+    NLP_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "물어보기 서비스에 연결할 수 없습니다."),
+    NLP_TIMEOUT(HttpStatus.GATEWAY_TIMEOUT, "물어보기 서비스 응답이 늦습니다."),
 
     // 05-admin-courses.md
     KEY_DUPLICATE(HttpStatus.CONFLICT, "같은 사업에 이미 있는 템플릿 키입니다."),

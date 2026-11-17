@@ -3,7 +3,7 @@ package com.rocket.portal.common.exception;
 import java.util.List;
 
 /**
- * 오류 응답 본문 (명세서 v3 README 공통 형식).
+ * 오류 응답 본문 (명세서 v4 README 공통 형식).
  * <pre>
  * { "error": { "code": "TASK_ALREADY_DONE", "message": "이미 완료된 할 일입니다.", "fields": [] } }
  * </pre>

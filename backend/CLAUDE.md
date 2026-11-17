@@ -6,7 +6,7 @@
 ## 기준 문서 (자료끼리 다르면 위에 있는 것이 이김)
 
 1. **운영 측 질의응답** — 가장 최신 기준. 최신 정리본: `로켓단_질의응답_공유본_1105.html`(11월 5일, 같은 주제는 최신 답으로 합쳐짐). 정리본 뒤에 받은 **운영 측 추가 답변**도 여기에 들어가며, 명세서와 다르면 언제나 추가 답변이 이긴다 (확인 필요로 남기지 않고 바로 따른다)
-2. **팀 API 명세서 v3** (`명세서v3/README.md`, `01-auth.md` ~ `08-admin-system.md`) — 엔드포인트, 요청/응답, 에러 코드
+2. **팀 API 명세서 v4** (`명세서v4/README.md`, `01-auth.md` ~ `08-admin-system.md`) — 엔드포인트, 요청/응답, 에러 코드. 물어보기·문서(04·07)는 NLP에 구현된 API 그대로(snake_case)
 3. **노션 명세서** — 기능 목록(F01~F38), 업무 규칙, 공통 테스트 세트(R/M/C/P)
 4. **공용 더미 팩** — 시드 데이터와 CSV 열 형식 (열 이름·값 형식은 바꾸지 않음)
 5. **프로젝트 개요** `PROJECT_OVERVIEW.md` — 위 자료를 백엔드 기준으로 요약한 문서
@@ -172,7 +172,7 @@ src/main/resources/
 
 ### Controller
 - `@RestController` + `@RequestMapping("/api/...")` + `@RequiredArgsConstructor`(생성자 주입, 필드 주입 금지).
-- **경로는 명세서 v3 그대로.** 경로를 새로 짓지 않습니다. 접두어 `BASE_PATH`(기본 `/portal`)는 `server.servlet.context-path`로 처리하고 컨트롤러에는 쓰지 않습니다.
+- **경로는 명세서 v4 그대로.** 경로를 새로 짓지 않습니다. 접두어 `BASE_PATH`(기본 `/portal`)는 `server.servlet.context-path`로 처리하고 컨트롤러에는 쓰지 않습니다.
 - 요청 바디는 `@Valid @RequestBody`.
 - 응답은 `ResponseEntity<T>`, 상태코드는 명세서대로 명시.
 - 컨트롤러에서 권한을 판단하지 않습니다. 현재 사용자를 받아 서비스로 넘기기만 합니다.
@@ -184,7 +184,7 @@ src/main/resources/
 - 감사 로그 대상 동작(완료, 취소, 확인, 배정 변경, 가입 승인, 콘텐츠 수정, 가져오기, 과정 삭제·복원, 질문 기록 삭제)은 같은 트랜잭션에서 `audit_log`에 남깁니다.
 
 ### 예외와 에러 응답
-- 에러 응답 형식은 명세서 v3 공통 형식으로 통일합니다:
+- 에러 응답 형식은 명세서 v4 공통 형식으로 통일합니다 (NLP 프록시 응답은 예외로 NLP 그대로):
   ```json
   { "error": { "code": "TASK_ALREADY_DONE", "message": "이미 완료된 할 일입니다.", "fields": [] } }
   ```
@@ -290,7 +290,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 
 ## 작업 시 주의사항 (Claude 전용 가이드)
 
-1. API를 만들기 전에 **명세서 v3의 해당 파일을 먼저 열어** 경로·필드·상태 코드·에러 코드를 그대로 따를 것. 명세서에 없는 동작은 TODO로 남기고 물어볼 것.
+1. API를 만들기 전에 **명세서 v4의 해당 파일을 먼저 열어** 경로·필드·상태 코드·에러 코드를 그대로 따를 것. 명세서에 없는 동작은 TODO로 남기고 물어볼 것.
 2. 스키마는 **Flyway 새 버전 파일로만** 변경할 것. `V1__init_schema.sql` 등 적용된 파일은 수정하지 말 것. 엔티티는 스키마에 맞출 것(`ddl-auto: validate`).
 3. 공통 테스트 세트(R/M/C/P)는 **기대값을 바꾸지 말고** 구현을 고칠 것.
 4. 엔티티에 Setter를 만들지 말고 도메인 메서드·정적 팩토리로 상태 변경을 캡슐화할 것. `completion_log`, `audit_log`는 append only.
@@ -306,7 +306,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 
 ### 결정됨
 - **Spring Boot 4.1.2** 사용
-- **로그인은 세션 방식** 사용: 서버가 로그인 상태(세션)를 저장하고 브라우저는 세션 ID 쿠키만 가짐. JWT·Redis는 쓰지 않음 (명세서 v3의 「세션 쿠키」와 일치, 장비 1대 운영이라 가장 단순)
+- **로그인은 세션 방식** 사용: 서버가 로그인 상태(세션)를 저장하고 브라우저는 세션 ID 쿠키만 가짐. JWT·Redis는 쓰지 않음 (명세서 v4의 「세션 쿠키」와 일치, 장비 1대 운영이라 가장 단순)
   - **세션 저장소: DB** (`spring-session-jdbc`). 서버 재시작·업데이트 후에도 로그인이 유지되게 함. 세션 테이블은 **Flyway 마이그레이션(V2 이후)으로 추가**하고 자동 생성(`initialize-schema`)은 끔
   - **세션 만료 (질의응답 41번)**: 마지막 사용 뒤 **4시간**(`SESSION_TIMEOUT`), 계속 써도 로그인 후 **최대 12시간**(`SESSION_MAX_AGE`). 만료되면 `401 UNAUTHENTICATED`
   - **비활성으로 바뀌면 바로 다음 요청부터 사용 불가**(41번) → 요청마다 계정 상태를 DB에서 다시 확인(`security/AccountStatusFilter`). 로그인만 끊는 기능은 만들지 않음
@@ -318,7 +318,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
   - 조직 단위가 다른 경우는 **관리자만** 처리 (12번의 「상위 역할」 = 관리자. 리더 위는 관리자이고 **전체 범위 리더는 없음**). 범위 밖 요청은 `403 OUT_OF_SCOPE`
   - 리더 역할의 범위는 조직 단위(`ORG_UNIT`)·영역(`AREA`)만. `ALL` 범위는 관리자 역할에만 씀
   - API: `POST /api/admin/users/{id}/approve`(승인), `PUT /api/admin/users/{id}/roles`(역할 교체). 명세서는 역할 교체를 관리자 전용으로 적었지만 **12번이 우선**해 조직 단위 리더도 자기 조직 소속 사용자에게 사용. 리더는 관리자 역할·다른 조직 리더 역할을 주지도 빼지도 못함(`403 ROLE_NOT_ALLOWED` / `OUT_OF_SCOPE`). 승인·역할 변경은 `audit_log`(`USER_APPROVE`, `USER_ROLES_CHANGE`)에 남김
-- **API 명세서 v3 기준으로 진행.** 프론트엔드 담당자에게 v3를 전달했고, 아래 미정 사항은 **지금 임시안대로 구현하고 추후 다시 논의**합니다.
+- **API 명세서 v4 기준으로 진행.** (v3에서 v4로 바뀌며 물어보기·문서는 NLP 원본 + Spring 프록시로 정리됨) 아래 미정 사항은 **지금 임시안대로 구현하고 추후 다시 논의**합니다.
 
 ### 운영 측 추가 답변 (11/5 정리본 이후, 11/10~11/13)
 정리본에 없는 답이라 여기에 모은다. 명세서와 다르면 이 답이 이긴다 (기준 문서 1번).
@@ -350,7 +350,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 항목 | 임시안 |
 |---|---|
 | `GET /api/tasks/my`의 `date`·`scope` 의미 | `date`는 상태(OVERDUE 등) 계산 기준일(없으면 오늘). `scope=area`(기본)는 내가 담당인 할 일, `scope=all`은 맡은 과정의 모든 영역이며 내 영역이 다른 영역 열람 허용(Y)일 때만 넓어짐(N이면 area와 같음, 400 아님). 폐쇄된 조직 과정은 리더·관리자 역할이 없으면 빠짐 |
-| 가져오기 `dryRun=false` 동작 | 명세서 v3에서 「확인 필요」라 미리보기(`dryRun=true`)만 받고 `false`·없음은 400. 적용은 `POST /api/admin/imports/{jobId}/apply`로만 (오류 줄이 있으면 적용 불가라 미리보기를 거치게 함, 27번) |
+| 가져오기 `dryRun=false` 동작 | 명세서에서 「확인 필요」라 미리보기(`dryRun=true`)만 받고 `false`·없음은 400. 적용은 `POST /api/admin/imports/{jobId}/apply`로만 (오류 줄이 있으면 적용 불가라 미리보기를 거치게 함, 27번) |
 | P01~P03·P05 「거부」 HTTP 코드 | 403 (`FORBIDDEN` / `OUT_OF_SCOPE`). P03은 해당 없음 |
 | 승인 대기 계정의 `/api/me` 호출 | 가능 |
 | 영역 리더의 가입 승인·역할 부여 | 불가 (조직 단위 리더는 위 「결정됨」대로) |
@@ -380,6 +380,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 과정 삭제·복원 `DELETE /api/admin/courses/{id}`, `POST .../restore` (명세서 제안, 22·28번) | 관리자 전용. 그 과정 할 일에 처리 기록(`completion_log`, 메모 포함 어떤 동작이든)이 하나라도 있으면 보관(`deleted_at`·`deleted_by`, 할 일·처리 기록 그대로) → `ARCHIVED`, 없으면 실제 삭제(할 일·배정·일정 이력·알림은 DB CASCADE) → `DELETED`. 보관된 과정은 모든 목록·상세·할 일 처리·재계산에서 빠지고(404) 보관 목록(`archived=true`)에만 나옴. 보관된 과정 다시 삭제·변경은 404. 복원은 할 일을 다시 계산하지 않음(보관 동안 지난 마감은 기한 지남으로 보임), 응답은 과정 관리 목록 항목, 보관 안 된 과정은 409 `COURSE_NOT_ARCHIVED`. 외부 키는 보관 중에도 유지(가져오기·등록은 `EXTERNAL_KEY_ARCHIVED`). 감사 로그 `COURSE_DELETE`(`result` 포함)·`COURSE_RESTORE` |
 | 하루 1회 메신저 알림 (`alert/`, 4.10·24·30번) | `AlertScheduler`가 1분마다 `AlertJobRunner`를 불러, 영업일이고 설정 `alert_send_time`(KST)이 지났고 오늘 안 돌았으면 보냄(서버가 늦게 켜져도 그날 안이면 바로 = 놓친 실행 재실행). `scheduled_job`(`ALERT_DIGEST`)을 RUNNING으로 바꾸는 UPDATE 하나로 한 번만 돌게 하고, RUNNING이 1시간 넘으면 다시 잡음, FAIL이면 10분 뒤 다시 시도. 받는 사람은 활성 사용자 중 역할 있는 사람, 대상은 화면 목록과 같은 SQL(`task/service/AlertTaskReader`: 관리자 전체, 리더는 `scope=leader` 범위, 담당자는 `/my` 기본 범위, 여러 역할은 합침). 기한 지남은 매 영업일, **마감 임박은 할 일마다 그 사람에게 한 번**(성공한 적 있으면 안 보냄. 단 마감일이 바뀌거나(밀림·당겨짐) 완료되면 `task.alert_reset_at`을 지금으로 바꿔 그 전 알림은 안 침 → 다시 임박이 되면 한 번 더, `Task` 엔티티에서 처리), 7일 안·상시·완료는 안 보냄. 한 사람에게 하루 한 통(`AlertMessageFormatter`, 단계마다 20건까지 + 「외 N건」), 보낼 것이 없으면 안 보냄. `alert` 표에 PENDING으로 넣고 보낸 뒤 SUCCESS·FAIL(`error_message`). 웹훅이 없으면 아무것도 안 넣고 작업만 FAIL. 같은 웹훅을 쓰는 서버가 여럿이면 중복 발송되므로 `ALERT_SCHEDULER_ENABLED=false`로 하나만 켬(테스트는 끔) |
 | 공휴일 조회 `GET /api/holidays` (명세서 제안) | 로그인한 사람 모두. `holiday` 표 그대로(마감 계산과 같은 쉬는 날), 그해 1/1~12/31 날짜순, `year` 없으면 올해(KST), 2000~2100 밖이면 400. `source`는 `API`·`MANUAL` |
+| 물어보기·문서 NLP 프록시 (04·07, 명세서 v4 README 「물어보기 연결」) | `ask/`: `AskProxyController`가 04(로그인 사용자) 7개·07(관리자, 아니면 403) 9개 경로만 받아 `NlpProxyService`가 같은 경로·쿼리·본문으로 NLP(`AI_SERVER_URL`)에 넘김. 예외 `PATCH /api/admin/ask-settings` → NLP `/api/admin/settings`. 헤더는 새로 만듦: `Authorization: Bearer ${NLP_SERVICE_TOKEN}` + `X-Portal-Context`(`PortalContextFactory`: base64url JSON `{id, name, role(admin·leader·member, 가장 높은 역할), businesses}`, 사업 **이름** 목록은 관리자는 끈 사업 포함 전체·그 밖은 사용 중 전체, `;`·100자 초과 이름은 뺌) + 본문 있으면 Content-Type, 파일이면 Range. 쿠키·CSRF 헤더는 안 넘김. 본문은 Content-Length 로(NLP가 chunked 거부), 21MB 넘으면 413. 응답은 상태·본문 그대로 흘려보냄(Content-Type·Content-Range·Accept-Ranges·Content-Disposition·Cache-Control, NLP 오류 형식 그대로 — NLP 담당 확인). **NLP 401(토큰·문맥 문제)만 503 `NLP_UNAVAILABLE`로 바꿈**(브라우저가 로그인 만료로 오해하지 않게). 연결 실패·주소/토큰 없음 503 `NLP_UNAVAILABLE`, `NLP_TIMEOUT`(기본 30s) 넘으면 504 `NLP_TIMEOUT`. 문서 업로드는 multipart 원본을 그대로 넘기려고 그 경로만 Spring이 파싱하지 않음(`NlpMultipartConfig`). PDF 원본 경로만 `X-Frame-Options: SAMEORIGIN`(사이트 안 뷰어), 나머지 DENY(`SecurityConfig`). 질문 원문은 로그에 안 남김. 미정: 타임아웃·업로드 처리 방식(NLP 담당 확인 중), 사업 이름 변경 시 NLP 지식 맞추는 방법 |
 | 기준 정보 등록·수정 `POST`·`PATCH /api/admin/businesses` · `areas` · `org-units` (명세서 제안) | 관리자 전용(리더 403). 삭제 없이 `active=false`, 끈 항목도 목록에 나오고 이미 연결된 과정·사용자·역할은 그대로. 순서 없으면 맨 뒤(최댓값+1), 이름 앞뒤 공백 제거·100자 이하, 이름 겹치면 409 `NAME_DUPLICATE`. 영역 code는 `[a-z][a-z0-9_]{0,29}`(가져오기 열 `assignee_<code>`), 겹치면 409 `CODE_DUPLICATE`(명세서에 없는 코드), PATCH에서 다른 code면 400. 과정·템플릿은 사업을 ID로 이어서 이름을 바꿔도 그대로. 감사 로그 `MASTER_CREATE`·`MASTER_UPDATE`(대상 `BUSINESS`·`AREA`·`ORG_UNIT`, 바뀐 항목만) |
 | 휴무일 관리 `/api/admin/holidays` (명세서 제안, 25번) | 관리자 전용. 회사 휴무일(`MANUAL`) 추가·삭제 시 같은 트랜잭션에서 `TaskGenerationService.syncHolidays()`로 마감 재계산: 보관 안 된 과정의 **미완료이면서 마감이 오늘 이후(오늘 포함)** 인 할 일만, 완료·마감 지난 할 일·새 계산에 없는 할 일은 그대로, 새 할 일도 안 만듦. 응답 `recalculatedTasks`. 같은 날짜 409 `HOLIDAY_DUPLICATE`, 공휴일(`API`) 삭제 403 `HOLIDAY_READONLY`. `impact?date=`는 그날을 켜거나(쉬는 날이면 풀어) 같은 기준으로 바뀔 건수만 셈(`holiday` 필드 추가). 공휴일 갱신 `sync`는 공공데이터포털 특일 정보 API(`master/service/SpecialDayClient`, 키 `HOLIDAY_API_KEY`, 인코딩·디코딩 키 모두)로 **올해·내년(KST)** 쉬는 날을 받아 `HolidaySyncService`가 그해 `API` 행만 맞춤(없어진 날 삭제·이름 변경·새 날 추가, `MANUAL`은 그대로, 같은 날에 회사 휴무일이 있으면 공휴일은 안 넣음). 바뀐 것이 있으면 휴무일 추가·삭제와 같은 기준으로 마감 재계산 + 감사 로그 `HOLIDAY_SYNC`(대상 `HOLIDAY`, 자동 갱신은 사람 없음). 응답 200 `{result, added, removed, ranAt, recalculatedTasks}`(명세서 그대로). **올해가 빈 목록이면 실패**(키·API 문제로 공휴일이 지워지지 않게), 내년이 비어 있으면 발표 전으로 보고 그해는 그대로. 키 없음·연결 실패·오류 응답·읽을 수 없는 응답(틀린 키는 XML)은 아무것도 안 바꾸고 `scheduled_job`(HOLIDAY_SYNC)에 FAIL 기록 후 502 `HOLIDAY_SYNC_FAILED`(이유를 메시지에, 키는 로그·응답에 안 남김). 자동 갱신은 `HolidaySyncScheduler`가 1시간마다 확인해 마지막 성공 뒤 하루(`holiday.sync.interval`), 실패 뒤 1시간(`holiday.sync.retry-after`)이 지났으면 실행, 키가 없으면 안 돎, `HOLIDAY_SYNC_ENABLED=false`로 끔(테스트는 끔). `sync-status`는 그 기록(FAIL → `FAILED`, 시각 KST)과 키 설정 여부. 감사 로그 `HOLIDAY_CREATE`·`HOLIDAY_DELETE`·`HOLIDAY_SYNC` |
 | 사용자 수정 `PATCH /api/admin/users/{id}` (명세서 제안) | 관리자 전용. 이름·`orgUnit`(이름)·`areas`(이름, 0~1개, `[]`면 없음)·`status`(`ACTIVE`/`INACTIVE`). 승인 대기 사용자는 409 `USER_PENDING`(명세서에 없는 코드, 승인·거절로 처리). 마지막 활성 관리자 비활성은 422 `LAST_ADMIN`. 활성이 되는데 소속 조직 단위가 없으면 400(거절된 사람 다시 켤 때). 비활성은 다음 요청부터 세션 종료(41번). 응답 `{ user }`, 감사 로그 `USER_UPDATE`(바뀐 항목만) |
@@ -387,4 +388,4 @@ docker compose up -d db  # PostgreSQL + pgvector만
 
 ### 아직 논의 중
 - FastAPI BFF(#25)와 Spring의 역할 분담(로그인·세션·사용자 승인·compose `portal` 서비스). 결정 전까지 FastAPI 코드는 건드리지 않습니다.
-- **물어보기·문서 (11/12 결정, 명세서 v4):** 지식(분류·예시·Q&A·PDF)과 질문 기록의 원본은 NLP 서비스. Spring은 로그인·권한 확인 뒤 같은 경로로 NLP에 넘기는 프록시만 만들고(`Authorization: Bearer` 서비스 토큰 + `X-Portal-Context`), PostgreSQL의 `intent`·`qa`·`document`·`question_log` 등은 쓰지 않음. 응답은 NLP 그대로(snake_case). 연결 값(`AI_SERVER_URL`, 토큰, 타임아웃)과 사용자 문맥 확정은 프록시를 만들 때 NLP 담당에게 받음
+- **물어보기·문서 (11/12 결정, 명세서 v4, 프록시는 위 표 「NLP 프록시」로 구현):** 지식(분류·예시·Q&A·PDF)과 질문 기록의 원본은 NLP 서비스. Spring은 로그인·권한 확인 뒤 같은 경로로 NLP에 넘기는 프록시만 만들고(`Authorization: Bearer` 서비스 토큰 + `X-Portal-Context`), PostgreSQL의 `intent`·`qa`·`document`·`question_log` 등은 쓰지 않음. 응답은 NLP 그대로(snake_case). 연결 값(`AI_SERVER_URL`, 토큰, 타임아웃)과 사용자 문맥 확정은 프록시를 만들 때 NLP 담당에게 받음
