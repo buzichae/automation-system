@@ -9,6 +9,7 @@ React 포털 화면과 인증 백엔드가 로컬 NLP 서비스에 연결됩니�
 - [실행·환경변수·Google 설정](docs/PORTAL_SETUP.md)
 - [프론트엔드 화면](frontend/README.md)
 - [백엔드 API·인증](backend/README.md)
+- [Spring 백엔드 실행·환경변수·메모리](docs/SPRING_BACKEND.md)
 - [NLP 모듈·검색 검증](nlp/README.md)
 - [통합 의존성](docs/PORTAL_DEPENDENCIES.md)
 

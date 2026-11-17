@@ -237,8 +237,9 @@ src/main/resources/
 
 - 설정은 프로필 분리 없이 **환경변수**로 받습니다(`application.yaml`이 `.env`, `../.env`를 optional import).
 - 컨테이너 `TZ=Asia/Seoul`. `server.servlet.context-path=${BASE_PATH:/portal}`.
-- 환경변수 목록(초안): `DB_HOST` `DB_PORT` `DB_NAME` `DB_USER` `DB_PASSWORD`, `SERVER_PORT`(8080), `BASE_PATH`(/portal), `AUTH_MODE`(test), `TEST_LOGIN_PASSWORD`, `SESSION_TIMEOUT`(미사용 만료, 4h), `SESSION_MAX_AGE`(최대 유지, 12h), `SEED_PATH`, `HOLIDAY_API_KEY`, `ALERT_CHANNEL`(DISCORD), `ALERT_WEBHOOK_URL`, `ALERT_SCHEDULER_ENABLED`(true), `AI_SERVER_URL`, `FILE_STORAGE_PATH`(/data/files), `TZ`.
-- 새 환경변수를 추가하면 `.env.example`과 README 환경변수 표(이름·필수 여부·기본값·설명)를 함께 고칩니다.
+- 환경변수 목록·필수 여부·기본값·설명은 저장소 루트 **`docs/SPRING_BACKEND.md`** 표에 있습니다: `DB_*`, `SERVER_PORT`, `BASE_PATH`, `AUTH_MODE`, `TEST_LOGIN_PASSWORD`, `SESSION_TIMEOUT`, `SESSION_MAX_AGE`, `SESSION_COOKIE_SECURE`, `ALERT_CHANNEL`, `ALERT_WEBHOOK_URL`, `ALERT_SCHEDULER_ENABLED`, `HOLIDAY_API_KEY`, `HOLIDAY_SYNC_ENABLED`, `AI_SERVER_URL`, `NLP_SERVICE_TOKEN`, `NLP_TIMEOUT`, `SEED_PATH`, `TZ`, `JAVA_TOOL_OPTIONS`. (PDF 파일은 NLP 가 보관하므로 Spring 에 파일 저장 경로 변수는 없음)
+- 새 환경변수를 추가하면 `application.yaml`, 루트 `.env.example`, `docs/SPRING_BACKEND.md` 환경변수 표(이름·필수 여부·기본값·설명)를 함께 고칩니다. `backend/README.md`는 FastAPI 포털 문서라 Spring 내용을 넣지 않습니다.
+- 메모리: 운영 Mac 8GB 기준 Spring 컨테이너 상한 `1g` + `JAVA_TOOL_OPTIONS=-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError` + `restart: unless-stopped` 권장(측정 전 시작값, `docs/SPRING_BACKEND.md` 「메모리」). compose 적용은 인프라 담당과 맞춘다.
 - 저장소에는 `.env.example`만 커밋하고 `.env`는 커밋하지 않습니다.
 
 ## 테스트
@@ -324,10 +325,10 @@ docker compose up -d db  # PostgreSQL + pgvector만
 정리본에 없는 답이라 여기에 모은다. 명세서와 다르면 이 답이 이긴다 (기준 문서 1번).
 
 **Spring 백엔드에 해당**
-- **배포 값은 환경변수로**: 주소·허용 도메인·터널 토큰처럼 환경마다 다른 값은 환경변수로 받고 README 환경변수 표에 적는다. 실제 값과 도메인·경로는 운영 측이 운영 Mac에서 직접 넣는다
+- **배포 값은 환경변수로**: 주소·허용 도메인·터널 토큰처럼 환경마다 다른 값은 환경변수로 받고 `docs/SPRING_BACKEND.md` 환경변수 표에 적는다(반영됨). 실제 값과 도메인·경로는 운영 측이 운영 Mac에서 직접 넣는다
 - **시험용 로그인은 운영에서 끌 수 있게**: 해커톤 기간에는 `AUTH_MODE=test`만 쓰고 외부에 공개하지 않으므로 앞단 인증은 필요 없다. `AUTH_MODE`가 `test`가 아니면 시험용 로그인이 꺼진다(`TestAuthProvider`, 반영됨)
-- **메모리·디스크**: 운영 Mac은 M1 iMac 메모리 8GB(CI 러너와 별도 환경). 서비스별 메모리 상한과 디스크 경고 기준값을 설정값으로 두고 권장값을 배포 가이드에 적는다 → Spring은 JVM 메모리 설정값과 권장값 필요(미반영)
-- **공휴일**: 공공데이터포털 특일정보 API를 쓴다. 운영 Mac에서 외부 인터넷 호출 가능, 서비스 키는 최종적으로 운영 측이 발급 → `HOLIDAY_API_KEY` 환경변수로 받는다(API 연결 미반영)
+- **메모리·디스크**: 운영 Mac은 M1 iMac 메모리 8GB(CI 러너와 별도 환경). 서비스별 메모리 상한과 디스크 경고 기준값을 설정값으로 두고 권장값을 배포 가이드에 적는다 → Spring은 `docs/SPRING_BACKEND.md` 「메모리」에 컨테이너 상한·JVM 옵션 권장값(측정 전 시작값, compose 적용은 인프라 담당과)
+- **공휴일**: 공공데이터포털 특일정보 API를 쓴다. 운영 Mac에서 외부 인터넷 호출 가능, 서비스 키는 최종적으로 운영 측이 발급 → `HOLIDAY_API_KEY` 환경변수로 받는다(반영됨)
 - **Google 로그인**(운영 측이 붙임): 사이트 접속 → 로그인 → 구글 인증 → 사이트로 복귀. 처음 온 사람·승인 전인 사람도 로그인은 되고 「승인 대기」 화면만 보인다(다른 기능 불가). 사용자 정보는 이메일만 저장(구글 계정 고유값 저장 안 함) → 지금 구조와 같음(`AuthProvider` 교체, PENDING은 `/api/me`·로그아웃만)
 
 **11/16 답변** (임시안 표에서 빼고 여기로 옮김)
