@@ -10,6 +10,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -20,6 +21,7 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -43,10 +45,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * 기준: 2026-11-13(금), 임박 3영업일 → 11-13 ~ 11-18 임박, 11-19 ~ 11-20 7일 안
  * 할 일 1  과정 1 영역 1  11-11  기한 지남
  * 할 일 2  과정 1 영역 2  11-17  마감 임박
- * 할 일 3  과정 1 영역 1  11-20  7일 안 (안 보냄)
+ * 할 일 3  과정 1 영역 1  11-20  7일 안 → 담당자 목록에만 (운영 측 답변 11/17)
  * 할 일 4  과정 1 상시          (안 보냄)
  * 할 일 5  과정 1 영역 1  11-10  완료 (안 보냄)
- * 할 일 6  과정 2(조직 2) 영역 1  11-12  기한 지남 → 관리자만
+ * 할 일 6  과정 2(조직 2) 영역 1  11-12  기한 지남, 담당자 없음 → 관리자만
  * </pre>
  */
 @SpringBootTest
@@ -168,43 +170,80 @@ class AlertDigestTest {
     }
 
     @Test
-    @DisplayName("받는 사람마다 한 통: 관리자 전체, 리더 범위, 담당자 본인 할 일 (기한 지남·임박만)")
+    @DisplayName("받는 사람마다 한 통: 담당자 내 할 일(7일 안 포함), 리더 과정별 요약, 관리자 담당자별 건수 (운영 측 답변 11/17)")
     void sendsOneDigestPerRecipient() {
         Optional<AlertDigestService.Result> result = runner.runIfDue();
 
         assertThat(result).hasValueSatisfying(r -> {
             assertThat(r.recipients()).isEqualTo(4);
-            assertThat(r.tasks()).isEqualTo(7);
+            assertThat(r.tasks()).isEqualTo(8);
             assertThat(r.success()).isTrue();
         });
         assertThat(RECEIVED).hasSize(4);
 
-        String admin = messageFor("관리자 1");
-        assertThat(admin).startsWith("[업무관리 포털] 11월 13일(금) 할 일 알림 · 관리자 1")
-                .contains("기한 지남 2건 · 마감 임박 1건")
-                .contains("· 과정 1 / 할 일 1 (영역 1) — 마감 11월 11일(수)")
-                .contains("· 과정 2 / 할 일 1 (영역 1) — 마감 11월 12일(목)")
-                .contains("· 과정 1 / 할 일 2 (영역 2) — 마감 11월 17일(화) · 당긴 사유: 토요일")
-                .doesNotContain("할 일 3", "상시", "할 일 5");
-        assertThat(admin.indexOf("과정 1 / 할 일 1")).isLessThan(admin.indexOf("과정 2 / 할 일 1"));   // 마감일 순
-        assertThat(admin.indexOf("기한 지남\n")).isLessThan(admin.indexOf("마감 임박\n"));
+        // 관리자: 항목 없이 담당자별 건수. 비활성 담당자(담당자 3)는 빼고, 담당자 없는 과정 2 는 「담당자 없음」
+        assertThat(messageFor("관리자 1")).startsWith("[업무관리 포털] 11월 13일(금) 할 일 알림 · 관리자 1")
+                .contains("📊 전체 요약 — 기한 지남 2건 · 마감 임박 1건",
+                        "· 담당자 1 (user01@example.com) — 기한 지남 1건 · 마감 임박 0건",
+                        "· 담당자 2 (user02@example.com) — 기한 지남 0건 · 마감 임박 1건",
+                        "· 담당자 없음 — 기한 지남 1건 · 마감 임박 0건")
+                .doesNotContain("/ 할 일", "📋", "상시");
 
-        assertThat(messageFor("리더 1")).contains("기한 지남 1건 · 마감 임박 1건").doesNotContain("과정 2");
-        assertThat(messageFor("담당자 1")).contains("기한 지남 1건 · 마감 임박 0건", "과정 1 / 할 일 1")
-                .doesNotContain("마감 임박\n");
-        assertThat(messageFor("담당자 2")).contains("기한 지남 0건 · 마감 임박 1건", "과정 1 / 할 일 2");
+        // 리더: 과정별 건수 + 마감 가까운 순 항목 (조직 단위 1 만)
+        assertThat(messageFor("리더 1")).contains("📊 리더 요약 — 기한 지남 1건 · 마감 임박 1건",
+                        "· 과정 1 — 기한 지남 1건 · 마감 임박 1건",
+                        "· [기한 지남] 과정 1 / 할 일 1 (영역 1) — 마감 11월 11일(수)",
+                        "· [마감 임박] 과정 1 / 할 일 2 (영역 2) — 마감 11월 17일(화) · 당긴 사유: 토요일")
+                .doesNotContain("과정 2", "할 일 3");
+
+        // 담당자: 7일 안 마감도 목록에 (따로 알리지 않고 하루 1회 목록에만)
+        assertThat(messageFor("담당자 1")).contains("📋 내 할 일 — 기한 지남 1건 · 마감 임박 0건 · 7일 안 마감 1건",
+                        "🔴 기한 지남\n· 과정 1 / 할 일 1 (영역 1)", "🔵 7일 안 마감\n· 과정 1 / 할 일 3 (영역 1) — 마감 11월 20일(금)")
+                .doesNotContain("🟠", "📊");
+        assertThat(messageFor("담당자 2")).contains("기한 지남 0건 · 마감 임박 1건 · 7일 안 마감 0건", "과정 1 / 할 일 2");
         assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 3") || m.contains("대기 1"));   // 비활성·승인 대기
+        assertThat(RECEIVED).noneMatch(m -> m.contains("상시") || m.contains("할 일 5"));      // 상시·완료
 
-        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+        assertThat(alertCount("SUCCESS")).isEqualTo(8);
+        assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE stage = 'DUE_WEEK' AND recipient_id = 3")
+                .query(Long.class).single()).isEqualTo(1);
         assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE channel = 'DISCORD' AND alert_date = '2026-11-13' AND sent_at IS NOT NULL")
-                .query(Long.class).single()).isEqualTo(7);
+                .query(Long.class).single()).isEqualTo(8);
         assertThat(job()).containsEntry("last_status", "SUCCESS")
                 .containsEntry("last_run_date", java.sql.Date.valueOf(FRI))
-                .containsEntry("last_message", "받는 사람 4명 · 알림 7건");
+                .containsEntry("last_message", "받는 사람 4명 · 알림 8건");
     }
 
     @Test
-    @DisplayName("확인 필요(운영 측 답변 11/16): 관리자·확인 범위 리더만, 할 일마다 한 번, 다시 완료한 뒤 또 어긋나면 한 번 더")
+    @DisplayName("영역 리더는 확인할 수 있는 할 일만 알림 (같은 조직 다른 영역은 화면에서 보기만, 알림에서 뺌)")
+    void areaLeaderGetsReviewableTasksOnly() {
+        jdbc.sql("""
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('lead02@example.com', '리더 2', 'ACTIVE', 1);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES (7, 'LEADER', 'AREA', 2);
+                """).update();
+
+        runner.runIfDue();
+        assertThat(messageFor("리더 2")).contains("📊 리더 요약 — 기한 지남 0건 · 마감 임박 1건", "과정 1 / 할 일 2 (영역 2)")
+                .doesNotContain("할 일 1 (영역 1)", "과정 2");
+    }
+
+    @Test
+    @DisplayName("폐쇄된(전체 공개) 조직 과정: 리더 알림은 그 조직 단위·그 영역 리더만 (화면은 모든 리더)")
+    void closedOrgGoesToItsOwnLeadersOnly() {
+        jdbc.sql("""
+                UPDATE org_unit SET is_public = true WHERE id = 2;
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('lead03@example.com', '리더 3', 'ACTIVE', 1);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES (7, 'LEADER', 'AREA', 1);
+                """).update();
+
+        runner.runIfDue();
+        assertThat(messageFor("리더 1")).doesNotContain("과정 2");                       // 조직 단위 1 리더
+        assertThat(messageFor("리더 3")).contains("· 과정 2 — 기한 지남 1건", "과정 2 / 할 일 1 (영역 1)");   // 영역 1 리더
+        assertThat(messageFor("관리자 1")).contains("· 담당자 없음 — 기한 지남 1건");
+    }
+
+    @Test
+    @DisplayName("확인 필요(운영 측 답변 11/16): 관리자(건수)·확인 범위 리더(항목)만, 할 일마다 한 번, 다시 완료한 뒤 또 어긋나면 한 번 더")
     void needsAttentionGoesToReviewersOnce() {
         jdbc.sql("""
                 UPDATE task SET needs_attention = true, completed_at = '2026-11-10T01:00:00Z' WHERE id = 5;
@@ -213,11 +252,10 @@ class AlertDigestTest {
                 """).update();
 
         runner.runIfDue();
-        assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 1건 · 확인 필요 1건",
-                "🟡 확인 필요", "· 과정 1 / 할 일 5 (영역 1) — 마감 11월 10일(화)");
-        assertThat(messageFor("리더 1")).contains("확인 필요 1건", "과정 1 / 할 일 5");
-        assertThat(messageFor("리더 2")).contains("과정 1 / 할 일 2")   // 영역 2 리더: 같은 조직 영역 1 은 보기만
-                .doesNotContain("확인 필요", "할 일 5");
+        assertThat(messageFor("관리자 1")).contains("🟡 확인 필요 1건 (완료 기록이 바뀐 일정·템플릿과 맞지 않음) — 포털에서 확인하세요.")
+                .doesNotContain("할 일 5");
+        assertThat(messageFor("리더 1")).contains("🟡 확인 필요", "· 과정 1 / 할 일 5 (영역 1) — 마감 11월 10일(화)");
+        assertThat(messageFor("리더 2")).doesNotContain("확인 필요", "할 일 5");   // 영역 2 리더: 같은 조직 영역 1 은 보기만
         assertThat(messageFor("담당자 1")).doesNotContain("확인 필요", "할 일 5");   // 담당자는 받지 않음
         assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE stage = 'NEEDS_ATTENTION' AND result = 'SUCCESS'")
                 .query(Long.class).single()).isEqualTo(2);
@@ -225,15 +263,15 @@ class AlertDigestTest {
         RECEIVED.clear();
         clock.set(MON_0930);
         runner.runIfDue();
-        assertThat(messageFor("관리자 1")).doesNotContain("확인 필요", "할 일 5");   // 매일 다시 보내지 않음
+        assertThat(messageFor("관리자 1")).doesNotContain("확인 필요");   // 매일 다시 보내지 않음
 
         // 완료 취소 → 다시 완료 → 또 어긋남
         jdbc.sql("UPDATE task SET completed_at = '2026-11-16T00:10:00Z' WHERE id = 5").update();
         RECEIVED.clear();
         clock.set(MON_0930.plus(Duration.ofDays(1)));
         runner.runIfDue();
-        assertThat(messageFor("관리자 1")).contains("확인 필요 1건", "할 일 5");
-        assertThat(messageFor("리더 1")).contains("확인 필요 1건", "할 일 5");
+        assertThat(messageFor("관리자 1")).contains("확인 필요 1건");
+        assertThat(messageFor("리더 1")).contains("확인 필요", "할 일 5");
     }
 
     @Test
@@ -244,12 +282,12 @@ class AlertDigestTest {
 
         assertThat(runner.runIfDue()).isEmpty();
         assertThat(RECEIVED).hasSize(4);
-        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+        assertThat(alertCount("SUCCESS")).isEqualTo(8);
     }
 
     @Test
-    @DisplayName("다음 영업일: 기한 지남은 다시 보내고, 임박은 한 번만")
-    void overdueEveryBusinessDayDueSoonOnce() {
+    @DisplayName("다음 영업일: 기한 지남·마감 임박·7일 안 모두 다시 (운영 측 답변 11/17: 임박도 매일)")
+    void everyBusinessDay() {
         runner.runIfDue();
         RECEIVED.clear();
 
@@ -257,12 +295,13 @@ class AlertDigestTest {
         assertThat(runner.runIfDue()).isEmpty();
 
         clock.set(MON_0930);
-        assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.recipients()).isEqualTo(3));
-        assertThat(RECEIVED).hasSize(3);
+        assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.recipients()).isEqualTo(4));
         assertThat(messageFor("관리자 1")).startsWith("[업무관리 포털] 11월 16일(월)")
-                .contains("기한 지남 2건 · 마감 임박 0건").doesNotContain("할 일 2");
-        assertThat(messageFor("담당자 1")).contains("기한 지남 1건");
-        assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 2"));   // 임박 1건은 금요일에 보냄
+                .contains("기한 지남 2건 · 마감 임박 1건");
+        assertThat(messageFor("담당자 1")).contains("기한 지남 1건 · 마감 임박 0건 · 7일 안 마감 1건");
+        assertThat(messageFor("담당자 2")).contains("마감 임박 1건", "과정 1 / 할 일 2");
+        assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE stage = 'DUE_SOON' AND task_id = 2 AND result = 'SUCCESS'")
+                .query(Long.class).single()).isEqualTo(6);   // 관리자·리더·담당자 2 × 금·월
     }
 
     @Test
@@ -300,11 +339,11 @@ class AlertDigestTest {
             assertThat(r.failed()).isEqualTo(4);
             assertThat(r.success()).isFalse();
         });
-        assertThat(alertCount("FAIL")).isEqualTo(7);
+        assertThat(alertCount("FAIL")).isEqualTo(8);
         assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE error_message IS NOT NULL AND sent_at IS NULL")
-                .query(Long.class).single()).isEqualTo(7);
+                .query(Long.class).single()).isEqualTo(8);
         assertThat(job()).containsEntry("last_status", "FAIL");
-        assertThat((String) job().get("last_message")).startsWith("받는 사람 4명 · 알림 7건 · 실패 4명").doesNotContain("127.0.0.1");
+        assertThat((String) job().get("last_message")).startsWith("받는 사람 4명 · 알림 8건 · 실패 4명").doesNotContain("127.0.0.1");
 
         RESPONSE_STATUS.set(204);
         clock.advance(Duration.ofMinutes(5));
@@ -313,7 +352,7 @@ class AlertDigestTest {
         clock.advance(Duration.ofMinutes(6));
         assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.success()).isTrue());
         assertThat(RECEIVED).hasSize(4);
-        assertThat(alertCount("SUCCESS")).isEqualTo(7);
+        assertThat(alertCount("SUCCESS")).isEqualTo(8);
         assertThat(alertCount("FAIL")).isZero();
 
         clock.advance(Duration.ofMinutes(30));
@@ -326,42 +365,63 @@ class AlertDigestTest {
     void retrySkipsAlreadySent() {
         jdbc.sql("""
                 INSERT INTO alert (task_id, stage, recipient_id, alert_date, channel, result, sent_at) VALUES
-                    (1, 'OVERDUE', 3, '2026-11-13', 'DISCORD', 'SUCCESS', now())""").update();
+                    (1, 'OVERDUE', 3, '2026-11-13', 'DISCORD', 'SUCCESS', now()),
+                    (3, 'DUE_WEEK', 3, '2026-11-13', 'DISCORD', 'SUCCESS', now())""").update();
 
         assertThat(runner.runIfDue()).hasValueSatisfying(r -> assertThat(r.recipients()).isEqualTo(3));
-        assertThat(RECEIVED).noneMatch(m -> m.contains("담당자 1"));
+        assertThat(RECEIVED).noneMatch(m -> m.contains("· 담당자 1\n"));
+        assertThat(RECEIVED).noneMatch(m -> m.lines().findFirst().orElse("").endsWith("· 담당자 1"));
     }
 
-    @Test
-    @DisplayName("마감 임박: 보낸 뒤 마감일이 바뀌거나 완료된 적이 있으면(alert_reset_at) 다시 임박일 때 한 번 더")
-    void dueSoonResentAfterReset() {
-        runner.runIfDue();                                          // 금: 할 일 2 임박 보냄
-        RECEIVED.clear();
+    @Nested
+    @TestPropertySource(properties = "alert.due-soon-daily=false")
+    @DisplayName("마감 임박 한 번만 모드 (ALERT_DUE_SOON_DAILY=false)")
+    class DueSoonOnce {
 
-        // 월요일 전에 마감일이 바뀜(밀렸다 다시 당겨짐) → 임박 알림 다시
-        jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-14T03:00:00Z' WHERE id = 2").update();
-        clock.set(MON_0930);
-        runner.runIfDue();
-        assertThat(messageFor("담당자 2")).contains("마감 임박 1건", "과정 1 / 할 일 2");
-        assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 1건");
-        RECEIVED.clear();
+        @Test
+        @DisplayName("다음 영업일: 기한 지남은 다시, 임박은 한 번만")
+        void dueSoonOnlyOnce() {
+            runner.runIfDue();
+            RECEIVED.clear();
 
-        // 그 뒤로는 바뀐 게 없으면 다시 한 번만
-        clock.set(Instant.parse("2026-11-17T00:30:00Z"));          // 화
-        runner.runIfDue();
-        assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2"));
-    }
+            clock.set(MON_0930);
+            runner.runIfDue();
+            assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 0건");
+            assertThat(RECEIVED).noneMatch(m -> m.lines().findFirst().orElse("").endsWith("· 담당자 2"));   // 임박 1건은 금요일에 보냄
+        }
 
-    @Test
-    @DisplayName("마감 임박: 기준 시각이 마지막 발송보다 앞이면 다시 안 보냄")
-    void dueSoonNotResentWhenResetIsOlder() {
-        jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-12T03:00:00Z' WHERE id = 2").update();
-        runner.runIfDue();
-        RECEIVED.clear();
+        @Test
+        @DisplayName("보낸 뒤 마감일이 바뀌거나 완료된 적이 있으면(alert_reset_at) 다시 임박일 때 한 번 더")
+        void dueSoonResentAfterReset() {
+            runner.runIfDue();                                          // 금: 할 일 2 임박 보냄
+            RECEIVED.clear();
 
-        clock.set(MON_0930);
-        runner.runIfDue();
-        assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2"));
+            // 월요일 전에 마감일이 바뀜(밀렸다 다시 당겨짐) → 임박 알림 다시
+            jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-14T03:00:00Z' WHERE id = 2").update();
+            clock.set(MON_0930);
+            runner.runIfDue();
+            assertThat(messageFor("담당자 2")).contains("마감 임박 1건", "과정 1 / 할 일 2");
+            assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 1건");
+            RECEIVED.clear();
+
+            // 그 뒤로는 바뀐 게 없으면 다시 한 번만
+            clock.set(Instant.parse("2026-11-17T00:30:00Z"));          // 화 (할 일 3 은 이날 처음 임박이라 보냄)
+            runner.runIfDue();
+            assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2"));
+            assertThat(RECEIVED).noneMatch(m -> m.lines().findFirst().orElse("").endsWith("· 담당자 2"));
+        }
+
+        @Test
+        @DisplayName("기준 시각이 마지막 발송보다 앞이면 다시 안 보냄")
+        void dueSoonNotResentWhenResetIsOlder() {
+            jdbc.sql("UPDATE task SET alert_reset_at = '2026-11-12T03:00:00Z' WHERE id = 2").update();
+            runner.runIfDue();
+            RECEIVED.clear();
+
+            clock.set(MON_0930);
+            runner.runIfDue();
+            assertThat(RECEIVED).noneMatch(m -> m.contains("할 일 2") || m.contains("마감 임박 1건"));
+        }
     }
 
     @Test

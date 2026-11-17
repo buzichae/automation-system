@@ -54,6 +54,7 @@ Docker 로 프론트·Spring·DB 를 함께 띄우는 방법은 [infra/README.md
 | `ALERT_CHANNEL` | 선택 | `DISCORD` | 메신저 채널. `DISCORD`(해커톤) · `SLACK`(운영) |
 | `ALERT_WEBHOOK_URL` | 선택 | 없음 | 채널 웹훅 주소 (비밀값). 비어 있으면 알림을 보내지 않음 |
 | `ALERT_SCHEDULER_ENABLED` | 선택 | `true` | 하루 1회 알림 스케줄러. 같은 웹훅을 쓰는 서버가 여럿이면(팀원 로컬 등) **한 곳만** `true` |
+| `ALERT_DUE_SOON_DAILY` | 선택 | `true` | 마감 임박 알림을 매 영업일 보냄(운영 측 답변 11/17). `false`면 할 일마다 한 번만 |
 | `HOLIDAY_API_KEY` | 선택 | 없음 | 공공데이터포털 특일 정보 API 서비스 키 (비밀값, 운영 키는 운영 측 발급). 비어 있으면 공휴일 자동 갱신 안 함, 수동 갱신은 502 |
 | `HOLIDAY_SYNC_ENABLED` | 선택 | `true` | 공휴일 자동 갱신 (하루 1번, 실패하면 1시간 뒤 다시). 키가 없으면 켜져 있어도 돌지 않음 |
 
