@@ -54,6 +54,7 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
+  "name": "담당자 이름",
   "orgUnit": "조직 단위 2",
   "areas": ["영역 1"],
   "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
@@ -68,6 +69,7 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
+  "name": "담당자 이름",
   "orgUnit": "조직 단위 1",
   "roles": [{ "role": "ADMIN", "scopeType": "ALL", "scopeValue": null }]
 }
@@ -81,6 +83,7 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
+  "name": "담당자 이름",
   "orgUnit": "조직 단위 1",
   "areas": ["영역 1"],
   "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
@@ -95,6 +98,7 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
+  "name": "담당자 이름",
   "orgUnit": "조직 단위 1",
   "roles": [{ "role": "ASSIGNEE" }]
 }
@@ -148,6 +152,7 @@ Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
+  "name": "담당자 이름",
   "orgUnit": "조직 단위 2",
   "roles": [{ "role": "LEADER", "scopeType": "ORG_UNIT", "scopeValue": "조직 단위 2" }]
 }

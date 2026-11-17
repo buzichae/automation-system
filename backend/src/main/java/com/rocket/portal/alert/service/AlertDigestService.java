@@ -6,7 +6,6 @@ import com.rocket.portal.security.CurrentUser;
 import com.rocket.portal.security.CurrentUserLoader;
 import com.rocket.portal.task.service.AlertTaskReader;
 import com.rocket.portal.task.service.AlertTaskReader.AlertTask;
-import com.rocket.portal.task.entity.TaskDisplayStatus;
 import com.rocket.portal.task.service.TaskStatusCalculator;
 import com.rocket.portal.task.service.TaskStatusService;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +27,9 @@ import java.util.Set;
  * 기한 지남   매 영업일 (그날 이미 보냈으면 다시 안 보냄)
  * 마감 임박   할 일마다 한 번 (그 사람에게 보낸 적이 있으면 다시 안 보냄).
  *            단 마감일이 바뀌었거나 완료된 적이 있으면(task.alert_reset_at) 그 전 알림은 안 친다 → 다시 임박이 되면 한 번 더
+ * 확인 필요   할 일마다 한 번 (운영 측 답변 11/16: 확인 필요 항목도 메신저로). 받는 사람은 관리자·확인 범위 리더.
+ *            해결하려면 완료를 취소하고 다시 완료하므로, 마지막 완료(task.completed_at) 뒤에 보낸 것만 친다
+ *            → 다시 완료한 뒤 또 어긋나면 한 번 더. 매일 다시 보내지 않는 것은 해결 표시 API 가 없어 끝없이 가지 않게
  * 7일 안·상시 업무·완료는 보내지 않음
  * </pre>
  * 보낼 줄을 alert 표에 PENDING 으로 먼저 넣고, 보낸 뒤 SUCCESS · FAIL 로 바꾼다.
@@ -103,7 +105,7 @@ public class AlertDigestService {
         return new Result(sentTo, failed, lines, firstError);
     }
 
-    /** 오늘 이미 보낸 기한 지남, 전에 보낸 임박(마감일 변경·완료 뒤에 보낸 것만)은 뺀다 */
+    /** 오늘 이미 보낸 기한 지남, 전에 보낸 임박(마감일 변경·완료 뒤에 보낸 것만)·확인 필요(마지막 완료 뒤에 보낸 것만)는 뺀다 */
     private List<AlertTask> unsent(long recipientId, LocalDate today, String channel, List<AlertTask> tasks) {
         if (tasks.isEmpty()) {
             return tasks;
@@ -118,10 +120,17 @@ public class AlertDigestService {
                          WHERE a.recipient_id = :r AND a.stage = 'DUE_SOON' AND a.channel = :ch AND a.result = 'SUCCESS'
                            AND (t.alert_reset_at IS NULL OR a.sent_at > t.alert_reset_at)""")
                 .param("r", recipientId).param("ch", channel).query(Long.class).list());
+        Set<Long> attentionSent = new HashSet<>(jdbc.sql("""
+                        SELECT a.task_id FROM alert a JOIN task t ON t.id = a.task_id
+                         WHERE a.recipient_id = :r AND a.stage = 'NEEDS_ATTENTION' AND a.channel = :ch AND a.result = 'SUCCESS'
+                           AND (t.completed_at IS NULL OR a.sent_at > t.completed_at)""")
+                .param("r", recipientId).param("ch", channel).query(Long.class).list());
         return tasks.stream()
-                .filter(t -> t.stage() == TaskDisplayStatus.OVERDUE
-                        ? !overdueSentToday.contains(t.taskId())
-                        : !dueSoonSent.contains(t.taskId()))
+                .filter(t -> !(switch (t.stage()) {
+                    case OVERDUE -> overdueSentToday;
+                    case DUE_SOON -> dueSoonSent;
+                    case NEEDS_ATTENTION -> attentionSent;
+                }).contains(t.taskId()))
                 .toList();
     }
 

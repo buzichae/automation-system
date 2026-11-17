@@ -80,12 +80,13 @@ public class AppUser {
     }
 
     /**
-     * 가입 승인: 승인 대기 → 활성, 소속 조직 단위·영역을 정한다 (질의응답 9·12번).
-     * 상태 확인(승인 대기인지)은 서비스에서 먼저 한다.
+     * 가입 승인: 승인 대기 → 활성, 이름·소속 조직 단위·영역을 정한다 (질의응답 9·12번).
+     * 이름은 승인하면서 입력한다 (운영 측 답변 11/16). 상태 확인(승인 대기인지)은 서비스에서 먼저 한다.
      *
      * @param areaIds 소속 영역. 한 사람당 0개 또는 1개 (운영 측 답변)
      */
-    public void approve(Long orgUnitId, Set<Long> areaIds, OffsetDateTime at) {
+    public void approve(String name, Long orgUnitId, Set<Long> areaIds, OffsetDateTime at) {
+        this.name = truncate(Objects.requireNonNull(name, "이름이 없습니다"));
         this.status = UserStatus.ACTIVE;
         this.orgUnitId = Objects.requireNonNull(orgUnitId, "소속 조직 단위가 없습니다");
         this.areaIds.clear();

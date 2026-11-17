@@ -144,7 +144,8 @@ public class AdminUserService {
         }
 
         OffsetDateTime now = OffsetDateTime.now(clock);
-        user.approve(orgUnitId, areaIds, now);
+        String before = user.getName();
+        user.approve(request.name(), orgUnitId, areaIds, now);
         for (RoleGrant g : grants) {
             roles.save(UserRole.create(user.getId(), g.role(), g.scopeType(), g.scopeValue(), approver.id()));
         }
@@ -159,9 +160,10 @@ public class AdminUserService {
                 .update();
 
         Map<String, Object> changes = new LinkedHashMap<>();
-        changes.put("before", Map.of("status", "PENDING"));
+        changes.put("before", Map.of("status", "PENDING", "name", before));
         changes.put("after", Map.of(
                 "status", user.getStatus().name(),
+                "name", user.getName(),
                 "orgUnitId", orgUnitId,
                 "areaIds", List.copyOf(areaIds),
                 "roles", grants.stream().map(AdminUserService::auditRole).toList()));

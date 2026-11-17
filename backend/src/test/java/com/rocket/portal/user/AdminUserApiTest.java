@@ -116,7 +116,7 @@ class AdminUserApiTest {
     }
 
     private static String approveBody(String orgUnit, String areasJson, String rolesJson) {
-        return "{\"orgUnit\":\"" + orgUnit + "\",\"areas\":" + areasJson + ",\"roles\":" + rolesJson + "}";
+        return "{\"name\":\"승인된 사람\",\"orgUnit\":\"" + orgUnit + "\",\"areas\":" + areasJson + ",\"roles\":" + rolesJson + "}";
     }
 
     private static final String ASSIGNEE_ROLE = "[{\"role\":\"ASSIGNEE\",\"scopeType\":null,\"scopeValue\":null}]";
@@ -138,6 +138,7 @@ class AdminUserApiTest {
             approve("admin01@example.com", WAIT_1, approveBody("조직 단위 2", "[\"영역 1\"]", ASSIGNEE_ROLE))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.user.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.user.name").value("승인된 사람"))
                     .andExpect(jsonPath("$.user.orgUnit").value("조직 단위 2"))
                     .andExpect(jsonPath("$.user.areas[0]").value("영역 1"))
                     .andExpect(jsonPath("$.user.roles[0].role").value("ASSIGNEE"))
@@ -148,6 +149,29 @@ class AdminUserApiTest {
             assertThat(jdbc.sql("SELECT granted_by FROM user_role WHERE user_id = :id")
                     .param("id", WAIT_1).query(Long.class).single()).isEqualTo(ADMIN);
             assertThat(auditCount("USER_APPROVE", WAIT_1)).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("이름은 승인할 때 입력 (운영 측 답변 11/16): 앞뒤 공백 제거·감사 로그에 이전·이후, 없거나 50자 넘으면 400")
+        void approveWithName() throws Exception {
+            String body = approveBody("조직 단위 2", "[]", ASSIGNEE_ROLE);
+            approve("admin01@example.com", WAIT_1, body.replace("\"name\":\"승인된 사람\",", ""))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.fields[0].field").value("name"));
+            approve("admin01@example.com", WAIT_1, body.replace("승인된 사람", "  "))
+                    .andExpect(status().isBadRequest());
+            approve("admin01@example.com", WAIT_1, body.replace("승인된 사람", "가".repeat(51)))
+                    .andExpect(status().isBadRequest());
+            String before = jdbc.sql("SELECT name FROM app_user WHERE id = :id").param("id", WAIT_1)
+                    .query(String.class).single();
+            assertThat(auditCount("USER_APPROVE", WAIT_1)).isZero();
+
+            approve("admin01@example.com", WAIT_1, body.replace("승인된 사람", "  담당자 새이름 "))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.user.name").value("담당자 새이름"));
+            String changes = jdbc.sql("SELECT changes::text FROM audit_log WHERE action = 'USER_APPROVE' AND target_id = :id")
+                    .param("id", WAIT_1).query(String.class).single();
+            assertThat(changes).contains("\"name\": \"" + before + "\"", "\"name\": \"담당자 새이름\"");
         }
 
         @Test

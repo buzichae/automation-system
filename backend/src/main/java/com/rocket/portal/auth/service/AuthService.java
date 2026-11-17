@@ -60,7 +60,8 @@ public class AuthService {
 
     /**
      * 승인 대기 계정 만들기.
-     * TODO(확인 필요): 시험용 로그인은 이름을 알 수 없어 이메일 @ 앞부분을 임시 이름으로 쓴다. 승인 화면에서 고칠 수 있게 할지 확인
+     * 로그인으로는 이름을 알 수 없어(Google 로그인도 이메일만 저장) 이메일 @ 앞부분을 임시 이름으로 두고,
+     * 승인할 때 리더·관리자가 이름을 입력한다 (운영 측 답변 11/16)
      */
     private AppUser createPending(AuthProvider.VerifiedIdentity identity) {
         String name = identity.displayName() != null && !identity.displayName().isBlank()

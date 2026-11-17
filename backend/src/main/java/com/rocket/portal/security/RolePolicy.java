@@ -37,7 +37,7 @@ public final class RolePolicy {
      * 조직 단위 리더 자기 조직 단위 과정의 모든 영역
      * 영역 리더      모든 조직 과정의 자기 영역만 (16번 범위 표에서 「확인」까지 되는 범위)
      * </pre>
-     * TODO(추후 논의): 「자기 범위 과정」을 16번 확인 범위로 해석. 폐쇄된(전체 공개) 조직 과정은 관리자만 바꾼다
+     * 「자기 범위 과정」은 16번 확인 범위. 폐쇄된(전체 공개) 조직 과정은 관리자만 바꾼다 (운영 측 답변 11/16: 그대로)
      *
      * @param areaIds 이번 요청에서 바꾸려는 영역들
      */
@@ -169,7 +169,7 @@ public final class RolePolicy {
     /**
      * 승인·역할 부여를 할 수 있는 사람: 관리자, 조직 단위 리더.
      * 질의응답 12번의 「상위 역할이나 관리자가 처리」는 관리자를 뜻한다 (리더 위는 관리자).
-     * TODO(추후 논의): 영역 리더의 가입 승인·역할 부여 — 임시안대로 불가.
+     * 영역 리더는 가입 승인·역할 부여 불가 (운영 측 답변 11/16: 그대로).
      */
     private static void requireApproverRole(CurrentUser user) {
         if (!user.isAdmin() && user.leaderOrgUnitIds().isEmpty()) {

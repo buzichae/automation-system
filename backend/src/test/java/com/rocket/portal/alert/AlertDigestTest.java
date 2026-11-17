@@ -204,6 +204,39 @@ class AlertDigestTest {
     }
 
     @Test
+    @DisplayName("확인 필요(운영 측 답변 11/16): 관리자·확인 범위 리더만, 할 일마다 한 번, 다시 완료한 뒤 또 어긋나면 한 번 더")
+    void needsAttentionGoesToReviewersOnce() {
+        jdbc.sql("""
+                UPDATE task SET needs_attention = true, completed_at = '2026-11-10T01:00:00Z' WHERE id = 5;
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('lead02@example.com', '리더 2', 'ACTIVE', 1);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES (7, 'LEADER', 'AREA', 2);
+                """).update();
+
+        runner.runIfDue();
+        assertThat(messageFor("관리자 1")).contains("기한 지남 2건 · 마감 임박 1건 · 확인 필요 1건",
+                "🟡 확인 필요", "· 과정 1 / 할 일 5 (영역 1) — 마감 11월 10일(화)");
+        assertThat(messageFor("리더 1")).contains("확인 필요 1건", "과정 1 / 할 일 5");
+        assertThat(messageFor("리더 2")).contains("과정 1 / 할 일 2")   // 영역 2 리더: 같은 조직 영역 1 은 보기만
+                .doesNotContain("확인 필요", "할 일 5");
+        assertThat(messageFor("담당자 1")).doesNotContain("확인 필요", "할 일 5");   // 담당자는 받지 않음
+        assertThat(jdbc.sql("SELECT count(*) FROM alert WHERE stage = 'NEEDS_ATTENTION' AND result = 'SUCCESS'")
+                .query(Long.class).single()).isEqualTo(2);
+
+        RECEIVED.clear();
+        clock.set(MON_0930);
+        runner.runIfDue();
+        assertThat(messageFor("관리자 1")).doesNotContain("확인 필요", "할 일 5");   // 매일 다시 보내지 않음
+
+        // 완료 취소 → 다시 완료 → 또 어긋남
+        jdbc.sql("UPDATE task SET completed_at = '2026-11-16T00:10:00Z' WHERE id = 5").update();
+        RECEIVED.clear();
+        clock.set(MON_0930.plus(Duration.ofDays(1)));
+        runner.runIfDue();
+        assertThat(messageFor("관리자 1")).contains("확인 필요 1건", "할 일 5");
+        assertThat(messageFor("리더 1")).contains("확인 필요 1건", "할 일 5");
+    }
+
+    @Test
     @DisplayName("같은 날 다시 돌려도 보내지 않음 (같은 알림 두 번 금지)")
     void runsOncePerDay() {
         runner.runIfDue();
