@@ -25,7 +25,8 @@ function addLog(taskId: number, action: TaskLogAction, memo: string | null) {
     actor: { email: me?.email ?? '', name: me?.name ?? null },
     actorRole: 'ASSIGNEE',
     onBehalfOf: null,
-    at: new Date().toISOString().slice(0, 19),
+    // 서버처럼 KST 시각 문자열로 만든다 (toISOString은 UTC라 9시간 당긴다)
+    at: `${new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 19)}+09:00`,
     memo,
   };
   logs.set(taskId, [...(logs.get(taskId) ?? []), log]);
