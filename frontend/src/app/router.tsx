@@ -5,6 +5,7 @@ import { AdminCoursesPage } from '@/features/admin/courses';
 import { AdminDocumentsPage } from '@/features/admin/documents';
 import { AdminImportPage } from '@/features/admin/imports';
 import { AdminMasterPage } from '@/features/admin/master';
+import { AdminSystemPage } from '@/features/admin/system';
 import { AdminTemplatesPage } from '@/features/admin/templates';
 import { AdminUsersPage } from '@/features/admin/users';
 import { LoginPage, PendingPage } from '@/features/auth';
@@ -47,7 +48,7 @@ export const router = createBrowserRouter(
             { path: paths.adminDocs, element: <AdminDocumentsPage /> },
             { path: paths.adminAsk, element: <AdminAskPage /> },
             { path: paths.adminMaster, element: <AdminMasterPage /> },
-            { path: paths.adminSystem, element: <ComingSoonPage title="시스템 설정, 알림" /> },
+            { path: paths.adminSystem, element: <AdminSystemPage /> },
             { path: paths.adminUsers, element: <AdminUsersPage /> },
           ],
         },

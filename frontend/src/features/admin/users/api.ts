@@ -12,7 +12,12 @@ export type UsersQuery = {
   size?: number;
 };
 
+/** 이름 길이 상한 (서버 검증과 같음) */
+export const USER_NAME_MAX = 50;
+
 export type ApproveInput = {
+  /** 승인하면서 입력하는 이름(필수, 50자 이하). Google 로그인은 이메일만 저장하므로 승인할 때 넣는다(운영 측 11/16 답변) */
+  name: string;
   roles: RoleAssignment[];
   orgUnit: string;
   /** 소속 영역 이름. 서버가 한 사람당 하나까지만 허용 */

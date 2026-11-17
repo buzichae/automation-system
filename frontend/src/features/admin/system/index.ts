@@ -1,3 +1,4 @@
+export { AdminSystemPage } from './pages/AdminSystemPage';
 export {
   useAuditLogs,
   useExportSettings,

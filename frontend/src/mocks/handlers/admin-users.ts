@@ -57,7 +57,8 @@ export const adminUserHandlers = [
     const target = findPending(String(params.id));
     if (target instanceof Response) return target;
 
-    const body = (await request.json()) as { roles?: RoleAssignment[]; orgUnit?: string; areas?: string[] };
+    const body = (await request.json()) as { name?: string; roles?: RoleAssignment[]; orgUnit?: string; areas?: string[] };
+    if (!body.name?.trim()) return fail(400, 'VALIDATION_FAILED', '이름을 입력해 주세요.');
     if (!body.roles?.length || !body.orgUnit || !orgUnits.some((o) => o.name === body.orgUnit)) {
       return fail(400, 'VALIDATION_FAILED', '입력값 유효성 검증 실패');
     }
@@ -72,6 +73,7 @@ export const adminUserHandlers = [
     }
 
     target.status = 'ACTIVE';
+    target.name = body.name.trim();
     target.orgUnit = body.orgUnit;
     target.areas = body.areas ?? [];
     target.roles = body.roles;
