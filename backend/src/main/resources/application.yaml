@@ -55,6 +55,8 @@ alert:
   scheduler:
     # 하루 1회 알림 스케줄러 (영업일, 설정 alert_send_time 이후 1회). 같은 채널을 쓰는 서버가 여럿이면 하나만 켤 것
     enabled: ${ALERT_SCHEDULER_ENABLED:true}
+  # 마감 임박을 매 영업일 보낼지(true, 운영 측 답변 11/17) · 할 일마다 한 번만 보낼지(false)
+  due-soon-daily: ${ALERT_DUE_SOON_DAILY:true}
 
 holiday:
   # 공공데이터포털 특일 정보 API 키 (.env 에만, 운영 키는 운영 측 발급). 비어 있으면 자동 갱신 안 함, 수동 갱신은 502

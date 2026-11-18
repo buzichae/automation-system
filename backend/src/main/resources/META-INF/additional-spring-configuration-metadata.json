@@ -23,6 +23,12 @@
       "defaultValue": true
     },
     {
+      "name": "alert.due-soon-daily",
+      "type": "java.lang.Boolean",
+      "description": "마감 임박 알림을 매 영업일 보냄(true, 운영 측 답변 11/17). false 면 할 일마다 한 번만. 환경변수 ALERT_DUE_SOON_DAILY.",
+      "defaultValue": true
+    },
+    {
       "name": "holiday.api-url",
       "type": "java.lang.String",
       "description": "특일 정보 API 주소 (getRestDeInfo). 테스트에서 가짜 서버로 바꿀 때만 씀.",
