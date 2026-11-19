@@ -31,6 +31,8 @@ import uuid
 
 from .privacy import detect_privacy, safe_question
 from .retrieval_policy import CLARIFICATION_DEFAULTS
+from .business_context import (BusinessContextConflict, InvalidBusinessContext,
+                               display_businesses)
 
 E5_REVISION = "614241f622f53c4eeff9890bdc4f31cfecc418b3"
 MAX_JSON = 64 * 1024
@@ -198,14 +200,21 @@ class Application:
             if not isinstance(data, dict):
                 raise APIError()
             user = {"id": _text(data.get("id"), limit=200), "name": _text(data.get("name", data.get("id"))),
-                    "role": data.get("role"), "businesses": _list(data.get("businesses"))}
-            if user["role"] not in ROLES or any(len(business) > 100 or ";" in business
-                                                  for business in user["businesses"]):
+                    "role": data.get("role")}
+            if user["role"] not in ROLES:
                 raise APIError()
             for key in ("allowed_doc_ids", "allowed_intent_keys"):
                 if key in data:
                     user[key] = _list(data[key], limit=2048)
+            labels = self.store.resolve_businesses(data.get("businesses"), _known_businesses(self.engine.data))
+            user["businesses"] = list(labels)
+            user["_business_labels"] = labels
+            handler._business_labels = labels
             return user
+        except BusinessContextConflict:
+            raise APIError(409, "business_context_conflict", "사업 정보 연결을 확인해 주세요.") from None
+        except InvalidBusinessContext:
+            raise APIError(401, "invalid_context", "인증 정보를 확인해 주세요.") from None
         except (ValueError, TypeError, UnicodeError, binascii.Error, APIError, RecursionError):
             raise APIError(401, "invalid_context", "인증 정보를 확인해 주세요.") from None
 
@@ -247,9 +256,19 @@ class Application:
         value = _text(value, limit=100)
         if ";" in value:
             raise APIError()
-        if value not in user["businesses"]:
+        labels = user.get("_business_labels", {business: business for business in user["businesses"]})
+        scopes = [scope for scope in user["businesses"] if labels.get(scope) == value]
+        if len(scopes) != 1:
             raise APIError(403, "forbidden", "접근할 수 없는 사업입니다.")
-        return value
+        return scopes[0]
+
+    def change_payload(self, user, kind, payload):
+        payload = deepcopy(payload)
+        if kind != "settings" and "business" in payload:
+            value = _text(payload["business"], limit=1000, empty=True)
+            payload["business"] = ";".join(self.business(user, part.strip())
+                                           for part in value.split(";") if part.strip())
+        return payload
 
     @staticmethod
     def engine_scope(user):
@@ -550,6 +569,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def respond(self, status, value, extra=None):
+        value = display_businesses(value, getattr(self, "_business_labels", {}))
         data = json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":")).encode("utf-8")
         self._headers(status, "application/json; charset=utf-8", len(data), extra)
         if self.command != "HEAD":
@@ -599,6 +619,7 @@ class Handler(BaseHTTPRequestHandler):
         self._dispatch()
 
     def _dispatch(self):
+        self._business_labels = {}
         try:
             self.connection.settimeout(15)
             self._security()
@@ -794,7 +815,7 @@ class Handler(BaseHTTPRequestHandler):
             kinds = {"/api/admin/intents": "intent", "/api/admin/examples": "example", "/api/admin/qa": "qa"}
             kind = kinds.get(route) if self.command == "POST" else "settings" if route == "/api/admin/settings" and self.command == "PATCH" else None
             if kind:
-                return self.respond(202, {"job_id": self.app.submit(user, kind, body)})
+                return self.respond(202, {"job_id": self.app.submit(user, kind, self.app.change_payload(user, kind, body))})
         raise APIError(404, "not_found", "찾을 수 없습니다.")
 
     def upload(self, user):
@@ -833,6 +854,7 @@ class Handler(BaseHTTPRequestHandler):
             business = _text(fields.get("business"), empty=True)
             payload = {"id": "doc-" + uuid.uuid4().hex, "title": title, "business": business,
                        "file": uuid.uuid4().hex + ".pdf", "active": True}
+            payload = self.app.change_payload(user, "document", payload)
             self.app.authorize_change(user, "document", payload)
             # Store upload directory is defined by the contract, never by a client
             # filename or an arbitrary document path supplied in request JSON.

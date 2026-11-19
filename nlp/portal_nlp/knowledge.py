@@ -15,6 +15,7 @@ import uuid
 from .dataset import read_csv
 from .privacy import detect_privacy
 from .retrieval_policy import CLARIFICATION_DEFAULTS
+from .business_context import resolve_business_context
 
 
 class KnowledgeError(ValueError):
@@ -158,6 +159,9 @@ class KnowledgeStore:
                     id INTEGER PRIMARY KEY AUTOINCREMENT, actor TEXT NOT NULL,
                     operation TEXT NOT NULL, revision INTEGER, question_id INTEGER, created_at TEXT NOT NULL);
                 CREATE INDEX IF NOT EXISTS questions_inbox ON questions(resolved,business);
+                CREATE TABLE IF NOT EXISTS portal_businesses (
+                    id INTEGER PRIMARY KEY, scope_key TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL, aliases TEXT NOT NULL);
             """)
             conn.execute("BEGIN IMMEDIATE")
             if conn.execute("SELECT 1 FROM knowledge WHERE id=1").fetchone() is None:
@@ -263,6 +267,21 @@ class KnowledgeStore:
     def snapshot(self) -> dict:
         with self._connection() as conn:
             return json.loads(conn.execute("SELECT snapshot FROM knowledge WHERE id=1").fetchone()["snapshot"])
+
+    def resolve_businesses(self, values, known_businesses=()):
+        """Bind trusted IDs atomically, without rewriting snapshots or logs."""
+        with self._connection() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            previous = {str(row["id"]): {"scope_key": row["scope_key"], "name": row["name"],
+                                        "aliases": json.loads(row["aliases"])}
+                        for row in conn.execute("SELECT * FROM portal_businesses")}
+            labels, registry = resolve_business_context(values, previous, known_businesses)
+            for ident, row in registry.items():
+                if row != previous.get(ident):
+                    conn.execute("""INSERT INTO portal_businesses(id,scope_key,name,aliases) VALUES(?,?,?,?)
+                                    ON CONFLICT(id) DO UPDATE SET name=excluded.name,aliases=excluded.aliases""",
+                                 (int(ident), row["scope_key"], row["name"], _json(row["aliases"])))
+            return labels
 
     def _validate(self, data):
         if not isinstance(data, dict) or type(data.get("revision")) is not int or data["revision"] < 1:

@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from tests.helpers import project_temp_directory
 from portal_nlp.knowledge import KnowledgeStore, KnowledgeError, RevisionConflict, extract_pdf
+from portal_nlp.business_context import BusinessContextConflict, InvalidBusinessContext
 
 SEED = Path(__file__).resolve().parents[1] / "seed"
 
@@ -57,6 +58,54 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(reopened.snapshot()["revision"], 2)
         self.assertEqual(reopened.snapshot()["settings"]["minimum_margin"], .05)
         self.assertEqual(len(reopened.audit()), 2)
+
+    def test_business_id_binding_survives_rename_and_reopen_without_rewriting_data(self):
+        snapshot = self.store.snapshot()
+        question = self.store.log_question("user", "사업 1", "question", {"kind": "no_answer"})
+        self.assertEqual(self.store.resolve_businesses([{"id": 7, "name": "사업 1"}]), {"사업 1": "사업 1"})
+        self.assertEqual(self.store.resolve_businesses([{"id": 7, "name": "변경된 사업"}]), {"사업 1": "변경된 사업"})
+        reopened = KnowledgeStore(self.root / "data", self.root / "missing-seed")
+        self.assertEqual(reopened.resolve_businesses([{"id": 7, "name": "변경된 사업"}]), {"사업 1": "변경된 사업"})
+        self.assertEqual(reopened.resolve_businesses(["변경된 사업"]), {"사업 1": "변경된 사업"})
+        self.assertEqual(reopened.snapshot(), snapshot)
+        self.assertEqual(reopened.inbox(["사업 1"])[0]["id"], question)
+        with self.assertRaises(BusinessContextConflict):
+            reopened.resolve_businesses([{"id": 8, "name": "사업 1"}])
+        with self.assertRaises(BusinessContextConflict):
+            reopened.resolve_businesses(["사업 1"])
+        with self.assertRaises(BusinessContextConflict):
+            reopened.resolve_businesses([{"id": 8, "name": "변경된 사업"}])
+
+    def test_business_context_failure_rolls_back_all_new_bindings(self):
+        self.store.resolve_businesses([{"id": 1, "name": "A"}])
+        with self.assertRaises(BusinessContextConflict):
+            self.store.resolve_businesses([{"id": 2, "name": "B"}, {"id": 3, "name": "A"}])
+        # The first item must not remain bound to ID 2 after the conflict.
+        self.assertEqual(self.store.resolve_businesses([{"id": 3, "name": "B"}]), {"B": "B"})
+        with self.assertRaises(InvalidBusinessContext):
+            self.store.resolve_businesses([{"id": 4, "name": "C"}, {"id": False, "name": "D"}])
+        self.assertEqual(self.store.resolve_businesses([{"id": 5, "name": "C"}]), {"C": "C"})
+
+    def test_existing_database_adds_business_registry_without_resetting_knowledge(self):
+        snapshot = self.store.snapshot()
+        question = self.store.log_question("user", "사업 1", "question", {"kind": "no_answer"})
+        # A database created before the ID contract has no registry table.
+        with self.store._connection() as connection:
+            connection.execute("DROP TABLE portal_businesses")
+        reopened = KnowledgeStore(self.root / "data", self.root / "missing-seed")
+        self.assertEqual(reopened.resolve_businesses([{"id": 1, "name": "사업 1"}]), {"사업 1": "사업 1"})
+        self.assertEqual(reopened.snapshot(), snapshot)
+        self.assertEqual(reopened.get_question(question)["business"], "사업 1")
+
+    def test_concurrent_business_binding_has_one_owner(self):
+        def bind(ident):
+            try:
+                self.store.resolve_businesses([{"id": ident, "name": "A"}])
+                return "bound"
+            except BusinessContextConflict:
+                return "conflict"
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            self.assertCountEqual(list(executor.map(bind, (1, 2))), ["bound", "conflict"])
 
     def test_seed_files_unchanged(self):
         files = [p for p in SEED.rglob("*") if p.is_file()]

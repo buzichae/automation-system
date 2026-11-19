@@ -13,6 +13,7 @@ import unittest
 from unittest.mock import Mock, patch
 
 from portal_nlp import web_server as web
+from portal_nlp.business_context import resolve_business_context
 
 
 def snapshot():
@@ -33,6 +34,12 @@ class FakeStore:
         self.data = snapshot()
         self.logs = {}
         self.events = []
+        self.business_registry = {}
+
+    def resolve_businesses(self, values, known_businesses=()):
+        labels, registry = resolve_business_context(values, self.business_registry, known_businesses)
+        self.business_registry = registry
+        return labels
 
     def snapshot(self):
         return deepcopy(self.data)
@@ -152,6 +159,76 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/me")[1]["user"]["id"], self.user["id"])
         with self.assertRaises(ValueError):
             web.Application(self.store, self.runtime, engine_factory=FakeEngine)
+
+    def test_portal_business_objects_accept_names_without_widening_scope(self):
+        user = dict(self.user, businesses=[{"id": 1, "name": "A"}])
+        status, result, _ = self.call("GET", "/api/me", user=user)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["user"]["businesses"], ["A"])
+        self.assertNotIn("_business_labels", result["user"])
+        status, result, _ = self.call("GET", "/api/documents?business=A", user=user)
+        self.assertEqual(status, 200)
+        self.assertEqual([row["id"] for row in result["documents"]], ["da"])
+        self.assertEqual(self.call("GET", "/api/documents?business=B", user=user)[0], 403)
+        self.assertEqual(self.call("GET", "/api/documents/db/file?business=A", user=user)[0], 404)
+        self.assertEqual(self.call("GET", "/api/admin/knowledge", user=user)[0], 403)
+        restricted = dict(user, allowed_doc_ids=[], allowed_intent_keys=[])
+        self.assertEqual(self.call("GET", "/api/documents?business=A", user=restricted)[1]["documents"], [])
+
+    def test_business_rename_preserves_documents_questions_and_admin_changes(self):
+        original = dict(self.user, businesses=[{"id": 1, "name": "A"}])
+        status, question, _ = self.call("POST", "/api/ask", {"business": "A", "question": "question"}, user=original)
+        self.assertEqual(status, 200)
+        renamed = dict(original, businesses=[{"id": 1, "name": "Renamed"}])
+        status, result, _ = self.call("GET", "/api/documents?business=Renamed", user=renamed)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["documents"][0]["id"], "da")
+        self.assertEqual(result["documents"][0]["business"], "Renamed")
+        self.assertEqual(self.call("GET", "/api/documents?business=A", user=renamed)[0], 403)
+        self.assertEqual(self.call("GET", "/api/me", user=dict(self.user, businesses=["A"]))[0], 409)
+        self.assertEqual(self.call("GET", "/api/documents?business=Renamed",
+                                   user=dict(self.user, businesses=["Renamed"]))[0], 200)
+        route = "/api/ask/" + str(question["log_id"]) + "/no-answer"
+        self.assertEqual(self.call("POST", route, user=renamed)[0], 200)
+        admin = dict(renamed, role="admin")
+        status, result, _ = self.call("GET", "/api/admin/questions", user=admin)
+        self.assertEqual(status, 200)
+        self.assertEqual(result["questions"][0]["business"], "Renamed")
+        self.assertTrue(result["questions"][0]["reported_no_answer"])
+        self.assertEqual(self.call("GET", "/api/admin/knowledge", user=admin)[1]["documents"][0]["business"], "Renamed")
+        # Admin HTTP input uses the current label, while stored knowledge stays
+        # on its original stable scope. Do not expose business B via the rename.
+        payload = {"qa_key": "qa-a", "business": "Renamed", "question": "changed", "answer": "changed"}
+        self.assertEqual(self.call("POST", "/api/admin/qa", payload, user=admin)[0], 202)
+        self.app.executor.shutdown(wait=True)
+        self.assertEqual(list(self.app.jobs.values())[-1]["status"], "done")
+        self.assertEqual(self.store.data["qa"][-1]["business"], "A")
+        self.assertEqual(self.store.logs[question["log_id"]]["business"], "A")
+
+    def test_invalid_or_conflicting_business_context_cannot_bind_or_steal_scope(self):
+        invalid = ([{"id": True, "name": "A"}], [{"id": 0, "name": "A"}],
+                   [{"id": "1", "name": "A"}], [{"id": 2**63, "name": "A"}],
+                   [{"id": 1, "name": "A;B"}], [{"id": 1, "name": "A"}, "B"],
+                   [{"id": 1, "name": "A"}, {"id": 1, "name": "B"}],
+                   [{"id": 1, "name": "A"}, {"id": 2, "name": "A"}])
+        for businesses in invalid:
+            with self.subTest(businesses=businesses):
+                self.assertEqual(self.call("GET", "/api/me", user=dict(self.user, businesses=businesses))[0], 401)
+                self.assertEqual(self.store.business_registry, {})
+        original = dict(self.user, businesses=[{"id": 1, "name": "A"}])
+        self.assertEqual(self.call("GET", "/api/me", user=original)[0], 200)
+        for businesses in ([{"id": 2, "name": "A"}], [{"id": 1, "name": "B"}]):
+            status, result, _ = self.call("GET", "/api/me", user=dict(self.user, businesses=businesses))
+            self.assertEqual(status, 409)
+            self.assertEqual(result["error"]["code"], "business_context_conflict")
+        self.assertEqual(self.call("GET", "/api/documents?business=A", user=original)[0], 200)
+
+    def test_invalid_token_and_other_invalid_context_fields_do_not_register_businesses(self):
+        user = dict(self.user, businesses=[{"id": 1, "name": "A"}])
+        self.assertEqual(self.call("GET", "/api/me", user=user, headers={"Authorization": "Bearer wrong"})[0], 401)
+        self.assertEqual(self.call("GET", "/api/me", user=dict(user, role="root"))[0], 401)
+        self.assertEqual(self.call("GET", "/api/me", user=dict(user, allowed_doc_ids=None))[0], 401)
+        self.assertEqual(self.store.business_registry, {})
 
     def test_host_origin_and_body_bounds(self):
         for headers in ({"Host": "evil.example"}, {"Origin": "http://evil.example"}, {"Origin": "null"}, {"Transfer-Encoding": "chunked"}):
