@@ -122,14 +122,16 @@ public class AlertTaskReader {
     }
 
     /**
-     * 리더 알림 범위: 확인할 수 있는 할 일만. 폐쇄된(전체 공개) 조직은 화면에서는 모든 리더가 보고 확인하지만,
-     * 알림은 11/17 답변 「자기 조직 단위·지정 영역만」에 맞춰 보통 조직처럼 판정한다
-     * (그 조직 단위 리더, 그 영역 리더만 받음. 관리자는 전체 요약으로 받음).
-     * TODO(추후 논의): 폐쇄된 조직 과정의 리더 알림 범위 (답변에 명시 없음, 위처럼 둠)
+     * 리더 알림 범위: 확인할 수 있는 할 일만 (화면의 확인 권한과 같은 판정, 16번 표).
+     * 보통 조직은 11/17 답변 「자기 조직 단위·지정 영역만」 그대로이고, 영역 리더가 보기만 하는 같은 조직 다른 영역은 빠진다.
+     * 폐쇄된(전체 공개) 조직 과정은 화면과 같게 <b>모든 리더</b>가 받는다 (팀 결정):
+     * 10번 「조직이 폐쇄되면 다른 조직 리더가 관리」, 담당자는 볼 수 없어(17번) 리더가 알지 못하면 마감을 놓친다.
+     * TODO(추후 논의): 폐쇄된 조직 과정의 리더 알림 범위 — 실제 운영해 보고 리더 전원에게 가는 것이 많으면
+     * 이 판정에서 publicOrg 를 false 로 넘겨 그 조직 단위·그 영역 리더만으로 되돌린다
      */
     private static boolean canReviewForAlert(CurrentUser user, Row r) {
         return TaskScopePolicy.access(user,
-                new TaskScopePolicy.TaskLocation(r.orgUnitId(), false, r.areaId(), false))
+                new TaskScopePolicy.TaskLocation(r.orgUnitId(), r.publicOrg(), r.areaId(), false))
                 .canReview();
     }
 

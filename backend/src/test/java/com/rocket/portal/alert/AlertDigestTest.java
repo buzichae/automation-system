@@ -228,18 +228,30 @@ class AlertDigestTest {
     }
 
     @Test
-    @DisplayName("폐쇄된(전체 공개) 조직 과정: 리더 알림은 그 조직 단위·그 영역 리더만 (화면은 모든 리더)")
-    void closedOrgGoesToItsOwnLeadersOnly() {
+    @DisplayName("폐쇄된(전체 공개) 조직 과정: 화면과 같게 모든 리더가 알림을 받음 (10·15번, 팀 결정)")
+    void closedOrgGoesToAllLeaders() {
         jdbc.sql("""
                 UPDATE org_unit SET is_public = true WHERE id = 2;
-                INSERT INTO app_user (email, name, status, org_unit_id) VALUES ('lead03@example.com', '리더 3', 'ACTIVE', 1);
-                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES (7, 'LEADER', 'AREA', 1);
+                INSERT INTO app_user (email, name, status, org_unit_id) VALUES
+                    ('lead03@example.com', '리더 3', 'ACTIVE', 1), ('lead04@example.com', '리더 4', 'ACTIVE', 1);
+                INSERT INTO user_role (user_id, role, scope_type, scope_value) VALUES
+                    (7, 'LEADER', 'AREA', 1), (8, 'LEADER', 'AREA', 2);
                 """).update();
 
         runner.runIfDue();
-        assertThat(messageFor("리더 1")).doesNotContain("과정 2");                       // 조직 단위 1 리더
+        // 과정 2(조직 단위 2, 폐쇄)의 영역 1 할 일: 다른 조직 단위 리더·다른 영역 리더도 받음
+        assertThat(messageFor("리더 1")).contains("· 과정 2 — 기한 지남 1건", "과정 2 / 할 일 1 (영역 1)");   // 조직 단위 1 리더
         assertThat(messageFor("리더 3")).contains("· 과정 2 — 기한 지남 1건", "과정 2 / 할 일 1 (영역 1)");   // 영역 1 리더
+        assertThat(messageFor("리더 4")).contains("· 과정 2 — 기한 지남 1건", "과정 2 / 할 일 1 (영역 1)")    // 영역 2 리더
+                .doesNotContain("과정 1 / 할 일 1");   // 보통 조직은 그대로: 같은 조직 다른 영역은 빠짐
         assertThat(messageFor("관리자 1")).contains("· 담당자 없음 — 기한 지남 1건");
+    }
+
+    @Test
+    @DisplayName("폐쇄되지 않은 다른 조직 과정은 리더 알림에서 빠짐 (11/17 답변: 자기 조직 단위만)")
+    void otherOpenOrgIsNotSentToLeader() {
+        runner.runIfDue();
+        assertThat(messageFor("리더 1")).doesNotContain("과정 2");
     }
 
     @Test
