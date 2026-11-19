@@ -218,7 +218,7 @@ class NlpProxyApiTest {
         assertThat(context.get("id").asString()).isEqualTo("3");
         assertThat(context.get("name").asString()).isEqualTo("담당자 1");
         assertThat(context.get("role").asString()).isEqualTo("member");
-        assertThat(context.get("businesses").toString()).isEqualTo("[\"사업 1\"]");   // 끈 사업 2 는 빠짐
+        assertThat(context.get("businesses").toString()).isEqualTo("[{\"id\":1,\"name\":\"사업 1\"}]");   // 끈 사업 2 는 빠짐
         assertThat(context.has("allowed_doc_ids")).isFalse();
 
         // 후보 선택·답 없음도 같은 경로로
@@ -238,7 +238,9 @@ class NlpProxyApiTest {
         mvc.perform(get("/api/admin/knowledge").cookie(loginAs(ADMIN))).andExpect(status().isOk());
         JsonNode admin = LAST.get().context();
         assertThat(admin.get("role").asString()).isEqualTo("admin");
-        assertThat(admin.get("businesses").toString()).isEqualTo("[\"사업 1\",\"사업 2\"]");
+        assertThat(admin.get("businesses").toString())
+                .isEqualTo("[{\"id\":1,\"name\":\"사업 1\"},{\"id\":2,\"name\":\"사업 2\"}]");
+        assertThat(admin.get("businesses").get(0).get("id").isNumber()).isTrue();   // id 는 숫자 (NLP 담당과 합의)
 
         mvc.perform(get("/api/examples?business={b}", "사업 1").cookie(loginAs(LEADER))).andExpect(status().isOk());
         Received r = LAST.get();
