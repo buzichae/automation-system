@@ -64,16 +64,38 @@ GET {{baseUrl}}/api/admin/questions
 
 
 ### 10. (관리자) 물어보기 기준값 변경 → NLP PATCH /api/admin/settings 로 넘어감, 202 { job_id }
+# 바꿀 값만 보냄 (명세서 07: answer_threshold, no_answer_threshold, minimum_margin, qa_min_score …).
+# 없는 항목이면 NLP 가 400 invalid_request. 0.92 는 기본값이라 보내도 결과가 바뀌지 않음
 PATCH {{baseUrl}}/api/admin/ask-settings
 Content-Type: application/json
 X-XSRF-TOKEN: {{xsrf}}
 
 {
-  "confidence_threshold": 0.7
+  "answer_threshold": 0.92
 }
 
 > save-xsrf.js
 
 
 ### 11. (관리자) 작업 상태 (job_id 는 10 의 응답) → 200 { status: queued | running | done | failed, ... }
-GET {{baseUrl}}/api/admin/jobs/0123456789abcdef0123456789abcdef
+GET {{baseUrl}}/api/admin/jobs/e0829e9e86774f298524f01e836af08f
+
+
+### 12. 원하는 답 없음 (log_id 는 4 의 응답, 질문한 본인만. 아니면 404) → 200 { ok: true }
+POST {{baseUrl}}/api/ask/1/no-answer
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{}
+
+> save-xsrf.js
+
+
+### 13. (관리자) 답 없음 질문 처리 완료 (id 는 12 뒤 9 의 응답) → 200 { ok: true }, 9 목록에서 빠짐
+POST {{baseUrl}}/api/admin/questions/1/resolve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{}
+
+> save-xsrf.js
