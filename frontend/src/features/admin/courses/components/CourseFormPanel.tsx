@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 import { useAreas, useBusinesses, useOrgUnits } from '@/features/admin/master';
 import { useUsers } from '@/features/admin/users';
 import { ApiError } from '@/lib/api/errors';
+import { DATE_INPUT_MAX, isValidDate } from '@/lib/date';
 import { cn } from '@/lib/utils';
 import type { Course } from '@/types/api';
 import type { AssigneeEmails, ReschedulePreview } from '../api';
@@ -107,12 +108,14 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
   const chosenOrg = orgOptions.includes(orgUnit) ? orgUnit : (orgOptions[0] ?? '');
   const pending = create.isPending || update.isPending;
   const serverError = create.error ?? update.error;
+  /** 두 날짜가 모두 바른 형식이고 종료일이 시작일보다 빠르지 않은지 */
+  const datesReady = isValidDate(startDate) && isValidDate(endDate) && endDate >= startDate;
 
   /** 날짜를 바꾼다. 일정 변경이면 두 날짜가 바르고 원래와 다를 때 영향 건수를 미리 받는다 */
   function changeDates(nextStart: string, nextEnd: string) {
     setStartDate(nextStart);
     setEndDate(nextEnd);
-    if (mode !== 'schedule' || !course || !nextStart || !nextEnd || nextEnd < nextStart) return;
+    if (mode !== 'schedule' || !course || !isValidDate(nextStart) || !isValidDate(nextEnd) || nextEnd < nextStart) return;
     if (nextStart === course.startDate && nextEnd === course.endDate) return;
     preview.mutate({ id: course.id, startDate: nextStart, endDate: nextEnd });
   }
@@ -121,6 +124,7 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
     e.preventDefault();
     setLocalError(null);
     if (mode !== 'assign' && (!startDate || !endDate)) return setLocalError('시작일과 종료일을 입력해 주세요.');
+    if (mode !== 'assign' && (!isValidDate(startDate) || !isValidDate(endDate))) return setLocalError('날짜를 바르게 입력해 주세요. 연도는 4자리예요.');
     if (mode !== 'assign' && endDate < startDate) return setLocalError('종료일이 시작일보다 빨라요.');
 
     if (mode === 'create') {
@@ -184,16 +188,30 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
         {mode !== 'assign' && (
           <div className="flex gap-7">
             <Field id="course-start" title="시작일" className={half}>
-              <input id="course-start" type="date" value={startDate} onChange={(e) => changeDates(e.target.value, endDate)} className={field} />
+              <input id="course-start" type="date" max={DATE_INPUT_MAX} value={startDate} onChange={(e) => changeDates(e.target.value, endDate)} className={field} />
             </Field>
             <Field id="course-end" title="종료일" className={half}>
-              <input id="course-end" type="date" value={endDate} onChange={(e) => changeDates(startDate, e.target.value)} className={field} />
+              <input
+                id="course-end"
+                type="date"
+                min={isValidDate(startDate) ? startDate : undefined}
+                max={DATE_INPUT_MAX}
+                value={endDate}
+                onChange={(e) => changeDates(startDate, e.target.value)}
+                className={field}
+              />
             </Field>
           </div>
         )}
 
         {mode === 'schedule' && course && (
-          <SchedulePreview data={preview.data} pending={preview.isPending} error={preview.error} unchanged={startDate === course.startDate && endDate === course.endDate} />
+          <SchedulePreview
+            data={preview.data}
+            pending={preview.isPending}
+            error={preview.error}
+            ready={datesReady}
+            unchanged={startDate === course.startDate && endDate === course.endDate}
+          />
         )}
 
         {mode === 'create' && (
@@ -255,9 +273,23 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
   );
 }
 
-function SchedulePreview({ data, pending, error, unchanged }: { data: ReschedulePreview | undefined; pending: boolean; error: unknown; unchanged: boolean }) {
+function SchedulePreview({
+  data,
+  pending,
+  error,
+  ready,
+  unchanged,
+}: {
+  data: ReschedulePreview | undefined;
+  pending: boolean;
+  error: unknown;
+  /** false면 날짜가 틀려 미리보기를 받지 않았으므로, 이전 결과를 보이지 않는다 */
+  ready: boolean;
+  unchanged: boolean;
+}) {
   const box = 'rounded-sm bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-medium leading-5 text-zinc-600 dark:text-stone-300';
   if (unchanged) return <p className={box}>날짜를 바꾸면 영향받는 할 일이 미리 계산돼요.</p>;
+  if (!ready) return <p className={box}>시작일과 종료일을 바르게 입력하면 영향받는 할 일이 계산돼요.</p>;
   if (pending) return <p className={box}>영향을 계산하는 중…</p>;
   if (error) return <p className={cn(box, 'text-red-800 dark:text-red-300')}>{errorText(error)}</p>;
   if (!data) return null;
