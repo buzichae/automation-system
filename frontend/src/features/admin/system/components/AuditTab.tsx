@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { Pagination } from '@/components/common/Pagination';
+import { DATE_INPUT_MAX, isValidDate } from '@/lib/date';
 import type { AuditEntry, AuditQuery } from '../api';
 import { useAuditLogs } from '../hooks';
 import { AUDIT_ACTION_LABEL } from '../labels';
@@ -20,6 +21,7 @@ export function AuditTab() {
   const [action, setAction] = useState('');
   const logs = useAuditLogs(query);
 
+  // 날짜 검사는 브라우저 기본 검사에 맡긴다(max로 연도 4자리, 종료일 min=시작일). 틀린 날짜면 「찾기」가 막히고 안내가 뜬다
   function handleSearch(e: FormEvent) {
     e.preventDefault();
     setQuery({ from: from || undefined, to: to || undefined, user: user.trim() || undefined, action: action || undefined, page: 1, size: PAGE_SIZE });
@@ -47,13 +49,21 @@ export function AuditTab() {
           <label htmlFor="audit-from" className={label}>
             시작일
           </label>
-          <input id="audit-from" type="date" value={from} onChange={(e) => setFrom(e.target.value)} className={`${field} w-40`} />
+          <input id="audit-from" type="date" max={DATE_INPUT_MAX} value={from} onChange={(e) => setFrom(e.target.value)} className={`${field} w-40`} />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="audit-to" className={label}>
             종료일
           </label>
-          <input id="audit-to" type="date" value={to} onChange={(e) => setTo(e.target.value)} className={`${field} w-40`} />
+          <input
+            id="audit-to"
+            type="date"
+            min={isValidDate(from) ? from : undefined}
+            max={DATE_INPUT_MAX}
+            value={to}
+            onChange={(e) => setTo(e.target.value)}
+            className={`${field} w-40`}
+          />
         </div>
         <div className="flex flex-col gap-1">
           <label htmlFor="audit-user" className={label}>
