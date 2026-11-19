@@ -58,7 +58,16 @@ export function taskColumns(options: { onOpen?: (id: number) => void } = {}): Da
       header: <span className="pl-[19px]">상태</span>,
       className: 'w-[14%] pl-0',
       // align-top: 글자 기준선 정렬로 1px 내려가는 것을 막는다 (시안: 줄 위 16px)
-      cell: (t) => <StatusBadge status={t.status} className="align-top" />,
+      // 확인 필요(일정·템플릿이 바뀌어 어긋난 완료 건)는 상태 배지 아래에 작게 (시안 없음). 없는 줄은 위치가 그대로다
+      cell: (t) =>
+        t.needsAttention ? (
+          <div className="flex flex-col items-start gap-1 align-top">
+            <StatusBadge status={t.status} />
+            <StatusBadge status="NEEDS_ATTENTION" size="sm" />
+          </div>
+        ) : (
+          <StatusBadge status={t.status} className="align-top" />
+        ),
     },
   ];
 }
