@@ -91,6 +91,6 @@ Docker 로 프론트·Spring·DB 를 함께 띄우는 방법은 [infra/README.md
 - `JAVA_TOOL_OPTIONS` 는 JVM 이 스스로 읽는 환경변수라 `infra/Dockerfile.spring` 을 고치지 않아도 적용됩니다. 시작할 때 `Picked up JAVA_TOOL_OPTIONS: ...` 한 줄이 찍히면 적용된 것입니다
 - **컨테이너 상한 없이** 실행하면 JVM 이 호스트 메모리(8GB)를 기준으로 계산하므로, 그때는 `-Xmx700m -XX:+ExitOnOutOfMemoryError` 처럼 힙을 직접 정합니다
 - 메모리를 많이 쓰는 요청: 문서 업로드는 본문을 메모리에 올려 NLP 로 넘깁니다(한 건 최대 21MB). 과정 CSV 가져오기는 파일 5MB 까지입니다. 둘 다 위 값에서 여유가 있습니다
-- 위 값은 **측정 전 시작값**입니다. 예시 데이터를 넣고 화면·API 를 써 본 뒤 `docker stats` 로 실제 사용량을 보고, 상한의 80% 를 자주 넘으면 상한을 `1.5g` 로 올립니다. 성능 목표(과정 300개·할 일 2만 건에서 주요 API 95%가 0.5초 이하) 측정 때 같이 확인합니다
+- **측정 결과 (2026-11-18, 개발 PC)**: 과정 300개·할 일 2만 건에서 k6 로 동시 사용자 100명까지 부하를 줘도 Spring 컨테이너 최대 545MiB(상한의 53%)라 `1g` 로 충분합니다. 병목은 메모리가 아니라 DB CPU 입니다(`backend/perf/RESULT.md`). 운영 Mac 에서 `docker stats` 로 다시 보고, 상한의 80% 를 자주 넘으면 `1.5g` 로 올립니다
 
 로컬 `./gradlew bootRun` 은 따로 설정하지 않아도 됩니다.

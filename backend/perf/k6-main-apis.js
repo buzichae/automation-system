@@ -8,10 +8,15 @@
 //   docker run --rm -i --network host -e BASE_URL=http://localhost:8080/portal \
 //     -e TEST_LOGIN_PASSWORD=<.env 의 값> grafana/k6:0.54.0 run - < backend/perf/k6-main-apis.js
 //   Windows·Mac Docker Desktop 은 BASE_URL 을 http://host.docker.internal:8080/portal 로
+//   infra/compose.spring-local.yaml 로 띄운 서버는 --network ax-portal-spring-local_default
+//     -e BASE_URL=http://spring:8080/portal (측정 결과·명령: perf/RESULT.md)
 //
 // 조회만 부른다 (데이터를 바꾸지 않음). 사용자 수·시간은 VUS·DURATION 으로 바꾼다.
+// THINK(초)를 주면 요청 사이에 0.5~1.5배 무작위로 쉰다 (실제 사용자처럼 화면을 보는 시간). 기본 0 = 쉬지 않고 계속 부름
+// RAMP(예: 30s)를 주면 그동안 사용자를 0명에서 VUS 명까지 늘린 뒤 DURATION 동안 유지한다.
+//   없으면 모든 사용자가 0초에 한꺼번에 로그인·첫 요청을 보내 그 순간만 몰려 p95 가 튄다
 import http from 'k6/http';
-import { check, fail } from 'k6';
+import { check, fail, sleep } from 'k6';
 
 const BASE = (__ENV.BASE_URL || 'http://localhost:8080/portal').replace(/\/$/, '');
 const PASSWORD = __ENV.TEST_LOGIN_PASSWORD;
@@ -49,13 +54,19 @@ for (const role of Object.keys(REQUESTS)) {
   }
 }
 
+const VUS = Number(__ENV.VUS || 10);
+const DURATION = __ENV.DURATION || '1m';
 export const options = {
-  vus: Number(__ENV.VUS || 10),
-  duration: __ENV.DURATION || '1m',
+  ...(__ENV.RAMP
+    ? { stages: [{ duration: __ENV.RAMP, target: VUS }, { duration: DURATION, target: VUS }] }
+    : { vus: VUS, duration: DURATION }),
+  // k6 는 기본으로 반복마다 쿠키 통을 비운다 → 첫 반복 뒤 세션 쿠키가 사라져 모두 401. 로그인 상태를 이어 가려고 끈다
+  noCookiesReset: true,
   thresholds,
 };
 
 const ROLES = Object.keys(REQUESTS);
+const THINK = Number(__ENV.THINK || 0);
 
 function login(email) {
   const token = `${Math.random()}`.slice(2);
@@ -87,5 +98,8 @@ export default function () {
   for (const [name, path] of REQUESTS[role]) {
     const res = http.get(`${BASE}${path}`, { tags: { name } });
     check(res, { [`${name} 200`]: (r) => r.status === 200 });
+    if (THINK > 0) {
+      sleep(THINK * (0.5 + Math.random()));
+    }
   }
 }
