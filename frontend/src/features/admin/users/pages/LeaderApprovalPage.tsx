@@ -21,8 +21,9 @@ const SCOPE_LABEL: Record<ScopeKind, string> = { ORG_UNIT: '조직 단위', AREA
 
 type Draft = { name: string; role: Role; scope: ScopeKind; value: string; reason: string };
 
+// 시안: 입력 칸은 줄 위에서 13px (버튼은 12px) → 1px 내린다
 const control =
-  'h-9 rounded-sm bg-stone-200 dark:bg-zinc-700 px-2 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'relative top-px h-9 rounded-sm bg-stone-200 dark:bg-zinc-700 px-2 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 const rejectButton =
   'rounded-lg bg-slate-50 dark:bg-zinc-800 px-3 py-1 text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-neutral-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 
@@ -102,17 +103,19 @@ export function LeaderApprovalPage() {
 
   const pending = approve.isPending || reject.isPending;
 
+  // 열 너비: 시안(이름 열이 없던 때)의 거절 사유 960 · 거절 1159 · 승인 1305px 위치는 그대로 두고,
+  // 이름 열(승인 때 이름 필수, 11/16 답변)은 앞쪽 열들을 줄여서 넣었다
   const columns: DataTableColumn<User>[] = [
     {
       key: 'email',
       header: '이메일',
-      className: 'w-[18%] pl-10',
+      className: 'w-[16%] pl-[43px] pr-2',
       cell: (u) => <span className="break-all font-medium text-zinc-900 dark:text-stone-50">{u.email}</span>,
     },
     {
       key: 'name',
       header: '이름',
-      className: 'w-[12%] pl-0 pr-3',
+      className: 'w-[11.5%] pl-0 pr-3',
       cell: (u) => (
         <input
           aria-label={`${u.email} 이름`}
@@ -146,7 +149,7 @@ export function LeaderApprovalPage() {
     {
       key: 'scope',
       header: '범위 유형',
-      className: 'w-[12%] pl-0',
+      className: 'w-[13.5%] pl-0',
       cell: (u) => {
         const d = draftOf(u);
         return (
@@ -171,7 +174,7 @@ export function LeaderApprovalPage() {
     {
       key: 'value',
       header: '범위값',
-      className: 'w-[13%] pl-0',
+      className: 'w-[14.7%] pl-0',
       cell: (u) => {
         const d = draftOf(u);
         const options = d.scope === 'ORG_UNIT' ? orgOptions : areaOptions;
@@ -194,7 +197,7 @@ export function LeaderApprovalPage() {
     {
       key: 'reason',
       header: <span className="sr-only">거절 사유</span>,
-      className: 'w-[13%] pl-0',
+      className: 'w-[13.6%] pl-0',
       cell: (u) => (
         <input
           aria-label={`${u.email} 거절 사유`}
@@ -208,7 +211,7 @@ export function LeaderApprovalPage() {
     {
       key: 'reject',
       header: <span className="sr-only">거절</span>,
-      className: 'w-[9%] pl-0',
+      className: 'w-[10%] pl-0',
       cell: (u) => (
         <button type="button" disabled={!canApprove || pending || draftOf(u).reason.trim() === ''} onClick={() => handleReject(u)} className={rejectButton}>
           거절
@@ -235,7 +238,8 @@ export function LeaderApprovalPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">가입 승인</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         {canApprove
             ? '담당자·리더 역할까지, 자기 조직 단위 소속으로만 승인할 수 있습니다.'
             : '영역 리더는 가입을 승인할 수 없습니다. 관리자나 조직 단위 리더에게 요청해 주세요.'}

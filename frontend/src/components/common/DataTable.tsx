@@ -7,6 +7,8 @@ export type DataTableColumn<T> = {
   cell: (row: T) => ReactNode;
   /** 칸(th·td)에 더할 클래스: 너비·정렬 */
   className?: string;
+  /** 본문 칸(td)에만 더할 클래스: 세로 위치를 시안과 맞출 때 */
+  cellClassName?: string;
 };
 
 type DataTableProps<T> = Omit<ComponentProps<'table'>, 'children'> & {
@@ -21,7 +23,10 @@ type DataTableProps<T> = Omit<ComponentProps<'table'>, 'children'> & {
   getRowClassName?: (row: T) => string | undefined;
 };
 
-/** 시안의 표: 회색 머리글 줄 + 흰 본문 줄. 데이터는 props로만 받는다. 좁은 화면에서는 가로로 스크롤 */
+/**
+ * 시안의 표: 회색 머리글 줄 + 흰 본문 줄. 데이터는 props로만 받는다. 좁은 화면에서는 가로로 스크롤.
+ * 시안은 64px 줄에서 글자를 위 16px(버튼은 12px)에 두어 가운데보다 2px 위에 있다 → 칸 아래 여백 4px(pb-1)로 맞춘다.
+ */
 export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassName, getRowClassName, className, ...props }: DataTableProps<T>) {
   return (
     <div className="w-full overflow-x-auto rounded-t-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
@@ -30,7 +35,7 @@ export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassNam
         <thead>
           <tr className={cn('h-16 bg-gray-200 dark:bg-zinc-700', headerClassName)}>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={cn('px-4 text-lg font-semibold leading-7 text-zinc-600 dark:text-stone-200', c.className)}>
+              <th key={c.key} scope="col" className={cn('px-4 pb-1 text-lg font-semibold leading-7 text-zinc-600 dark:text-stone-200', c.className)}>
                 {c.header}
               </th>
             ))}
@@ -40,7 +45,7 @@ export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassNam
           {rows.map((row) => (
             <tr key={getRowKey(row)} className={cn('h-16 bg-white dark:bg-zinc-900', getRowClassName?.(row))}>
               {columns.map((c) => (
-                <td key={c.key} className={cn('px-4 text-lg leading-7', c.className)}>
+                <td key={c.key} className={cn('px-4 pb-1 text-lg leading-7', c.className, c.cellClassName)}>
                   {c.cell(row)}
                 </td>
               ))}

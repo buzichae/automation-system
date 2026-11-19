@@ -69,7 +69,8 @@ export function CourseTasksPage() {
         과정별 할 일
       </h1>
 
-      <form onSubmit={handleSubmit} className="mt-4 flex flex-wrap items-end gap-3">
+      {/* 시안: 제목 아래 17px에 라벨, 칸 사이 13px */}
+      <form onSubmit={handleSubmit} className="mt-[17px] flex flex-wrap items-end gap-[13px]">
         <div className="flex flex-col">
           <label htmlFor="course-filter" className={fieldLabel}>
             과정

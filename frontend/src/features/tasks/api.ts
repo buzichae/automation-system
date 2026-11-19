@@ -93,6 +93,27 @@ export function cancelTaskReview(id: number) {
   return api<TaskDetail>(`/tasks/${id}/review/cancel`, { method: 'POST' });
 }
 
+/**
+ * 공통 업무 「내가 맡기」. 이미 내가 맡았으면 그대로 200,
+ * 다른 사람이 먼저 맡았으면 409 `TASK_ALREADY_CLAIMED`
+ */
+export function claimTask(id: number) {
+  return api<TaskDetail>(`/tasks/${id}/claim`, { method: 'POST' });
+}
+
+/** 맡기 취소(맡은 본인 또는 확인 범위의 리더·관리자). 맡은 사람이 없으면 그대로 200 */
+export function releaseTaskClaim(id: number) {
+  return api<TaskDetail>(`/tasks/${id}/claim/cancel`, { method: 'POST' });
+}
+
+/**
+ * 맡을 사람 지정(확인 범위의 리더·관리자). email이 null이면 비운다.
+ * 그 과정 담당자가 아니면 422 `OWNER_NOT_ASSIGNEE`
+ */
+export function assignTaskOwner(id: number, email: string | null) {
+  return api<TaskDetail>(`/tasks/${id}/owner`, { method: 'PUT', body: JSON.stringify({ email }) });
+}
+
 /** 일괄 확인 결과: 일부가 실패해도 항상 200이고 성공한 건은 반영된다 */
 export type BulkReviewResult = {
   succeeded: number[];

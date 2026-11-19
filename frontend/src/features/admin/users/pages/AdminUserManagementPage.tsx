@@ -14,7 +14,8 @@ const PAGE_SIZE = 100;
 
 const text = 'font-medium text-zinc-900 dark:text-stone-50';
 const muted = 'font-medium text-neutral-700 dark:text-stone-300';
-const button = 'rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
+// 시안: 표 안 버튼은 줄 위에서 13px
+const button = 'relative top-px rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-stone-300';
 
 function rolesText(u: User) {
@@ -45,7 +46,7 @@ export function AdminUserManagementPage() {
   }
 
   const pendingColumns: DataTableColumn<User>[] = [
-    { key: 'email', header: '이메일', className: 'w-[48.4%] pl-10', cell: (u) => <span className={`${text} break-all`}>{u.email}</span> },
+    { key: 'email', header: '이메일', className: 'w-[48.4%] pl-[43px]', cell: (u) => <span className={`${text} break-all`}>{u.email}</span> },
     { key: 'name', header: '이름', className: 'w-[27%] pl-0', cell: (u) => <span className={text}>{u.name || '-'}</span> },
     {
       key: 'approve',
@@ -70,7 +71,7 @@ export function AdminUserManagementPage() {
   ];
 
   const memberColumns: DataTableColumn<User>[] = [
-    { key: 'email', header: '이메일', className: 'w-[22%] pl-10', cell: (u) => <span className={`${text} break-all`}>{u.email}</span> },
+    { key: 'email', header: '이메일', className: 'w-[22%] pl-[43px]', cell: (u) => <span className={`${text} break-all`}>{u.email}</span> },
     { key: 'name', header: '이름', className: 'w-[10.6%] pl-0', cell: (u) => <span className={text}>{u.name}</span> },
     { key: 'status', header: '상태', className: 'w-[11.2%] pl-0', cell: (u) => <span className={muted}>{u.status === 'ACTIVE' ? '활성' : '비활성'}</span> },
     { key: 'org', header: '소속', className: 'w-[13.9%] pl-0', cell: (u) => <span className={muted}>{u.orgUnit ?? '-'}</span> },
@@ -91,7 +92,7 @@ export function AdminUserManagementPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">사용자와 승인</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         승인 대기 계정에 소속과 역할을 정해 주세요. 사람은 이메일로 구분해요(동명이인 있음).
       </p>
 
@@ -121,7 +122,7 @@ export function AdminUserManagementPage() {
         )}
       </section>
 
-      <section aria-labelledby="members-title" className="mt-10 flex flex-col">
+      <section aria-labelledby="members-title" className="mt-[72px] flex flex-col">
         <h2 id="members-title" className={sectionTitle}>
           사용자
         </h2>

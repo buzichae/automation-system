@@ -58,7 +58,8 @@ export function LeaderHomePage() {
           disabled={selectable.length === 0}
           onChange={() => setSelected(allPicked ? new Set() : new Set(selectable.map((t) => t.id)))}
           aria-label="확인할 수 있는 할 일 모두 선택"
-          className="align-middle"
+          // 시안: 머리글 체크박스는 줄 위에서 23px
+          className="relative -top-0.5 align-middle"
         />
       ),
       className: 'w-[7.7%] pl-9',
@@ -106,7 +107,8 @@ export function LeaderHomePage() {
         <h1 id="progress-heading" className={heading}>
           과정별 진행률
         </h1>
-        <div className="mt-[33px] min-h-[196px]">
+        {/* 시안: 진행률 고리는 제목 위에서 61px */}
+        <div className="mt-[32px] min-h-[196px]">
           {home.isPending ? (
             <LoadingState label="진행률을 불러오는 중" rows={2} />
           ) : home.isError ? (
@@ -130,8 +132,10 @@ export function LeaderHomePage() {
         </div>
       </section>
 
-      <section aria-labelledby="review-heading" className="mt-[74px] flex flex-col">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      {/* 시안: 「확인 대기」 제목은 카드 위에서 379px, 표는 제목 위에서 41px.
+          줄 높이를 제목 높이(28px)로 고정해 일괄 확인 버튼(시안에 없음)이 있어도 위치가 같다 */}
+      <section aria-labelledby="review-heading" className="mt-[66px] flex flex-col">
+        <div className="flex h-7 flex-wrap items-center justify-between gap-4">
           <h2 id="review-heading" className={heading}>
             확인 대기
           </h2>

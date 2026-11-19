@@ -53,7 +53,7 @@ export function AdminCoursesPage() {
   }
 
   const columns: DataTableColumn<Course>[] = [
-    { key: 'key', header: '외부 키', className: 'w-[12.2%] pl-10', cell: (c) => <span className="font-bold text-zinc-900 dark:text-stone-50">{c.externalKey}</span> },
+    { key: 'key', header: '외부 키', className: 'w-[12.2%] pl-[43px]', cell: (c) => <span className="font-bold text-zinc-900 dark:text-stone-50">{c.externalKey}</span> },
     { key: 'name', header: '과정명', className: 'w-[14.9%] pl-0', cell: (c) => <span className="font-bold text-zinc-900 dark:text-stone-50">{c.name}</span> },
     { key: 'period', header: '기간', className: 'w-[20.9%] pl-0', cell: (c) => <span className={cellText}>{c.startDate} ~ {c.endDate}</span> },
     { key: 'length', header: '길이', className: 'w-[8.7%] pl-0', cell: (c) => <span className={cellText}>{LENGTH_LABEL[c.lengthType]}</span> },
@@ -69,7 +69,8 @@ export function AdminCoursesPage() {
             복원
           </button>
         ) : (
-          <div className="flex items-center gap-2">
+          // 시안: 줄 안 버튼은 위에서 13px
+          <div className="relative top-px flex items-center gap-2">
             <button type="button" onClick={() => setForm({ mode: 'schedule', course: c })} className={darkButton}>
               일정 변경
             </button>
@@ -89,7 +90,8 @@ export function AdminCoursesPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">과정</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         과정을 등록하면 템플릿대로 할 일이 자동 생성돼요. 장기/단기는 시작~종료일 일수(180일 이상 장기)로 자동 정해져요.
       </p>
 
@@ -116,7 +118,8 @@ export function AdminCoursesPage() {
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3">
+        {/* 시안: 오른쪽 버튼은 탭보다 5px 아래 */}
+        <div className="relative top-[5px] flex items-center gap-3">
           <Link to={paths.adminImport} className={darkButton}>
             CSV로 가져오기
           </Link>

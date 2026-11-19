@@ -107,8 +107,10 @@ export function ChatWidget() {
         <X aria-hidden="true" className="size-4" />
       </button>
 
-      <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col gap-4 overflow-y-auto px-[15px] pb-4 pt-[105px]">
-        <div className="mb-2 pl-[18px] text-zinc-900 dark:text-stone-50">
+      {/* 시안: 인사말 아래 25px부터 말풍선, 말풍선 사이 32px, 내 말풍선 오른쪽 끝은 패널 끝에서 35px.
+          스크롤바 자리를 늘 비워 두어(scrollbar-gutter) 말풍선이 늘어도 위치가 바뀌지 않게 한다 */}
+      <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable] pb-4 pl-[15px] pr-[18px] pt-[105px]">
+        <div className="pl-[18px] text-zinc-900 dark:text-stone-50">
           <p className="text-3xl font-bold leading-10">
             안녕하세요.
             <br />
@@ -117,24 +119,27 @@ export function ChatWidget() {
           <p className="text-base font-medium leading-6">등록된 Q&amp;A와 문서에서만 답합니다.</p>
         </div>
 
-        {messages.map((m) =>
-          m.role === 'user' ? (
-            <p key={m.id} className={`${bubble} self-end bg-orange-600 text-slate-50`}>
-              {m.text}
-            </p>
-          ) : m.role === 'error' ? (
-            <p key={m.id} role="alert" className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-red-800 dark:text-red-300`}>
-              {m.text}
-            </p>
-          ) : (
-            <BotAnswer key={m.id} result={m.result} business={business ?? ''} disabled={pending} onSelect={handleSelect} />
-          ),
-        )}
+        <div className="mt-[25px] flex flex-col gap-8 empty:hidden">
+          {messages.map((m) =>
+            m.role === 'user' ? (
+              <p key={m.id} className={`${bubble} self-end bg-orange-600 text-slate-50`}>
+                {m.text}
+              </p>
+            ) : m.role === 'error' ? (
+              <p key={m.id} role="alert" className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-red-800 dark:text-red-300`}>
+                {m.text}
+              </p>
+            ) : (
+              <BotAnswer key={m.id} result={m.result} business={business ?? ''} disabled={pending} onSelect={handleSelect} />
+            ),
+          )}
 
-        {pending && <p className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>작성 중...</p>}
+          {pending && <p className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>작성 중...</p>}
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex h-[74px] shrink-0 items-center gap-[11px] border-t border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-[15px]">
+      {/* 시안: 입력 칸 384px, 보내기 버튼은 오른쪽 끝에서 9px */}
+      <form onSubmit={handleSubmit} className="flex h-[74px] shrink-0 items-center gap-[11px] border-t border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-[15px] pr-[9px]">
         <label htmlFor="chat-question" className="sr-only">
           질문
         </label>

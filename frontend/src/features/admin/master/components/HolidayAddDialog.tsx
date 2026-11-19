@@ -59,11 +59,11 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
   const error = localError ?? (create.error ? (create.error instanceof ApiError ? create.error.message : '추가하지 못했어요. 잠시 뒤 다시 시도해 주세요.') : null);
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[30px] pt-[27px]">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[17px] pt-[27px]">
       <h2 id="holiday-add-title" className="text-lg font-bold leading-7">
         회사 휴무일 추가
       </h2>
-      <div className="mt-[22px] flex flex-col gap-1">
+      <div className="mt-[22px] flex w-96 max-w-full flex-col gap-1">
         <label htmlFor="holiday-date" className={label}>
           날짜
         </label>
@@ -74,7 +74,7 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
           {impact.data.holiday ? '이미 쉬는 날이에요. 다른 날짜를 골라 주세요.' : `추가하면 미완료 마감 ${impact.data.affectedTasks}건이 다시 계산돼요.`}
         </p>
       )}
-      <div className="mt-[24px] flex flex-col gap-1">
+      <div className="mt-2 flex w-96 max-w-full flex-col gap-1">
         <label htmlFor="holiday-name" className={label}>
           이름
         </label>
@@ -85,7 +85,7 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
           {error}
         </p>
       )}
-      <div className="mt-[18px] flex justify-end gap-2">
+      <div className="mt-[18px] mr-0.5 flex justify-end gap-[9px]">
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>

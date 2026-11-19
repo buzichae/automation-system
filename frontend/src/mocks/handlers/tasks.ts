@@ -73,9 +73,23 @@ function confirm(task: Task) {
   addLog(task.id, 'REVIEW', null);
 }
 
+/** 다른 사람이 맡은 공통 업무인지 (그러면 나는 보기만 한다) */
+function ownedByOther(task: Task) {
+  return task.owner !== null && task.owner.email !== currentUser()?.email;
+}
+
+/** 맡기 대상: 영역 없는 미완료 할 일 (서버 TaskActionPolicy.claimable과 같은 조건) */
+function claimable(task: Task) {
+  return task.area === null && !task.isDone && task.status !== 'ALWAYS';
+}
+
 function toDetail(task: Task): TaskDetail {
   const { canConfirm: _unused, ...rest } = task;
   const always = task.status === 'ALWAYS';
+  const me = currentUser()?.email;
+  const isCourseAssignee = task.assignees.some((a) => a.email === me);
+  // 다른 담당자가 맡은 공통 업무는 담당자로서 완료·메모할 수 없다 (리더·관리자는 대신 처리 가능)
+  const viewOnly = ownedByOther(task) && !isLeader();
   return {
     ...rest,
     performer: null,
@@ -83,14 +97,26 @@ function toDetail(task: Task): TaskDetail {
     linkedDocument: null,
     logs: logs.get(task.id) ?? [],
     permissions: {
-      canComplete: !always && !task.isDone,
+      canComplete: !always && !task.isDone && !viewOnly,
       // 리더가 보기만 하는 다른 영역 할 일(canConfirm false)은 처리 버튼을 주지 않는다
       canCancel: !always && task.isDone && !task.isConfirmed && !(isLeader() && !task.canConfirm),
       canConfirm: isLeader() && task.status === 'AWAITING_REVIEW' && task.canConfirm,
       canCancelReview: false,
-      canMemo: true,
+      canMemo: !viewOnly,
+      canClaim: claimable(task) && task.owner === null && isCourseAssignee,
+      canReleaseClaim: claimable(task) && task.owner !== null && (task.owner.email === me || isLeader()),
+      canAssignOwner: claimable(task) && isLeader(),
     },
   };
+}
+
+/** 맡기 요청 공통 검사: 공통 업무가 아니면 409, 완료됐으면 409 (서버와 같은 순서) */
+function ownerTarget(id: unknown) {
+  const task = findTask(id);
+  if (task instanceof Response) return task;
+  if (task.area !== null) return fail(409, 'TASK_NOT_COMMON', '영역이 정해진 할 일은 과정 담당 배정으로 맡습니다.');
+  if (!claimable(task)) return fail(409, 'TASK_ALREADY_DONE', '이미 완료된 할 일입니다.');
+  return task;
 }
 
 /** 로그인 확인 후 주소의 id로 할 일을 찾는다 */
@@ -119,7 +145,8 @@ export const taskHandlers = [
     const statuses = url.searchParams.get('status')?.split(',');
     const size = Number(url.searchParams.get('size') ?? 20);
     const matched = tasks
-      .filter((t) => !statuses || statuses.includes(t.status))
+      // 다른 담당자가 맡은 공통 업무는 「내 할 일」에서 빠진다 (운영 측 11/16 답변)
+      .filter((t) => (!statuses || statuses.includes(t.status)) && !ownedByOther(t))
       .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'));
     return HttpResponse.json({ items: matched.slice(0, size), page: 1, size, total: matched.length });
   }),
@@ -153,6 +180,45 @@ export const taskHandlers = [
     if (task instanceof Response) return task;
     const body = (await request.json()) as { memo: string };
     addLog(task.id, 'MEMO', body.memo);
+    return HttpResponse.json(toDetail(task));
+  }),
+
+  // 공통 업무 맡기 (서버와 같이 처리 기록은 남기지 않고 감사 로그에만 남긴다)
+  http.post(`${API}/tasks/:id/claim`, ({ params }) => {
+    const task = ownerTarget(params.id);
+    if (task instanceof Response) return task;
+    const me = currentUser();
+    if (task.owner?.email === me?.email) return HttpResponse.json(toDetail(task));
+    if (task.owner) return fail(409, 'TASK_ALREADY_CLAIMED', '이미 다른 담당자가 맡은 할 일입니다.');
+    const mine = task.assignees.find((a) => a.email === me?.email);
+    if (!mine) return fail(403, 'FORBIDDEN', '이 과정의 담당자만 맡을 수 있습니다.');
+    task.owner = mine;
+    return HttpResponse.json(toDetail(task));
+  }),
+
+  http.post(`${API}/tasks/:id/claim/cancel`, ({ params }) => {
+    const task = ownerTarget(params.id);
+    if (task instanceof Response) return task;
+    if (!task.owner) return HttpResponse.json(toDetail(task));
+    if (task.owner.email !== currentUser()?.email && !isLeader()) {
+      return fail(403, 'FORBIDDEN', '맡은 사람이나 리더·관리자만 취소할 수 있습니다.');
+    }
+    task.owner = null;
+    return HttpResponse.json(toDetail(task));
+  }),
+
+  http.put(`${API}/tasks/:id/owner`, async ({ params, request }) => {
+    const task = ownerTarget(params.id);
+    if (task instanceof Response) return task;
+    if (!isLeader()) return fail(403, 'FORBIDDEN', '맡을 사람 지정 권한이 없습니다.');
+    const { email } = (await request.json().catch(() => ({}))) as { email?: string | null };
+    if (!email) {
+      task.owner = null;
+      return HttpResponse.json(toDetail(task));
+    }
+    const person = task.assignees.find((a) => a.email === email.trim());
+    if (!person) return fail(422, 'OWNER_NOT_ASSIGNEE', '이 과정의 담당자만 맡을 수 있습니다.');
+    task.owner = person;
     return HttpResponse.json(toDetail(task));
   }),
 

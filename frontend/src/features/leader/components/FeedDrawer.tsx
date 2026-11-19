@@ -69,7 +69,8 @@ function FeedList() {
   const items = feed.data?.items;
 
   return (
-    <div className="mt-11">
+    // 시안: 목록은 패널 위에서 136px, 너비 384px(w-96)
+    <div className="mt-[43px] w-96 max-w-full">
       {feed.isPending ? (
         <LoadingState label="처리 기록을 불러오는 중" rows={4} />
       ) : feed.isError ? (

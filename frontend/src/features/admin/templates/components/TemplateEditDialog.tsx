@@ -96,19 +96,20 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
         템플릿 수정, {template.name}
       </h2>
 
+      {/* 시안: 오프셋 두 칸은 208px(w-52)씩, 단기 칸은 384px(w-96), 체크박스 줄은 단기 칸 아래 4px, 버튼은 그 아래 22px */}
       <div className="mt-[11px] flex gap-3">
-        <Field id="tpl-default" title="기본 오프셋" className="flex-1">
+        <Field id="tpl-default" title="기본 오프셋" className="w-52 shrink-0">
           <input id="tpl-default" inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} disabled={always} className={field} />
         </Field>
-        <Field id="tpl-long" title="장기" className="flex-1">
+        <Field id="tpl-long" title="장기" className="w-52 shrink-0">
           <input id="tpl-long" inputMode="numeric" value={long} onChange={(e) => setLong(e.target.value)} disabled={always} className={field} />
         </Field>
       </div>
-      <Field id="tpl-short" title="단기" className="mt-2.5">
+      <Field id="tpl-short" title="단기" className="mt-2.5 w-96 max-w-full">
         <input id="tpl-short" inputMode="numeric" value={short} onChange={(e) => setShort(e.target.value)} disabled={always} className={field} />
       </Field>
 
-      <label className="mt-[11px] inline-flex items-center gap-[3px] self-start text-[10px] font-medium leading-3 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50">
+      <label className="mt-1 inline-flex items-center gap-[3px] self-start text-[10px] font-medium leading-3 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50">
         <input type="checkbox" checked={needsReview} onChange={(e) => setNeedsReview(e.target.checked)} disabled={always} className="size-3 accent-gray-400 cursor-pointer" />
         리더 확인 필요{always && ' (상시 업무는 쓸 수 없어요)'}
       </label>
@@ -118,7 +119,7 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
           {error}
         </p>
       )}
-      <div className="mt-5 flex justify-end gap-2">
+      <div className="mt-[22px] mr-0.5 flex justify-end gap-[9px]">
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>

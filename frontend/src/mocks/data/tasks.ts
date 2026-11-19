@@ -1,6 +1,8 @@
 import type { Course, Task } from '@/types/api';
 
 const assignee = { email: 'user01@example.com', name: '담당자 예시' };
+/** 공통 업무 지정 후보로만 쓰는 다른 과정 담당자 (로그인 계정은 없음) */
+const otherAssignee = { email: 'user02@example.com', name: '담당자 예시 2' };
 
 /** 개발용 가짜 할 일. 새로고침하면 처음 상태로 돌아간다 */
 function task(id: number, name: string, status: Task['status'], dueDate: string | null, extra: Partial<Task> = {}): Task {
@@ -26,6 +28,7 @@ function task(id: number, name: string, status: Task['status'], dueDate: string 
     isConfirmed: false,
     needsAttention: false,
     assignees: [],
+    owner: null,
     canConfirm: false,
     ...extra,
   };
@@ -44,6 +47,12 @@ export const tasks: Task[] = [
   task(10, '상시 업무 2', 'ALWAYS', null),
   // 같은 조직의 다른 영역: 리더가 보기만 한다(canConfirm false)
   task(11, '할 일 11', 'AWAITING_REVIEW', '2026-11-12', { isDone: true, reviewRequired: true, area: '영역 2', assignees: [{ email: 'old01@example.com', name: '비활성 예시' }] }),
+  // 공통 업무(영역 없음): 맡은 사람이 없으면 과정 담당자 모두의 일
+  task(12, '공통 업무 1', 'DUE_SOON', '2026-11-19', { area: null, assignees: [assignee, otherAssignee] }),
+  // 다른 담당자가 맡은 공통 업무: user01에게는 「내 할 일」에서 빠지고 보기만 한다
+  task(13, '공통 업무 2', 'PLANNED', '2026-11-27', { area: null, assignees: [assignee, otherAssignee], owner: otherAssignee }),
+  // 맡은 사람이 완료해 리더 확인을 기다리는 공통 업무
+  task(14, '공통 업무 3', 'AWAITING_REVIEW', '2026-11-09', { area: null, isDone: true, reviewRequired: true, canConfirm: true, assignees: [assignee, otherAssignee], owner: assignee }),
 ];
 
 function course(id: number, name: string): Course {

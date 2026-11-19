@@ -10,6 +10,8 @@ import { useDocuments } from '../hooks';
 import { businessLabel } from '../labels';
 
 const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
+/** 시안: 제목 밖의 열은 가운데 정렬 (표 1461px 기준 가운데 547 · 733 · 1040 · 1270px) */
+const centered = 'px-0 text-center whitespace-nowrap';
 
 /**
  * 문서 목록 (시안 기준). 문서 API는 사업이 꼭 필요해서 「전체 사업」이면 사업을 고르라고 안내한다.
@@ -23,7 +25,7 @@ export function DocumentsPage() {
     {
       key: 'title',
       header: '제목',
-      className: 'w-[36%] pl-10',
+      className: 'w-[35%] pl-[43px]',
       cell: (d) => (
         <Link
           to={generatePath(paths.docDetail, { id: d.id })}
@@ -33,19 +35,22 @@ export function DocumentsPage() {
         </Link>
       ),
     },
-    { key: 'kind', header: '종류', className: 'w-[13%] pl-0', cell: () => <span className={cellText}>-</span> },
-    { key: 'business', header: '사업', className: 'w-[19%] pl-0', cell: (d) => <span className={cellText}>{businessLabel(d.business)}</span> },
-    { key: 'effective', header: '시행일', className: 'w-[16%] pl-0', cell: () => <span className={cellText}>-</span> },
+    // 열 너비는 위 가운데 위치가 나오도록 계산한 값 (35% → 4.9% · 20.5% · 21.5% · 나머지)
+    { key: 'kind', header: '종류', className: `w-[4.9%] ${centered}`, cell: () => <span className={cellText}>-</span> },
+    { key: 'business', header: '사업', className: `w-[20.5%] ${centered}`, cell: (d) => <span className={cellText}>{businessLabel(d.business)}</span> },
+    { key: 'effective', header: '시행일', className: `w-[21.5%] ${centered}`, cell: () => <span className={cellText}>-</span> },
     {
       key: 'format',
       header: <span className="sr-only">형식</span>,
-      className: 'pl-0',
+      // 마지막 열은 오른쪽 118px을 비워 가운데가 1270px에 오게 한다
+      className: `${centered} pr-[8.1%]`,
       cell: () => <span className={cellText}>PDF</span>,
     },
   ];
 
   return (
-    <div className="flex flex-col gap-4">
+    // 시안: 제목 밑줄 아래 12px에 표
+    <div className="flex flex-col gap-3">
       <h1 className="self-start border-b border-black dark:border-stone-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50">
         문서
       </h1>

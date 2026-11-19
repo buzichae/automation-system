@@ -7,8 +7,18 @@ import { ApiError } from '@/lib/api/errors';
 import { weekdayLabel } from '@/lib/date';
 import { useUrlParam } from '@/lib/url-state';
 import { cn } from '@/lib/utils';
-import type { TaskDetail, TaskLogAction } from '@/types/api';
-import { useAddTaskMemo, useCancelTask, useCancelTaskReview, useCompleteTask, useReviewTask, useTaskDetail } from '../hooks';
+import type { Person, TaskDetail, TaskLogAction } from '@/types/api';
+import {
+  useAddTaskMemo,
+  useAssignTaskOwner,
+  useCancelTask,
+  useCancelTaskReview,
+  useClaimTask,
+  useCompleteTask,
+  useReleaseTaskClaim,
+  useReviewTask,
+  useTaskDetail,
+} from '../hooks';
 
 const ACTION_LABEL: Record<TaskLogAction, string> = {
   COMPLETE: '완료',
@@ -22,6 +32,17 @@ const ACTION_LABEL: Record<TaskLogAction, string> = {
 function formatDateTime(value: string) {
   return value.replace('T', ' ').slice(0, 16);
 }
+
+function personName(person: Person) {
+  return person.name ?? person.email;
+}
+
+const primaryButton =
+  'rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold leading-4 text-white cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
+const secondaryButton =
+  'rounded-lg px-4 py-2 text-xs font-semibold leading-4 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+const errorText = (error: unknown) =>
+  error instanceof ApiError ? error.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
 /**
  * 할 일 상세 패널 (시안 기준). 주소 쿼리 `?task=123`으로 열리고, 뒤 화면을 흐리게 덮는 모달이다.
@@ -113,6 +134,8 @@ function DetailContent({ task }: { task: TaskDetail }) {
 
   const { permissions: p } = task;
   const isAlways = task.status === 'ALWAYS';
+  // 영역이 없는 할 일 = 공통 업무 (맡기 대상)
+  const isCommon = task.area === null;
   const trimmed = memo.trim();
   const clearMemo = { onSuccess: () => setMemo('') };
 
@@ -121,29 +144,35 @@ function DetailContent({ task }: { task: TaskDetail }) {
     ...(task.shiftReason && task.rawDate ? ([['원래 날짜', `${task.rawDate} (${task.shiftReason})`]] as [string, ReactNode][]) : []),
     ['과정', task.courseName],
     ['업무 단계', task.stage],
-    ['영역', task.area],
-    ['담당자', task.assignees.length > 0 ? task.assignees.map((a) => a.name ?? a.email).join(', ') : '-'],
+    ['영역', task.area ?? '공통'],
+    ['담당자', task.assignees.length > 0 ? task.assignees.map(personName).join(', ') : '-'],
+    ...(isCommon ? ([['맡은 사람', task.owner ? personName(task.owner) : '없음 (과정 담당자 모두)']] as [string, ReactNode][]) : []),
     ...(task.system ? ([['처리 시스템', task.system]] as [string, ReactNode][]) : []),
     ...(task.linkedDocument ? ([['연결 문서', task.linkedDocument.title]] as [string, ReactNode][]) : []),
   ];
 
-  const primary = 'rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold leading-4 text-white cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
-  const secondary = 'rounded-lg px-4 py-2 text-xs font-semibold leading-4 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  const primary = primaryButton;
+  const secondary = secondaryButton;
 
   return (
-    <div className="flex flex-col">
+    // 시안: 내용 너비 384px(w-96)이고 패널 오른쪽은 비워 둔다
+    <div className="flex w-96 max-w-full flex-col">
       <header className="flex flex-col items-start gap-1.5">
         <StatusBadge status={task.status} />
-        <h2 className="text-lg font-bold leading-7">
-          {task.name}
-          {task.cycleNo > 0 && ` / ${task.cycleNo}회차`}
-        </h2>
-        <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
-          {task.courseName} · {task.stage}
-        </p>
+        {/* 시안: 제목과 요약 줄은 간격 없이 붙어 있다 */}
+        <div className="flex flex-col">
+          <h2 className="text-lg font-bold leading-7">
+            {task.name}
+            {task.cycleNo > 0 && ` / ${task.cycleNo}회차`}
+          </h2>
+          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+            {task.courseName} · {task.stage}
+          </p>
+        </div>
       </header>
 
-      <div className="mt-6 h-px bg-gray-300 dark:bg-zinc-700" />
+      {/* 시안: 구분선은 패널 위에서 171px (머리 아래 29px) */}
+      <div className="mt-[29px] h-px bg-gray-300 dark:bg-zinc-700" />
 
       <Section title="마감 기간 및 정보" className="mt-10">
         <dl className="flex flex-col gap-3 text-xs font-semibold leading-5">
@@ -154,10 +183,12 @@ function DetailContent({ task }: { task: TaskDetail }) {
             </div>
           ))}
         </dl>
+        {isCommon && (p.canClaim || p.canReleaseClaim || p.canAssignOwner) && <OwnerControls task={task} />}
       </Section>
 
       {p.canMemo && (
-        <Section title="메모" className="mt-10 gap-1.5">
+        // 시안: 정보 묶음과 메모 사이 20px
+        <Section title="메모" className="mt-5 gap-1.5">
           <div className="flex flex-col gap-[3px]">
             <label htmlFor="task-memo" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
               {isAlways ? '(필수 입력)' : '(선택 입력)'}
@@ -214,11 +245,12 @@ function DetailContent({ task }: { task: TaskDetail }) {
       )}
       {failed && (
         <p role="alert" className="mt-2 text-right text-xs font-medium text-red-800 dark:text-red-300">
-          {failed.error instanceof ApiError ? failed.error.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
+          {errorText(failed.error)}
         </p>
       )}
 
-      <Section title="처리 히스토리" className="mt-10 gap-3.5">
+      {/* 시안: 메모와 처리 히스토리 사이 25px (처리 버튼은 시안에 없어 그 사이에 둠) */}
+      <Section title="처리 히스토리" className="mt-[25px] gap-3.5">
         {task.logs.length === 0 ? (
           <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">아직 처리 기록이 없어요.</p>
         ) : (
@@ -249,6 +281,77 @@ function DetailContent({ task }: { task: TaskDetail }) {
           </ol>
         )}
       </Section>
+    </div>
+  );
+}
+
+/**
+ * 공통 업무 맡기 (시안 없음 — 기존 버튼 모양으로 임시 구현).
+ * 버튼은 서버가 준 canClaim · canReleaseClaim · canAssignOwner대로 보이고,
+ * 지정 후보는 이 할 일의 담당자 목록(공통 업무는 과정 담당자 모두)이다.
+ */
+function OwnerControls({ task }: { task: TaskDetail }) {
+  const { permissions: p } = task;
+  const claim = useClaimTask();
+  const release = useReleaseTaskClaim();
+  const assign = useAssignTaskOwner();
+  const [pick, setPick] = useState(task.owner?.email ?? '');
+  const pending = claim.isPending || release.isPending || assign.isPending;
+  const failed = [claim, release, assign].find((m) => m.isError);
+  // 처리 후 응답의 맡은 사람으로 고른 값을 맞춘다 (맡기 취소 뒤 이전 사람이 남아 있지 않게)
+  const syncPick = { onSuccess: (d: TaskDetail) => setPick(d.owner?.email ?? '') };
+
+  return (
+    <div className="flex flex-col gap-2">
+      {(p.canClaim || p.canReleaseClaim) && (
+        <div className="flex flex-wrap justify-end gap-2">
+          {p.canReleaseClaim && (
+            <button type="button" disabled={pending} onClick={() => release.mutate(task.id, syncPick)} className={secondaryButton}>
+              맡기 취소
+            </button>
+          )}
+          {p.canClaim && (
+            <button type="button" disabled={pending} onClick={() => claim.mutate(task.id, syncPick)} className={primaryButton}>
+              내가 맡기
+            </button>
+          )}
+        </div>
+      )}
+      {p.canAssignOwner && (
+        <div className="flex items-end justify-end gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <label htmlFor="task-owner" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+              맡을 사람 지정
+            </label>
+            <select
+              id="task-owner"
+              value={pick}
+              onChange={(e) => setPick(e.target.value)}
+              className="h-8 rounded-lg bg-transparent px-2 text-xs font-medium outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+            >
+              <option value="">지정 안 함 (과정 담당자 모두)</option>
+              {task.assignees.map((a) => (
+                <option key={a.email} value={a.email}>
+                  {a.name ? `${a.name} (${a.email})` : a.email}
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            type="button"
+            disabled={pending || pick === (task.owner?.email ?? '')}
+            onClick={() => assign.mutate({ id: task.id, email: pick || null }, syncPick)}
+            className={secondaryButton}
+          >
+            지정
+          </button>
+        </div>
+      )}
+      {failed && (
+        <p role="alert" className="text-right text-xs font-medium text-red-800 dark:text-red-300">
+          {errorText(failed.error)}
+        </p>
+      )}
     </div>
   );
 }

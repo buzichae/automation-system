@@ -11,7 +11,8 @@ import { useKnowledge, useResolveQuestion, useSaveExample, useUnansweredQuestion
 
 const text = 'font-medium text-zinc-900 dark:text-stone-50';
 const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-stone-300';
-const button = 'rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
+// 시안: 표 안 버튼은 줄 위에서 13px
+const button = 'relative top-px rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 /** NLP의 사업 값: 빈 문자열이면 공통, 여러 개면 `;`로 이어 있다 */
 function businessText(business: string) {
@@ -50,7 +51,7 @@ export function AdminAskPage() {
   }
 
   const questionColumns: DataTableColumn<UnansweredQuestion>[] = [
-    { key: 'question', header: '질문', className: 'w-[60%] pl-10', cell: (q) => <span className={`${text} break-words`}>{q.question}</span> },
+    { key: 'question', header: '질문', className: 'w-[60%] pl-[43px]', cell: (q) => <span className={`${text} break-words`}>{q.question}</span> },
     {
       key: 'intent',
       header: '의도에 예시로 추가',
@@ -84,7 +85,7 @@ export function AdminAskPage() {
   ];
 
   const intentColumns: DataTableColumn<KnowledgeIntent>[] = [
-    { key: 'name', header: '의도', className: 'w-[26.6%] pl-10', cell: (i) => <span className={text}>{i.name}</span> },
+    { key: 'name', header: '의도', className: 'w-[26.6%] pl-[43px]', cell: (i) => <span className={text}>{i.name}</span> },
     { key: 'business', header: '사업', className: 'w-[17.4%] pl-0', cell: (i) => <span className={text}>{businessText(i.business)}</span> },
     { key: 'target', header: '연결', className: 'w-[30.2%] pl-0', cell: (i) => <span className={text}>{i.target_type} · {i.target}</span> },
     { key: 'examples', header: '예시 질문', className: 'w-[15.1%] pl-0', cell: (i) => <span className={text}>{exampleCount(i.intent_key)}개</span> },
@@ -103,7 +104,7 @@ export function AdminAskPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">물어보기 관리</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         등록·수정은 반영 작업이 끝나면 물어보기에 반영돼요. 답 없음 질문은 기존 의도의 예시로 넣어 처리해요.
       </p>
 
@@ -119,7 +120,7 @@ export function AdminAskPage() {
         </p>
       )}
 
-      <section aria-labelledby="unanswered-title" className="mt-10 flex flex-col gap-[5px]">
+      <section aria-labelledby="unanswered-title" className="mt-10 flex flex-col">
         <h2 id="unanswered-title" className={sectionTitle}>
           답 없음 질문
         </h2>
@@ -132,10 +133,10 @@ export function AdminAskPage() {
         ) : (
           <DataTable className="table-fixed" caption="답 없음 질문" columns={questionColumns} rows={questions.data.questions} getRowKey={(q) => q.id} />
         )}
-        <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">질문 기록은 한 건씩만 지울 수 있고, 질문 내용은 감사 로그에 남기지 않아요.</p>
+        <p className="mt-[5px] text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">질문 기록은 한 건씩만 지울 수 있고, 질문 내용은 감사 로그에 남기지 않아요.</p>
       </section>
 
-      <section aria-labelledby="intents-title" className="mt-10 flex flex-col">
+      <section aria-labelledby="intents-title" className="mt-[52px] flex flex-col">
         <h2 id="intents-title" className={sectionTitle}>
           의도, 예시 질문
         </h2>

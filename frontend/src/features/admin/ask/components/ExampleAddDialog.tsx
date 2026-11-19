@@ -55,11 +55,11 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
   const error = localError ?? (save.error ? (save.error instanceof ApiError ? save.error.message : '추가하지 못했어요. 잠시 뒤 다시 시도해 주세요.') : null);
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[30px] pt-[27px]">
+    <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[29px] pt-[27px]">
       <h2 id="example-add-title" className="text-lg font-bold leading-7">
         예시 추가, {intent.name}
       </h2>
-      <div className="mt-[22px] flex flex-col gap-1">
+      <div className="mt-[22px] flex w-96 max-w-full flex-col gap-1">
         <label htmlFor="example-text" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
           예시 질문
         </label>
@@ -76,7 +76,7 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
           {error}
         </p>
       )}
-      <div className="mt-[18px] flex justify-end gap-2">
+      <div className="mt-[18px] mr-0.5 flex justify-end gap-[9px]">
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>

@@ -35,7 +35,7 @@ export function AdminTemplatesPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const columns: DataTableColumn<Template>[] = [
-    { key: 'key', header: '키', className: 'w-[12.2%] pl-10', cell: (t) => <span className={strong}>{t.templateKey}</span> },
+    { key: 'key', header: '키', className: 'w-[12.2%] pl-[43px]', cell: (t) => <span className={strong}>{t.templateKey}</span> },
     {
       key: 'name',
       header: '이름',
@@ -63,7 +63,7 @@ export function AdminTemplatesPage() {
             setNotice(null);
             setEditing(t);
           }}
-          className="rounded-lg bg-zinc-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+          className="relative top-px rounded-lg bg-zinc-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
         >
           수정
         </button>
@@ -74,7 +74,7 @@ export function AdminTemplatesPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">할 일 템플릿</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         수정하면 미완료 할 일에도 적용돼요. 이미 끝낸 할 일이 새 규칙과 어긋나면 「확인 필요」로 표시돼요.
       </p>
 

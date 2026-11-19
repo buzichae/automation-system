@@ -90,7 +90,8 @@ export function AdminImportPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">과정 가져오기</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         파일을 읽어 미리보고 적용해요. 오류가 있으면 적용되지 않아요. 모두 고쳐서 다시 올려 주세요.
       </p>
 
@@ -130,7 +131,8 @@ export function AdminImportPage() {
         ) : !result ? (
           !notice && <EmptyState title="파일을 올리면 미리보기가 여기에 나와요." />
         ) : (
-          <div className="flex flex-col gap-6">
+          // 시안: 적용 버튼은 표 아래 74px
+          <div className="flex flex-col gap-[74px]">
             <DataTable
               className="table-fixed"
               caption="가져오기 미리보기"

@@ -37,7 +37,8 @@ export function MyTasksPage() {
     ...taskColumns({ onOpen: (id) => setTaskParam(String(id)) }),
     {
       key: 'complete',
-      header: '완료',
+      // 시안: 머리글 글자가 완료 버튼 안 글자와 같은 위치
+      header: <span className="pl-[11px]">완료</span>,
       className: 'w-[9%] pl-0',
       // 상시 업무는 완료 대상이 아니다(메모만). 이미 완료한 건에는 버튼을 보이지 않는다
       cell: (t) =>
@@ -74,8 +75,9 @@ export function MyTasksPage() {
       )}
 
       <section aria-labelledby="my-tasks-heading" className="flex flex-col gap-4">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 id="my-tasks-heading" className="border-b border-black pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50 dark:border-stone-50">
+        {/* 시안: 제목 밑줄이 토글 아랫변보다 5px 아래 */}
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <h1 id="my-tasks-heading" className="-mb-[5px] border-b border-black pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50 dark:border-stone-50">
             할 일 목록
           </h1>
           {canViewAll && (

@@ -24,7 +24,7 @@ export function AdminDocumentsPage() {
     {
       key: 'title',
       header: '제목',
-      className: 'w-[31.7%] pl-10',
+      className: 'w-[31.7%] pl-[43px]',
       cell: (d) => (
         <span className={text}>
           {d.title}
@@ -46,7 +46,7 @@ export function AdminDocumentsPage() {
       header: <span className="sr-only">삭제</span>,
       className: 'pl-0',
       cell: () => (
-        <button type="button" disabled title="문서 삭제 API가 아직 없어요" className="rounded-lg bg-red-400 px-3 py-1 text-lg font-bold leading-7 text-white disabled:cursor-not-allowed disabled:opacity-50">
+        <button type="button" disabled title="문서 삭제 API가 아직 없어요" className="relative top-px rounded-lg bg-red-400 px-3 py-1 text-lg font-bold leading-7 text-white disabled:cursor-not-allowed disabled:opacity-50">
           삭제
         </button>
       ),
@@ -58,7 +58,7 @@ export function AdminDocumentsPage() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">문서 업로드</h1>
-          <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">PDF는 최대 16MB예요. 텍스트가 없는 스캔 PDF는 검색에서 빠져요.</p>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">PDF는 최대 16MB예요. 텍스트가 없는 스캔 PDF는 검색에서 빠져요.</p>
         </div>
         <button
           type="button"

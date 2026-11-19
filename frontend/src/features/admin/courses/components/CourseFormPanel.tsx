@@ -25,6 +25,9 @@ type CourseFormPanelProps = {
 const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400';
 const field =
   'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
+/** 시안: 한 줄 칸은 384px(w-96), 두 칸 줄은 208px(w-52)씩 사이 28px. 스크롤바가 생기면 두 칸은 같이 줄어든다 */
+const single = 'w-96 max-w-full';
+const half = 'w-52 min-w-0 shrink';
 const button = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 function Field({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
@@ -160,10 +163,10 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
       <div className="mt-[26px] flex flex-1 flex-col gap-[18px] overflow-y-auto pb-4">
         {mode === 'create' && (
           <>
-            <Field id="course-key" title="외부키">
+            <Field id="course-key" title="외부키" className={single}>
               <input id="course-key" value={externalKey} onChange={(e) => setExternalKey(e.target.value)} maxLength={50} placeholder="C-0030~1" className={cn(field, 'placeholder:text-stone-400')} />
             </Field>
-            <Field id="course-business" title="사업">
+            <Field id="course-business" title="사업" className={single}>
               <select id="course-business" value={chosenBusiness} onChange={(e) => setBusiness(e.target.value)} className={cn(field, 'cursor-pointer')}>
                 {businessOptions.map((b) => (
                   <option key={b} value={b}>
@@ -172,7 +175,7 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
                 ))}
               </select>
             </Field>
-            <Field id="course-name" title="과정명">
+            <Field id="course-name" title="과정명" className={single}>
               <input id="course-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={field} />
             </Field>
           </>
@@ -180,10 +183,10 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
 
         {mode !== 'assign' && (
           <div className="flex gap-7">
-            <Field id="course-start" title="시작일" className="flex-1">
+            <Field id="course-start" title="시작일" className={half}>
               <input id="course-start" type="date" value={startDate} onChange={(e) => changeDates(e.target.value, endDate)} className={field} />
             </Field>
-            <Field id="course-end" title="종료일" className="flex-1">
+            <Field id="course-end" title="종료일" className={half}>
               <input id="course-end" type="date" value={endDate} onChange={(e) => changeDates(startDate, e.target.value)} className={field} />
             </Field>
           </div>
@@ -195,10 +198,10 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
 
         {mode === 'create' && (
           <div className="flex gap-7">
-            <Field id="course-capacity" title="정원" className="flex-1">
+            <Field id="course-capacity" title="정원" className={half}>
               <input id="course-capacity" type="number" min={0} value={capacity} onChange={(e) => setCapacity(e.target.value)} className={field} />
             </Field>
-            <Field id="course-org" title="조직 단위" className="flex-1">
+            <Field id="course-org" title="조직 단위" className={half}>
               <select id="course-org" value={chosenOrg} onChange={(e) => setOrgUnit(e.target.value)} className={cn(field, 'cursor-pointer')}>
                 {orgOptions.map((o) => (
                   <option key={o} value={o}>
@@ -212,7 +215,7 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
 
         {mode !== 'schedule' &&
           areaNames.map((area, i) => (
-            <Field key={area} id={`course-area-${i}`} title={`${area} 담당자`} className="mt-1.5">
+            <Field key={area} id={`course-area-${i}`} title={`${area} 담당자`} className={cn(single, i > 0 && 'mt-1.5')}>
               <select
                 id={`course-area-${i}`}
                 multiple
@@ -240,7 +243,7 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
           {localError ?? errorText(serverError)}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-[9px] pr-0.5">
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>

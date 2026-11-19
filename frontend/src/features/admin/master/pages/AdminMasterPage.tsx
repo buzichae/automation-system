@@ -19,13 +19,14 @@ function today() {
 }
 
 /** 기준 정보 한 줄: 이름(굵게) + 값들. 사용 안 함은 취소선 */
+/** 시안: 값은 254px부터 251px 칸마다 가운데 정렬 (예: 「사업 1」 354px, 「조직 단위 1」 339px) */
 function MasterRow({ title, items, last }: { title: string; items: { key: number; name: string; active: boolean }[] | undefined; last?: boolean }) {
   return (
     <div className={cn('flex min-h-16 items-center bg-white dark:bg-zinc-900', !last && 'border-b border-black dark:border-stone-500')}>
-      <div className="w-[310px] shrink-0 pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50">{title}</div>
+      <div className="w-[254px] shrink-0 pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50">{title}</div>
       <ul className="flex flex-1 flex-wrap py-4">
         {(items ?? []).map((i) => (
-          <li key={i.key} className={cn('w-[251px] text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50', !i.active && 'line-through text-stone-500')}>
+          <li key={i.key} className={cn('w-[251px] text-center text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50', !i.active && 'line-through text-stone-500')}>
             {i.name}
             {!i.active && <span className="sr-only"> (사용 안 함)</span>}
           </li>
@@ -57,7 +58,7 @@ export function AdminMasterPage() {
     .sort((a, b) => a.date.localeCompare(b.date));
 
   const columns: DataTableColumn<Holiday>[] = [
-    { key: 'date', header: '날짜', className: 'w-[26.6%] pl-10', cell: (h) => <span className={text}>{h.date} ({weekdayLabel(h.date)})</span> },
+    { key: 'date', header: '날짜', className: 'w-[26.6%] pl-[43px]', cell: (h) => <span className={text}>{h.date} ({weekdayLabel(h.date)})</span> },
     { key: 'name', header: '이름', className: 'w-[32.6%] pl-0', cell: (h) => <span className={text}>{h.name}</span> },
     { key: 'source', header: '출처', className: 'w-[30.1%] pl-0', cell: (h) => <span className={text}>{h.source === 'API' ? 'API' : '수동'}</span> },
     {
@@ -73,7 +74,7 @@ export function AdminMasterPage() {
               setNotice(null);
               remove.mutate(h.id, { onSuccess: (res) => setNotice(`${res.date} 휴무일을 지웠어요. 미완료 마감 ${res.recalculatedTasks}건을 다시 계산했어요.`) });
             }}
-            className="rounded-lg bg-zinc-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+            className="relative top-px rounded-lg bg-zinc-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
           >
             삭제
           </button>
@@ -99,7 +100,7 @@ export function AdminMasterPage() {
   return (
     <div className="flex flex-col">
       <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">기준 정보</h1>
-      <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
         사업·영역·조직 단위와 쉬는 날을 봐요. 쉬는 날이 바뀌면 영향받는 미완료 마감이 다시 계산돼요.
       </p>
 

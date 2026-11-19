@@ -2,12 +2,15 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { TaskDetail } from '@/types/api';
 import {
   addTaskMemo,
+  assignTaskOwner,
   cancelTask,
   cancelTaskReview,
+  claimTask,
   completeTask,
   getAssigneeHome,
   getMyTasks,
   getTask,
+  releaseTaskClaim,
   reviewTask,
   reviewTasks,
 } from './api';
@@ -79,6 +82,37 @@ export function useReviewTask() {
 export function useCancelTaskReview() {
   const afterChange = useAfterTaskChange();
   return useMutation({ mutationFn: cancelTaskReview, onSuccess: afterChange });
+}
+
+/**
+ * 공통 업무 맡기·취소·지정. 맡은 사람이 바뀌면 다른 담당자의 「내 할 일」·홈 집계도 바뀌어 목록을 다시 불러온다.
+ * 실패하면(그 사이 다른 사람이 맡음 등) 상세를 다시 불러와 지금 맡은 사람을 보여 준다.
+ */
+function useRefetchDetailOnError() {
+  const queryClient = useQueryClient();
+  return (id: number) => void queryClient.invalidateQueries({ queryKey: tasksKeys.detail(id) });
+}
+
+export function useClaimTask() {
+  const afterChange = useAfterTaskChange();
+  const refetch = useRefetchDetailOnError();
+  return useMutation({ mutationFn: claimTask, onSuccess: afterChange, onError: (_e, id) => refetch(id) });
+}
+
+export function useReleaseTaskClaim() {
+  const afterChange = useAfterTaskChange();
+  const refetch = useRefetchDetailOnError();
+  return useMutation({ mutationFn: releaseTaskClaim, onSuccess: afterChange, onError: (_e, id) => refetch(id) });
+}
+
+export function useAssignTaskOwner() {
+  const afterChange = useAfterTaskChange();
+  const refetch = useRefetchDetailOnError();
+  return useMutation({
+    mutationFn: ({ id, email }: { id: number; email: string | null }) => assignTaskOwner(id, email),
+    onSuccess: afterChange,
+    onError: (_e, { id }) => refetch(id),
+  });
 }
 
 /**
