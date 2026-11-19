@@ -158,7 +158,14 @@ function DetailContent({ task }: { task: TaskDetail }) {
     // 시안: 내용 너비 384px(w-96)이고 패널 오른쪽은 비워 둔다
     <div className="flex w-96 max-w-full flex-col">
       <header className="flex flex-col items-start gap-1.5">
-        <StatusBadge status={task.status} />
+        {task.needsAttention ? (
+          <div className="flex items-center gap-1.5">
+            <StatusBadge status={task.status} />
+            <StatusBadge status="NEEDS_ATTENTION" />
+          </div>
+        ) : (
+          <StatusBadge status={task.status} />
+        )}
         {/* 시안: 제목과 요약 줄은 간격 없이 붙어 있다 */}
         <div className="flex flex-col">
           <h2 className="text-lg font-bold leading-7">
