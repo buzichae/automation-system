@@ -316,11 +316,22 @@ public class TaskSearchService {
      * 영역 리더가 「보기만」 하는 같은 조직 다른 영역 할 일은 확인 대기여도 false (16번)
      */
     private static boolean canConfirm(CurrentUser user, Row r) {
-        Access access = TaskScopePolicy.access(user,
+        return TaskActionPolicy.canConfirm(reviewAccess(user, r), facts(r));
+    }
+
+    /** 지금 확인 필요 해결 표시를 할 수 있는지 (상세 permissions.canResolveAttention 과 같은 판정, 확인 범위와 같음) */
+    private static boolean canResolveAttention(CurrentUser user, Row r) {
+        return r.needsAttention() && TaskActionPolicy.canResolveAttention(reviewAccess(user, r), facts(r));
+    }
+
+    private static Access reviewAccess(CurrentUser user, Row r) {
+        return TaskScopePolicy.access(user,
                 new TaskScopePolicy.TaskLocation(r.orgUnitId(), r.publicOrg(), r.areaId(), false));   // 담당 여부는 확인 권한과 무관
-        TaskFacts facts = new TaskFacts(r.done() ? TaskStatus.DONE : TaskStatus.TODO, r.always(), r.reviewRequired(),
-                r.reviewed(), null, null);
-        return TaskActionPolicy.canConfirm(access, facts);
+    }
+
+    private static TaskFacts facts(Row r) {
+        return new TaskFacts(r.done() ? TaskStatus.DONE : TaskStatus.TODO, r.always(), r.reviewRequired(),
+                r.reviewed(), null, null, r.needsAttention());
     }
 
     private List<TaskResponse> toResponses(CurrentUser user, List<Row> rows) {
@@ -333,7 +344,7 @@ public class TaskSearchService {
                 r.templateKey(), r.name(), r.stage(), r.area(), tags.getOrDefault(r.templateId(), List.of()),
                 r.cycleNo(), r.baseDate(), r.offsetDays(), r.rawDate(), r.dueDate(), r.shiftReason(), r.status(),
                 r.reviewRequired(), r.done(), r.reviewed(), r.needsAttention(), canConfirm(user, r),
-                assignees.of(r.courseId(), r.areaId()), owners.apply(r.ownerId()))).toList();
+                canResolveAttention(user, r), assignees.of(r.courseId(), r.areaId()), owners.apply(r.ownerId()))).toList();
     }
 
     /** "OVERDUE,DUE_SOON" → 목록. 모르는 값이면 400 */

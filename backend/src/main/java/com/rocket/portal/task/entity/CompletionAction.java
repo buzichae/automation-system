@@ -13,7 +13,8 @@ public enum CompletionAction implements CsvLabeled {
     REVIEW("확인"),
     // TODO(확인 필요): 더미 팩에는 아래 두 값의 CSV 표기가 없다. 내보내기 전에 표기 확인
     REVIEW_CANCEL("확인 취소"),
-    MEMO("메모");
+    MEMO("메모"),
+    ATTENTION_RESOLVE("확인 필요 해결");
 
     private final String csvLabel;
 

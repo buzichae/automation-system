@@ -56,6 +56,8 @@ public enum AuditAction {
     TASK_REVIEW_CANCEL,
     /** 상시 업무 메모 */
     TASK_MEMO,
+    /** 확인 필요 해결 표시 (질의응답 23·26번, 운영 측 요청) */
+    TASK_ATTENTION_RESOLVE,
     /** 공통 업무를 맡은 사람 변경 (이전·이후 사용자 ID, via CLAIM 내가 맡기 · RELEASE 맡기 취소 · ASSIGN 지정) */
     TASK_OWNER_CHANGE,
     /** 과정 삭제. result ARCHIVED(보관) · DELETED(실제 삭제) (질의응답 28번) */

@@ -240,6 +240,19 @@ public class Task {
         return true;
     }
 
+    /**
+     * 확인 필요 해결 표시 (질의응답 23·26번, 운영 측 요청). 완료 기록·리더 확인·마감은 그대로 두고 표시만 끈다.
+     * TODO(추후 논의): 완료 할 일은 계산값을 바꾸지 않으므로, 해결한 뒤 같은 템플릿을 다시 고치거나 과정 일정을 다시 바꾸면
+     * 이미 해결한 어긋남으로도 다시 확인 필요가 된다. 해결할 때 새 계산을 받아들일지 정해지면 여기서 처리
+     */
+    public void resolveAttention(OffsetDateTime now) {
+        if (!needsAttention) {
+            throw new IllegalStateException("확인 필요가 아닌 할 일입니다 (할 일 " + id + ")");
+        }
+        this.needsAttention = false;
+        this.updatedAt = now;
+    }
+
     /** 새 계산과 값이 다른지 (미리보기·템플릿 변경 판정). p 가 null 이면 새 계산에 없음 */
     public boolean planDiffers(PlannedTask p) {
         return p == null || !samePlan(p);

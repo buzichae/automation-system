@@ -270,6 +270,9 @@ public class CourseSeeder {
             case MEMO -> {
                 // 메모는 상태를 바꾸지 않는다
             }
+            case ATTENTION_RESOLVE -> {
+                // 확인 필요 표시만 끈다. 예시 데이터에는 확인 필요가 없어 바꿀 캐시가 없음
+            }
         }
         s.touched = true;
     }

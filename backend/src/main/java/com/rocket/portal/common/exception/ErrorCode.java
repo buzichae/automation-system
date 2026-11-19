@@ -57,6 +57,8 @@ public enum ErrorCode {
     TASK_NOT_COMMON(HttpStatus.CONFLICT, "영역이 정해진 할 일은 과정 담당 배정으로 맡습니다."),
     TASK_ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 다른 담당자가 맡은 할 일입니다."),
     OWNER_NOT_ASSIGNEE(HttpStatus.UNPROCESSABLE_CONTENT, "이 과정의 담당자만 맡을 수 있습니다."),
+    // 명세서에 없는 코드. 확인 필요 해결 표시 (운영 측 요청, API 모양은 백엔드 제안)
+    TASK_NOT_NEEDS_ATTENTION(HttpStatus.CONFLICT, "확인 필요 항목이 아닙니다."),
 
     // 04-ask-documents.md (NLP 프록시에서 Spring 이 만드는 코드, 메시지·코드는 명세서 그대로)
     NLP_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "물어보기 서비스에 연결할 수 없습니다."),

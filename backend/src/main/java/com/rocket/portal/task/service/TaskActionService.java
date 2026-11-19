@@ -159,6 +159,38 @@ public class TaskActionService {
     }
 
     /**
+     * 확인 필요 해결 표시 (질의응답 23·26번, 운영 측 요청 「해결했다」 버튼). 확인 범위의 리더·관리자만 (23번 → 16번 표).
+     * 완료 기록·리더 확인·마감은 그대로 두고 표시만 끈 뒤 ATTENTION_RESOLVE 기록을 남긴다.
+     * 표시가 꺼지면 하루 1회 알림의 확인 필요 단계에서도 빠진다 (AlertTaskReader 는 needs_attention 인 것만 읽음).
+     * 판정 순서: 없음·못 봄(404·403) → 상시 업무(409) → 확인 필요 아님(409) → 권한(403)
+     */
+    @Transactional
+    public TaskDetailResponse resolveAttention(CurrentUser user, long id, String memo) {
+        TaskContext ctx = query.load(user, id);
+        Task task = ctx.task();
+        if (ctx.always()) {
+            throw new BusinessException(ErrorCode.TASK_ALWAYS_OPEN, ALWAYS_NOT_ACTIONABLE);
+        }
+        if (!task.isNeedsAttention()) {
+            throw new BusinessException(ErrorCode.TASK_NOT_NEEDS_ATTENTION);
+        }
+        if (!TaskActionPolicy.canResolveAttention(ctx.access(), ctx.facts())) {
+            if (!user.isLeader() && !user.isAdmin()) {
+                throw new BusinessException(ErrorCode.FORBIDDEN, "확인 필요 해결 권한이 없습니다.");
+            }
+            throw new BusinessException(ErrorCode.OUT_OF_SCOPE, TaskQueryService.OUT_OF_SCOPE_MESSAGE);
+        }
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
+        task.resolveAttention(now);
+        saveOrConflict(task, ErrorCode.TASK_NOT_NEEDS_ATTENTION);
+        String note = memo == null || memo.isBlank() ? null : memo.strip();
+        record(CompletionLog.of(task.getId(), CompletionAction.ATTENTION_RESOLVE, user.id(),
+                TaskActionPolicy.actingRole(user, false), null, now, note));
+        return respond(user, ctx);
+    }
+
+    /**
      * 상시 업무 메모 (24번, 추가 답변). 상태는 바뀌지 않고 MEMO 기록만 쌓인다.
      * 권한은 완료와 같은 범위 (운영 측 추가 답변: 다른 영역 할 일은 메모 불가).
      */
@@ -208,6 +240,7 @@ public class TaskActionService {
             case REVIEW -> AuditAction.TASK_REVIEW;
             case REVIEW_CANCEL -> AuditAction.TASK_REVIEW_CANCEL;
             case MEMO -> AuditAction.TASK_MEMO;
+            case ATTENTION_RESOLVE -> AuditAction.TASK_ATTENTION_RESOLVE;
         };
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("completionLogId", saved.getId());

@@ -2,6 +2,7 @@ package com.rocket.portal.task.controller;
 
 import com.rocket.portal.common.response.PageResponse;
 import com.rocket.portal.security.CurrentUser;
+import com.rocket.portal.task.dto.AttentionResolveRequest;
 import com.rocket.portal.task.dto.BulkReviewRequest;
 import com.rocket.portal.task.dto.BulkReviewResponse;
 import com.rocket.portal.task.dto.CompleteRequest;
@@ -104,6 +105,14 @@ public class TaskController {
     public ResponseEntity<TaskDetailResponse> cancelReview(@AuthenticationPrincipal CurrentUser user,
                                                            @PathVariable long id) {
         return ResponseEntity.ok(taskActionService.cancelReview(user, id));
+    }
+
+    /** 확인 필요 해결 표시 (명세서에 없음, 운영 측 요청·질의응답 23번). 본문 없이 보내도 된다 */
+    @PostMapping("/{id}/attention/resolve")
+    public ResponseEntity<TaskDetailResponse> resolveAttention(@AuthenticationPrincipal CurrentUser user,
+                                                               @PathVariable long id,
+                                                               @RequestBody(required = false) AttentionResolveRequest body) {
+        return ResponseEntity.ok(taskActionService.resolveAttention(user, id, body == null ? null : body.memo()));
     }
 
     @PostMapping("/{id}/memo")

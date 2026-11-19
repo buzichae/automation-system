@@ -110,6 +110,21 @@ class TaskActionPolicyTest {
     }
 
     @Test
+    @DisplayName("확인 필요 해결 (23번): 완료 + 확인 필요 + 확인 범위의 리더·관리자만. 담당자·보기만 되는 리더는 불가")
+    void resolveAttention() {
+        TaskFacts flagged = new TaskFacts(TaskStatus.DONE, false, true, true, Role.ASSIGNEE, Role.LEADER, true);
+        assertThat(TaskActionPolicy.permissions(LEADER, Access.REVIEW, false, flagged).canResolveAttention()).isTrue();
+        assertThat(TaskActionPolicy.permissions(ADMIN, Access.REVIEW, false, flagged).canResolveAttention()).isTrue();
+        assertThat(TaskActionPolicy.canResolveAttention(Access.VIEW, flagged)).isFalse();     // 담당자·보기만 되는 리더
+        assertThat(TaskActionPolicy.canResolveAttention(Access.NONE, flagged)).isFalse();
+        // 확인 필요가 아니면 불가
+        assertThat(TaskActionPolicy.canResolveAttention(Access.REVIEW, REVIEWED_BY_LEADER)).isFalse();
+        // 다른 권한은 그대로 (확인 필요여도 리더 확인된 완료의 취소는 관리자만)
+        assertThat(TaskActionPolicy.permissions(LEADER, Access.REVIEW, false, flagged))
+                .isEqualTo(new Permissions(false, false, false, false, false, false, false, false, true));
+    }
+
+    @Test
     @DisplayName("기록에 남길 역할: 이 할 일의 담당자면 담당자, 아니면 리더·관리자로서 대신 처리")
     void actingRole() {
         CurrentUser leaderAndAssignee = user(ORG_1, orgLeader(ORG_1), assignee());

@@ -722,6 +722,136 @@ class TaskApiTest {
     }
 
     @Nested
+    @DisplayName("확인 필요 해결 POST /api/tasks/{id}/attention/resolve (23·26번, 운영 측 요청)")
+    class ResolveAttention {
+
+        /** 담당자가 완료했는데 바뀐 템플릿·일정과 맞지 않아 확인 필요가 된 상태 */
+        private long flagged(long courseId) {
+            long id = taskId(courseId, T_REVIEW);
+            completedByUser01(id);
+            jdbc.sql("UPDATE task SET needs_attention = true WHERE id = :id").param("id", id).update();
+            return id;
+        }
+
+        private boolean needsAttention(long id) {
+            return jdbc.sql("SELECT needs_attention FROM task WHERE id = :id").param("id", id).query(Boolean.class).single();
+        }
+
+        @Test
+        @DisplayName("리더: 표시만 꺼지고 완료는 그대로, 처리 기록(ATTENTION_RESOLVE + 메모)·감사 로그가 남음")
+        void byLeader() throws Exception {
+            long id = flagged(COURSE_1);
+            detail(ORG_LEADER, id)
+                    .andExpect(jsonPath("$.needsAttention").value(true))
+                    .andExpect(jsonPath("$.permissions.canResolveAttention").value(true));
+
+            action(ORG_LEADER, id, "attention/resolve", "{\"memo\":\"기록 확인함\"}")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.needsAttention").value(false))
+                    .andExpect(jsonPath("$.isDone").value(true))
+                    .andExpect(jsonPath("$.status").value("AWAITING_REVIEW"))          // 리더 확인과는 별개
+                    .andExpect(jsonPath("$.permissions.canResolveAttention").value(false))
+                    .andExpect(jsonPath("$.logs[*].action", contains("ATTENTION_RESOLVE", "COMPLETE")))
+                    .andExpect(jsonPath("$.logs[0].actor.email").value(ORG_LEADER))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("LEADER"))
+                    .andExpect(jsonPath("$.logs[0].memo").value("기록 확인함"));
+
+            var row = jdbc.sql("SELECT status, completed_by, needs_attention FROM task WHERE id = :id")
+                    .param("id", id).query().singleRow();
+            assertThat(row).containsEntry("status", "DONE").containsEntry("completed_by", 4L)
+                    .containsEntry("needs_attention", false);
+            assertThat(jdbc.sql("""
+                    SELECT count(*) FROM audit_log
+                     WHERE action = 'TASK_ATTENTION_RESOLVE' AND target_type = 'TASK' AND target_id = :id AND actor_id = 2""")
+                    .param("id", id).query(Integer.class).single()).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("관리자: 본문 없이도 됨 (메모 없음). 리더 확인된 할 일도 확인은 그대로")
+        void byAdminWithoutBody() throws Exception {
+            long id = flagged(COURSE_1);
+            reviewedByLeader(id);
+            action(ADMIN, id, "attention/resolve", null)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.needsAttention").value(false))
+                    .andExpect(jsonPath("$.isConfirmed").value(true))
+                    .andExpect(jsonPath("$.logs[0].action").value("ATTENTION_RESOLVE"))
+                    .andExpect(jsonPath("$.logs[0].actorRole").value("ADMIN"))
+                    .andExpect(jsonPath("$.logs[0].memo").value(nullValue()));
+        }
+
+        @Test
+        @DisplayName("폐쇄된 조직의 과정은 다른 조직 리더도 해결 (10·15번, 확인 범위와 같음)")
+        void closedOrg() throws Exception {
+            long id = flagged(COURSE_CLOSED);
+            action(OTHER_ORG_LEADER, id, "attention/resolve", null).andExpect(status().isOk());
+            assertThat(needsAttention(id)).isFalse();
+        }
+
+        @Test
+        @DisplayName("확인 필요가 아니면 409, 이미 해결했으면 409 TASK_NOT_NEEDS_ATTENTION, 상시 업무 409 TASK_ALWAYS_OPEN")
+        void conflicts() throws Exception {
+            long id = taskId(COURSE_1, T_REVIEW);
+            completedByUser01(id);
+            action(ADMIN, id, "attention/resolve", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_NEEDS_ATTENTION"))
+                    .andExpect(jsonPath("$.error.message").value("확인 필요 항목이 아닙니다."));
+
+            long flaggedId = flagged(COURSE_ORG2);
+            action(ADMIN, flaggedId, "attention/resolve", null).andExpect(status().isOk());
+            action(ADMIN, flaggedId, "attention/resolve", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_NOT_NEEDS_ATTENTION"));
+            assertThat(logCount(flaggedId)).isEqualTo(2);                         // 완료 + 해결 한 번
+
+            action(ADMIN, taskId(COURSE_1, T_ALWAYS), "attention/resolve", null)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.error.code").value("TASK_ALWAYS_OPEN"));
+        }
+
+        @Test
+        @DisplayName("담당자 403 FORBIDDEN, 보기만 되는 영역 리더 403 OUT_OF_SCOPE (23번 → 16번 표)")
+        void forbidden() throws Exception {
+            long id = flagged(COURSE_1);
+            action(USER01, id, "attention/resolve", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("FORBIDDEN"))
+                    .andExpect(jsonPath("$.error.message").value("확인 필요 해결 권한이 없습니다."));
+
+            long orgTwo = flagged(COURSE_ORG2);                                    // 조직 2 의 영역 1 → 영역 2 리더는 보기만
+            action(OTHER_AREA_LEADER, orgTwo, "attention/resolve", null)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.error.code").value("OUT_OF_SCOPE"));
+
+            assertThat(needsAttention(id)).isTrue();
+            assertThat(needsAttention(orgTwo)).isTrue();
+            assertThat(logCount(id)).isEqualTo(1);
+        }
+
+        @Test
+        @DisplayName("목록 canResolveAttention: 확인 필요 + 확인 범위만 true. 담당자·보기만 되는 리더는 false")
+        void listFlag() throws Exception {
+            flagged(COURSE_ORG2);
+            mvc.perform(get("/api/tasks").cookie(loginAs(OTHER_ORG_LEADER)).param("scope", "leader")
+                            .param("courseId", String.valueOf(COURSE_ORG2)).param("done", "true"))
+                    .andExpect(jsonPath("$.items[0].needsAttention").value(true))
+                    .andExpect(jsonPath("$.items[0].canResolveAttention").value(true));
+            mvc.perform(get("/api/tasks").cookie(loginAs(OTHER_AREA_LEADER)).param("scope", "leader")
+                            .param("courseId", String.valueOf(COURSE_ORG2)).param("done", "true"))
+                    .andExpect(jsonPath("$.items[0].needsAttention").value(true))
+                    .andExpect(jsonPath("$.items[0].canResolveAttention").value(false));
+
+            flagged(COURSE_1);
+            mvc.perform(get("/api/tasks/my").cookie(loginAs(USER01)).param("done", "true"))
+                    .andExpect(jsonPath("$.items[0].needsAttention").value(true))      // 담당자도 표시는 봄
+                    .andExpect(jsonPath("$.items[0].canResolveAttention").value(false));
+            mvc.perform(get("/api/tasks").cookie(loginAs(ORG_LEADER)).param("scope", "leader").param("done", "false"))
+                    .andExpect(jsonPath("$.items[*].canResolveAttention", everyItem(is(false))));
+        }
+    }
+
+    @Nested
     @DisplayName("리더 확인 일괄 POST /api/tasks/review")
     class BulkReview {
 

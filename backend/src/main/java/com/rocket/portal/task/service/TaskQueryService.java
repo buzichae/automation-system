@@ -84,7 +84,7 @@ public class TaskQueryService {
             boolean reviewed = task.getReviewedAt() != null;
             return new TaskFacts(task.getStatus(), always(), task.isRequiresLeaderCheck(), reviewed,
                     done ? lastRole(CompletionAction.COMPLETE) : null,
-                    reviewed ? lastRole(CompletionAction.REVIEW) : null);
+                    reviewed ? lastRole(CompletionAction.REVIEW) : null, task.isNeedsAttention());
         }
 
         private Role lastRole(CompletionAction action) {
