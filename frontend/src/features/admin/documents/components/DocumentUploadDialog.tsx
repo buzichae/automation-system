@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useBusinesses } from '@/features/admin/master';
-import { ApiError } from '@/lib/api/errors';
+import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { useUploadDocument } from '../hooks';
 
@@ -78,7 +78,7 @@ function UploadForm({ onStarted, onClose }: Omit<DocumentUploadDialogProps, 'ope
     upload.mutate({ file, title: trimmed, business }, { onSuccess: (res) => onStarted(res.job_id, trimmed) });
   }
 
-  const error = localError ?? (upload.error ? (upload.error instanceof ApiError ? upload.error.message : '올리지 못했어요. 잠시 뒤 다시 시도해 주세요.') : null);
+  const error = localError ?? (upload.error ? (nlpErrorText(upload.error) ?? (upload.error instanceof ApiError ? upload.error.message : '올리지 못했어요. 잠시 뒤 다시 시도해 주세요.')) : null);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2.5 px-[34px] pb-[30px] pt-[27px]">

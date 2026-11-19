@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { ApiError } from '@/lib/api/errors';
+import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import type { KnowledgeIntent } from '../api';
 import { useSaveExample } from '../hooks';
@@ -52,7 +52,7 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
     save.mutate({ intent_key: intent.intent_key, example: text }, { onSuccess: (res) => onStarted(res.job_id, text) });
   }
 
-  const error = localError ?? (save.error ? (save.error instanceof ApiError ? save.error.message : '추가하지 못했어요. 잠시 뒤 다시 시도해 주세요.') : null);
+  const error = localError ?? (save.error ? (nlpErrorText(save.error) ?? (save.error instanceof ApiError ? save.error.message : '추가하지 못했어요. 잠시 뒤 다시 시도해 주세요.')) : null);
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[29px] pt-[27px]">

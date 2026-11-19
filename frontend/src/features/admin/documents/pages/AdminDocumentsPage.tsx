@@ -4,6 +4,7 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { JobStatusNotice, useKnowledge, type KnowledgeDocument } from '@/features/admin/ask';
+import { nlpErrorText } from '@/lib/api/errors';
 import { DocumentUploadDialog } from '../components/DocumentUploadDialog';
 
 const text = 'font-medium text-zinc-900 dark:text-stone-50';
@@ -80,7 +81,7 @@ export function AdminDocumentsPage() {
         {knowledge.isPending ? (
           <LoadingState label="문서를 불러오는 중" />
         ) : knowledge.isError ? (
-          <ErrorState title="문서 목록을 불러오지 못했어요." onRetry={() => void knowledge.refetch()} />
+          <ErrorState title="문서 목록을 불러오지 못했어요." description={nlpErrorText(knowledge.error)} onRetry={() => void knowledge.refetch()} />
         ) : documents.length === 0 ? (
           <EmptyState title="등록된 문서가 없어요." />
         ) : (

@@ -4,6 +4,7 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
+import { nlpErrorText } from '@/lib/api/errors';
 import { useBusinessStore } from '@/stores/business';
 import type { PortalDocument } from '../api';
 import { useDocuments } from '../hooks';
@@ -59,7 +60,7 @@ export function DocumentsPage() {
       ) : documents.isPending ? (
         <LoadingState label="문서를 불러오는 중" />
       ) : documents.isError ? (
-        <ErrorState title="문서 목록을 불러오지 못했어요." onRetry={() => void documents.refetch()} />
+        <ErrorState title="문서 목록을 불러오지 못했어요." description={nlpErrorText(documents.error)} onRetry={() => void documents.refetch()} />
       ) : documents.data.documents.length === 0 ? (
         <EmptyState title="볼 수 있는 문서가 없어요." />
       ) : (

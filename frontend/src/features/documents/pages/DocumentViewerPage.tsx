@@ -4,6 +4,7 @@ import { paths } from '@/app/paths';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
+import { nlpErrorText } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import { useBusinessStore } from '@/stores/business';
 import { documentFileUrl } from '../api';
@@ -38,7 +39,7 @@ export function DocumentViewerPage() {
       ) : documents.isPending ? (
         <LoadingState label="문서를 불러오는 중" rows={3} />
       ) : documents.isError ? (
-        <ErrorState title="문서를 불러오지 못했어요." onRetry={() => void documents.refetch()} />
+        <ErrorState title="문서를 불러오지 못했어요." description={nlpErrorText(documents.error)} onRetry={() => void documents.refetch()} />
       ) : !doc ? (
         <EmptyState
           title="문서를 찾을 수 없어요."

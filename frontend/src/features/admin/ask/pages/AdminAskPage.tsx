@@ -3,7 +3,7 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
-import { ApiError } from '@/lib/api/errors';
+import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import type { KnowledgeIntent, UnansweredQuestion } from '../api';
 import { ExampleAddDialog } from '../components/ExampleAddDialog';
 import { JobStatusNotice } from '../components/JobStatusNotice';
@@ -116,7 +116,7 @@ export function AdminAskPage() {
       />
       {actionError && (
         <p role="alert" className="mt-4 text-base font-medium text-red-800 dark:text-red-300">
-          {actionError instanceof ApiError ? actionError.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.'}
+          {nlpErrorText(actionError) ?? (actionError instanceof ApiError ? actionError.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.')}
         </p>
       )}
 
@@ -127,7 +127,7 @@ export function AdminAskPage() {
         {questions.isPending ? (
           <LoadingState label="답 없음 질문을 불러오는 중" rows={2} />
         ) : questions.isError ? (
-          <ErrorState title="답 없음 질문을 불러오지 못했어요." onRetry={() => void questions.refetch()} />
+          <ErrorState title="답 없음 질문을 불러오지 못했어요." description={nlpErrorText(questions.error)} onRetry={() => void questions.refetch()} />
         ) : questions.data.questions.length === 0 ? (
           <EmptyState title="처리할 답 없음 질문이 없어요." className="py-8" />
         ) : (
@@ -143,7 +143,7 @@ export function AdminAskPage() {
         {knowledge.isPending ? (
           <LoadingState label="의도를 불러오는 중" />
         ) : knowledge.isError ? (
-          <ErrorState title="의도 목록을 불러오지 못했어요." onRetry={() => void knowledge.refetch()} />
+          <ErrorState title="의도 목록을 불러오지 못했어요." description={nlpErrorText(knowledge.error)} onRetry={() => void knowledge.refetch()} />
         ) : intents.length === 0 ? (
           <EmptyState title="등록된 의도가 없어요." className="py-8" />
         ) : (

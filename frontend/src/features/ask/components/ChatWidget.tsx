@@ -2,7 +2,7 @@ import { SendHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { documentFileUrl } from '@/features/documents';
-import { ApiError } from '@/lib/api/errors';
+import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import { useUrlParam } from '@/lib/url-state';
 import { useBusinessStore } from '@/stores/business';
 import type { AskResult } from '../api';
@@ -18,7 +18,7 @@ type ChatMessage = NewMessage & { id: number };
 const MAX_LENGTH = 2000;
 
 function errorText(error: unknown) {
-  return error instanceof ApiError ? error.message : '답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+  return nlpErrorText(error) ?? (error instanceof ApiError ? error.message : '답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
 }
 
 const bubble = 'max-w-[85%] rounded-[32px] px-4 py-1.5 text-base font-medium leading-6 whitespace-pre-line break-words';
