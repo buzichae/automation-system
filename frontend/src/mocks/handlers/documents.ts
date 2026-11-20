@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { env } from '@/config/env';
-import type { Job, Knowledge, KnowledgeExample, KnowledgeIntent, UnansweredQuestion } from '@/features/admin/ask';
+import type { AskSettings, IntentInput, Job, Knowledge, KnowledgeExample, KnowledgeIntent, KnowledgeQa, UnansweredQuestion } from '@/features/admin/ask';
 import type { PortalDocument } from '@/features/documents';
 import { currentUser } from '../data/db';
 import { fail } from './errors';
@@ -19,6 +19,9 @@ const documents: PortalDocument[] = [
 const intents: KnowledgeIntent[] = [1, 2, 3].map((n) => ({
   intent_key: `intent-${n}`, name: `의도 ${n}`, business: n === 3 ? '사업 1;사업 2' : '', target_type: 'QA', target: `QA-0${n}`, qa_keys: [`QA-0${n}`], active: true,
 }));
+const qa: KnowledgeQa[] = [1, 2, 3].map((n) => ({
+  qa_key: `QA-0${n}`, question: `예시 Q&A 질문 ${n}`, answer: `예시 답변 ${n}`, business: '', source_doc_id: 'doc-1', source_page: n, active: true,
+}));
 const examples: KnowledgeExample[] = [
   { id: 'ex-1', intent_key: 'intent-1', example: '예시 질문 1', active: true },
   { id: 'ex-2', intent_key: 'intent-1', example: '예시 질문 2', active: true },
@@ -27,6 +30,11 @@ const questions: UnansweredQuestion[] = [1, 2].map((n) => ({
   id: n, business: '사업 1', question: `답을 못 찾은 질문 ${n}`, created_at: '2026-11-12T01:23:45Z',
   result: { kind: 'no_answer' }, reported_no_answer: n === 2, resolved: false,
 }));
+
+const settings: AskSettings = {
+  answer_threshold: 0.92, no_answer_threshold: 0.88, minimum_margin: 0.05, qa_min_score: 0.5, qa_min_margin: 0.05,
+  document_min_score: 0.3, chunk_tokens: 200, chunk_overlap: 40, screen_routes: { my_tasks: '/my-tasks' },
+};
 
 /** 반영 작업: 한 번 조회하면 running, 두 번째부터 done(그때 apply로 지식에 넣는다) */
 const jobs = new Map<string, { polls: number; apply: () => void }>();
@@ -56,13 +64,10 @@ export const documentHandlers = [
     const body: Knowledge = {
       revision: 1,
       intents,
-      qa: [],
+      qa,
       examples,
       documents: documents.map((d) => ({ ...d, active: true })),
-      settings: {
-        answer_threshold: 0.92, no_answer_threshold: 0.88, minimum_margin: 0.05, qa_min_score: 0.5, qa_min_margin: 0.05,
-        document_min_score: 0.3, chunk_tokens: 200, chunk_overlap: 40, screen_routes: {},
-      },
+      settings: { ...settings },
     };
     return HttpResponse.json(body);
   }),
@@ -82,6 +87,24 @@ export const documentHandlers = [
     if (job.polls === 2) job.apply();
     const body: Job = job.polls >= 2 ? { id, status: 'done', revision: 2 } : { id, status: 'running' };
     return HttpResponse.json(body);
+  }),
+
+  http.post(`${API}/admin/intents`, async ({ request }) => {
+    if (!isAdmin()) return fail(403, 'forbidden', '관리자만 쓸 수 있습니다.');
+    const body = (await request.json()) as IntentInput;
+    if (!body.name || !body.target_type || !body.target) return fail(400, 'invalid_request', '요청을 확인해 주세요.');
+    const intent: KnowledgeIntent = {
+      intent_key: `intent-${intents.length + 1}`, name: body.name, business: body.business ?? '', target_type: body.target_type,
+      target: body.target, qa_keys: body.qa_keys ?? [], active: true,
+    };
+    return startJob(() => intents.push(intent));
+  }),
+
+  http.patch(`${API}/admin/ask-settings`, async ({ request }) => {
+    if (!isAdmin()) return fail(403, 'forbidden', '설정 변경 권한이 없습니다.');
+    const body = (await request.json()) as Record<string, number>;
+    if (Object.keys(body).some((k) => !(k in settings) || k === 'screen_routes')) return fail(400, 'invalid_request', '요청을 확인해 주세요.');
+    return startJob(() => Object.assign(settings, body));
   }),
 
   http.post(`${API}/admin/examples`, async ({ request }) => {

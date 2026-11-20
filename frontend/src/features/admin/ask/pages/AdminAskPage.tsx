@@ -5,7 +5,9 @@ import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
 import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import type { KnowledgeIntent, UnansweredQuestion } from '../api';
+import { AskSettingsForm } from '../components/AskSettingsForm';
 import { ExampleAddDialog } from '../components/ExampleAddDialog';
+import { IntentAddDialog } from '../components/IntentAddDialog';
 import { JobStatusNotice } from '../components/JobStatusNotice';
 import { useKnowledge, useResolveQuestion, useSaveExample, useUnansweredQuestions } from '../hooks';
 
@@ -30,6 +32,7 @@ export function AdminAskPage() {
   const resolve = useResolveQuestion();
   const [picked, setPicked] = useState<Record<number, string>>({});
   const [adding, setAdding] = useState<KnowledgeIntent | null>(null);
+  const [addingIntent, setAddingIntent] = useState(false);
   const [job, setJob] = useState<{ id: string; label: string } | null>(null);
 
   const intents = (knowledge.data?.intents ?? []).filter((i) => i.active);
@@ -137,9 +140,15 @@ export function AdminAskPage() {
       </section>
 
       <section aria-labelledby="intents-title" className="mt-[52px] flex flex-col">
-        <h2 id="intents-title" className={sectionTitle}>
-          의도, 예시 질문
-        </h2>
+        <div className="flex items-end justify-between gap-4">
+          <h2 id="intents-title" className={sectionTitle}>
+            의도, 예시 질문
+          </h2>
+          {/* 시안 없음: 표 위 오른쪽에 둔 임시 버튼. 연결 대상 목록이 지식 전체에 있어 불러온 뒤에만 연다 */}
+          <button type="button" disabled={!knowledge.data} onClick={() => setAddingIntent(true)} className={`${button} bg-orange-600`}>
+            의도 등록
+          </button>
+        </div>
         {knowledge.isPending ? (
           <LoadingState label="의도를 불러오는 중" />
         ) : knowledge.isError ? (
@@ -151,6 +160,34 @@ export function AdminAskPage() {
         )}
       </section>
 
+      <section aria-labelledby="settings-title" className="mt-[52px] flex flex-col">
+        <h2 id="settings-title" className={sectionTitle}>
+          기준값
+        </h2>
+        <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">답변·후보·답 없음을 가르는 점수예요. 모든 사업에 함께 적용돼요.</p>
+        {knowledge.isPending ? (
+          <LoadingState label="기준값을 불러오는 중" rows={2} />
+        ) : knowledge.isError ? (
+          <ErrorState title="기준값을 불러오지 못했어요." description={nlpErrorText(knowledge.error)} onRetry={() => void knowledge.refetch()} />
+        ) : (
+          // 반영이 끝나 지식을 다시 불러오면 새 값으로 다시 그린다
+          <AskSettingsForm
+            key={knowledge.dataUpdatedAt}
+            settings={knowledge.data.settings}
+            onStarted={(id) => setJob({ id, label: '기준값' })}
+            className="mt-3"
+          />
+        )}
+      </section>
+
+      <IntentAddDialog
+        knowledge={addingIntent ? (knowledge.data ?? null) : null}
+        onClose={() => setAddingIntent(false)}
+        onStarted={(id, name) => {
+          setAddingIntent(false);
+          setJob({ id, label: `의도 「${name}」` });
+        }}
+      />
       <ExampleAddDialog
         intent={adding}
         onClose={() => setAdding(null)}

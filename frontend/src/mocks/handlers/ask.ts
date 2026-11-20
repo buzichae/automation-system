@@ -48,4 +48,8 @@ export const askHandlers = [
     if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
     return HttpResponse.json(reply('선택한 질문'));
   }),
+  http.post(`${API}/ask/:logId/no-answer`, () => {
+    if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+    return HttpResponse.json({ ok: true });
+  }),
 ];

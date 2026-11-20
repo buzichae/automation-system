@@ -6,7 +6,7 @@ import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import { useUrlParam } from '@/lib/url-state';
 import { useBusinessStore } from '@/stores/business';
 import type { AskResult } from '../api';
-import { useAskQuestion, useSelectCandidate } from '../hooks';
+import { useAskQuestion, useReportNoAnswer, useSelectCandidate } from '../hooks';
 
 type NewMessage =
   | { role: 'user'; text: string }
@@ -38,6 +38,9 @@ export function ChatWidget() {
   const inputRef = useRef<HTMLInputElement>(null);
   const askQuestion = useAskQuestion();
   const selectCandidate = useSelectCandidate();
+  const reportNoAnswer = useReportNoAnswer();
+  /** 「원하는 답이 아니에요」를 보낸 질문 기록 번호 */
+  const [reported, setReported] = useState<ReadonlySet<number>>(new Set());
   const pending = askQuestion.isPending || selectCandidate.isPending;
 
   function push(message: NewMessage) {
@@ -78,6 +81,13 @@ export function ChatWidget() {
         onError: (error) => push({ role: 'error', text: errorText(error) }),
       },
     );
+  }
+
+  function handleReport(logId: number) {
+    reportNoAnswer.mutate(logId, {
+      onSuccess: () => setReported((prev) => new Set(prev).add(logId)),
+      onError: (error) => push({ role: 'error', text: errorText(error) }),
+    });
   }
 
   if (!open) {
@@ -130,7 +140,15 @@ export function ChatWidget() {
                 {m.text}
               </p>
             ) : (
-              <BotAnswer key={m.id} result={m.result} business={business ?? ''} disabled={pending} onSelect={handleSelect} />
+              <BotAnswer
+                key={m.id}
+                result={m.result}
+                business={business ?? ''}
+                disabled={pending}
+                onSelect={handleSelect}
+                report={m.result.log_id === null ? null : reported.has(m.result.log_id) ? 'done' : reportNoAnswer.isPending && reportNoAnswer.variables === m.result.log_id ? 'pending' : 'idle'}
+                onReport={handleReport}
+              />
             ),
           )}
 
@@ -172,10 +190,13 @@ type BotAnswerProps = {
   business: string;
   disabled: boolean;
   onSelect: (logId: number, label: string, intentKey: string, qaKey?: string | null) => void;
+  /** 「원하는 답이 아니에요」 상태. 질문 기록이 없으면(개인정보 경고) null */
+  report: 'idle' | 'pending' | 'done' | null;
+  onReport: (logId: number) => void;
 };
 
 /** 답 한 건. 시안에는 글자 답만 있어, 근거 문서·후보·화면 안내는 말풍선 아래 작은 링크·버튼으로 붙였다 */
-function BotAnswer({ result, business, disabled, onSelect }: BotAnswerProps) {
+function BotAnswer({ result, business, disabled, onSelect, report, onReport }: BotAnswerProps) {
   const text = result.kind === 'answer' ? result.answer.text : result.message;
   const link = 'text-sm font-medium leading-5 text-orange-600 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-orange-600';
 
@@ -215,6 +236,22 @@ function BotAnswer({ result, business, disabled, onSelect }: BotAnswerProps) {
         <Link to={result.screen.path} className={`${link} pl-4`}>
           {result.screen.label}
         </Link>
+      )}
+
+      {/* 받은 답(답변·화면 안내)이 원하는 답이 아니면 관리자의 답 없음 질문 목록에 올린다 (시안 없음) */}
+      {(result.kind === 'answer' || result.kind === 'screen') && result.log_id !== null && report !== null && (
+        report === 'done' ? (
+          <p className="pl-4 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">알려 주셔서 고마워요. 관리자가 확인할게요.</p>
+        ) : (
+          <button
+            type="button"
+            disabled={report === 'pending'}
+            onClick={() => onReport(result.log_id as number)}
+            className="ml-4 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400 underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
+          >
+            원하는 답이 아니에요
+          </button>
+        )
       )}
     </div>
   );
