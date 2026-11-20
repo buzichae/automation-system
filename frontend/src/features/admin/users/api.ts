@@ -15,6 +15,9 @@ export type UsersQuery = {
 /** 이름 길이 상한 (서버 검증과 같음) */
 export const USER_NAME_MAX = 50;
 
+/** 거절 사유 길이 상한 (서버 검증과 같음) */
+export const REJECT_REASON_MAX = 500;
+
 export type ApproveInput = {
   /** 승인하면서 입력하는 이름(필수, 50자 이하). Google 로그인은 이메일만 저장하므로 승인할 때 넣는다(운영 측 11/16 답변) */
   name: string;
@@ -59,10 +62,11 @@ export function approveUser(id: number, input: ApproveInput) {
   });
 }
 
-export function rejectUser(id: number, reason?: string) {
+/** 가입 거절. 사유는 필수(비거나 공백뿐이면 400 `VALIDATION_FAILED`, 500자 이하)이고 감사 로그에만 남는다 */
+export function rejectUser(id: number, reason: string) {
   return api<{ user: User }>(`/admin/users/${id}/reject`, {
     method: 'POST',
-    body: JSON.stringify(reason ? { reason } : {}),
+    body: JSON.stringify({ reason }),
   });
 }
 

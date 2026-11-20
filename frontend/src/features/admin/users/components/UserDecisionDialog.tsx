@@ -3,7 +3,7 @@ import { useAreas, useOrgUnits } from '@/features/admin/master';
 import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import type { Role, RoleAssignment, User } from '@/types/api';
-import { USER_NAME_MAX } from '../api';
+import { REJECT_REASON_MAX, USER_NAME_MAX } from '../api';
 import { useApproveUser, useCreateUser, useRejectUser } from '../hooks';
 import { ROLE_LABEL } from '../labels';
 
@@ -42,7 +42,8 @@ function errorText(e: unknown) {
 
 /**
  * 관리자 승인·거절·미리 등록 팝업 (시안 없음 — 템플릿 수정 팝업과 같은 모양).
- * 승인: 이름(필수, 가입 때 받은 이름이 기본값) · 역할 하나 · 소속 조직 단위(필수) · 영역(한 사람당 하나까지) · 리더면 범위. 거절: 사유(선택).
+ * 승인: 이름(필수, 가입 때 받은 이름이 기본값) · 역할 하나 · 소속 조직 단위(필수) · 영역(한 사람당 하나까지) · 리더면 범위.
+ * 거절: 사유(필수, 리더 승인 화면·서버와 같음). 비어 있으면 거절 버튼을 끈다.
  * 미리 등록: 승인과 같은 값 + 이메일. 등록하면 승인 없이 바로 활성이다(운영 측 11/16 답변).
  */
 export function UserDecisionDialog({ decision, onDone, onClose }: UserDecisionDialogProps) {
@@ -99,7 +100,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
     setLocalError(null);
     if (kind === 'reject') {
       if (!user) return;
-      reject.mutate({ id: user.id, reason: reason.trim() || undefined }, { onSuccess: (res) => onDone(`${res.user.email} 계정을 거절했어요.`) });
+      reject.mutate({ id: user.id, reason: reason.trim() }, { onSuccess: (res) => onDone(`${res.user.email} 계정을 거절했어요.`) });
       return;
     }
     if (kind === 'create' && !/^[^s@]+@[^s@]+$/.test(email.trim())) return setLocalError('이메일을 바르게 입력해 주세요.');
@@ -182,8 +183,8 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
           )}
         </>
       ) : (
-        <Field id="decision-reason" title="거절 사유 (선택)">
-          <input id="decision-reason" value={reason} onChange={(e) => setReason(e.target.value)} className={field} />
+        <Field id="decision-reason" title="거절 사유 (필수)">
+          <input id="decision-reason" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={REJECT_REASON_MAX} required className={field} />
         </Field>
       )}
 
@@ -196,7 +197,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>
-        <button type="submit" disabled={pending} className={cn(button, kind === 'reject' ? 'bg-zinc-600 text-white' : 'bg-orange-600 text-white')}>
+        <button type="submit" disabled={pending || (kind === 'reject' && reason.trim() === '')} className={cn(button, kind === 'reject' ? 'bg-zinc-600 text-white' : 'bg-orange-600 text-white')}>
           {kind === 'create' ? '등록' : kind === 'approve' ? '승인' : '거절'}
         </button>
       </div>
