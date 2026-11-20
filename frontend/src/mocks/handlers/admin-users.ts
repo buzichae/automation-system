@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { env } from '@/config/env';
 import type { RoleAssignment, User, UserStatus } from '@/types/api';
-import { areas, currentUser, orgUnits, users } from '../data/db';
+import { areas, currentUser, nextUserId, orgUnits, users } from '../data/db';
 import { fail } from './errors';
 
 const API = `${env.basePath}/api/admin/users`;
@@ -49,6 +49,40 @@ export const adminUserHandlers = [
       (u) => (!filter || u.status === filter) && (!q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q)),
     );
     return HttpResponse.json({ items: matched.slice((page - 1) * size, page * size), page, size, total: matched.length });
+  }),
+
+  // 미리 등록(관리자 전용, 바로 활성). 서버와 같은 순서: 권한 → 이메일 중복(승인 대기면 USER_PENDING) → 값 검사
+  http.post(API, async ({ request }) => {
+    const approver = requireApprover();
+    if (approver instanceof Response) return approver;
+    if (!approver.isAdmin) return fail(403, 'FORBIDDEN', '관리자만 등록할 수 있습니다.');
+    const body = (await request.json()) as { email?: string; name?: string; roles?: RoleAssignment[]; orgUnit?: string; areas?: string[] };
+    const email = (body.email ?? '').trim().toLowerCase();
+    if (!email.includes('@')) return fail(400, 'VALIDATION_FAILED', '이메일 형식이 아닙니다.');
+    const existing = users.find((u) => u.email === email);
+    if (existing) {
+      return existing.status === 'PENDING'
+        ? fail(409, 'USER_PENDING', '승인 대기 사용자는 승인·거절로 처리합니다.')
+        : fail(409, 'EMAIL_DUPLICATE', '이미 등록된 이메일입니다.');
+    }
+    if (!body.name?.trim()) return fail(400, 'VALIDATION_FAILED', '이름을 입력해 주세요.');
+    if (!body.roles?.length || !body.orgUnit || !orgUnits.some((o) => o.name === body.orgUnit)) {
+      return fail(400, 'VALIDATION_FAILED', '입력값 유효성 검증 실패');
+    }
+    if ((body.areas ?? []).some((a) => !areas.some((x) => x.name === a))) {
+      return fail(400, 'VALIDATION_FAILED', '존재하지 않는 영역입니다.');
+    }
+    const created: User = {
+      id: nextUserId(),
+      email,
+      name: body.name.trim(),
+      status: 'ACTIVE',
+      orgUnit: body.orgUnit,
+      areas: body.areas ?? [],
+      roles: body.roles,
+    };
+    users.push(created);
+    return HttpResponse.json({ user: created, linkedCourseCount: 0 }, { status: 201 });
   }),
 
   http.post(`${API}/:id/approve`, async ({ params, request }) => {
