@@ -42,6 +42,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import com.rocket.portal.common.time.AllowedDates;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -404,7 +405,10 @@ public class CourseService {
         return users.findByEmailIn(emails).stream().collect(Collectors.toMap(AppUser::getEmail, AppUser::getId));
     }
 
+    /** 날짜 범위(2000~2100, {@link AllowedDates}) → 종료일이 시작일보다 빠름 순서로 검사 */
     private static void requirePeriod(LocalDate start, LocalDate end) {
+        AllowedDates.require(start, "시작일");
+        AllowedDates.require(end, "종료일");
         if (end.isBefore(start)) {
             throw invalid("종료일이 시작일보다 빠릅니다.");
         }

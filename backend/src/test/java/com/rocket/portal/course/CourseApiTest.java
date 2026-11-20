@@ -502,6 +502,31 @@ class CourseApiTest {
         }
 
         @Test
+        @DisplayName("날짜가 2000-01-01 ~ 2100-12-31 밖이면 400 (등록·일정 변경·미리보기), 저장 안 됨")
+        void outOfRange() throws Exception {
+            postJson(ADMIN, "/api/admin/courses", NEW_COURSE.replace("2027-05-31", "9999-12-31"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                    .andExpect(jsonPath("$.error.message")
+                            .value("날짜는 2000-01-01 ~ 2100-12-31 사이여야 합니다 (종료일: 9999-12-31)."));
+            postJson(ADMIN, "/api/admin/courses", NEW_COURSE.replace("2026-12-01", "1999-12-31"))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.message")
+                            .value("날짜는 2000-01-01 ~ 2100-12-31 사이여야 합니다 (시작일: 1999-12-31)."));
+            assertThat(count("SELECT count(*) FROM course")).isEqualTo(3);
+
+            patchCourse(ADMIN, COURSE_1, "{\"endDate\":\"2101-01-01\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            postJson(ADMIN, "/api/admin/courses/" + COURSE_1 + "/reschedule-preview",
+                    "{\"startDate\":\"2026-11-02\",\"endDate\":\"9999-12-31\"}")
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            // 경계값은 받음
+            patchCourse(ADMIN, COURSE_1, "{\"endDate\":\"2100-12-31\"}").andExpect(status().isOk());
+        }
+
+        @Test
         @DisplayName("종료일이 시작일보다 빠르면 400")
         void invalidPeriod() throws Exception {
             patchCourse(ADMIN, COURSE_1, "{\"endDate\":\"2026-10-01\"}")

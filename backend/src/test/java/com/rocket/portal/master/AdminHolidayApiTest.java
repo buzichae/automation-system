@@ -260,6 +260,12 @@ class AdminHolidayApiTest {
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/admin/holidays/impact").cookie(loginAs(ADMIN)))
                 .andExpect(status().isBadRequest());
+        // 서버가 받는 날짜 범위 (2000-01-01 ~ 2100-12-31) 밖
+        addHoliday(ADMIN, "2101-01-01", "범위 밖")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.error.message").value("날짜는 2000-01-01 ~ 2100-12-31 사이여야 합니다 (date: 2101-01-01)."));
+        impact("1999-12-31").andExpect(status().isBadRequest());
         assertThat(auditCount("HOLIDAY_CREATE")).isZero();
     }
 
