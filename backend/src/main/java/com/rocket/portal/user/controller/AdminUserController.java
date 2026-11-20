@@ -55,13 +55,12 @@ public class AdminUserController {
         return ResponseEntity.status(HttpStatus.CREATED).body(adminUserService.create(user, body));
     }
 
-    /** 가입 거절 (승인 대기 → 비활성). 본문(사유)은 없어도 된다 */
+    /** 가입 거절 (승인 대기 → 비활성). 거절 사유 필수 (없거나 빈칸이면 400 VALIDATION_FAILED) */
     @PostMapping("/{id}/reject")
     public ResponseEntity<UserEnvelope> reject(@AuthenticationPrincipal CurrentUser user,
                                                @PathVariable Long id,
-                                               @Valid @RequestBody(required = false) RejectRequest body) {
-        return ResponseEntity.ok(new UserEnvelope(
-                adminUserService.reject(user, id, body == null ? null : body.reason())));
+                                               @Valid @RequestBody RejectRequest body) {
+        return ResponseEntity.ok(new UserEnvelope(adminUserService.reject(user, id, body.reason())));
     }
 
     /** 가입 승인과 역할 지정. 관리자, 또는 조직 단위 리더(자기 조직 단위 소속으로만) */
