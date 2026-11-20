@@ -47,7 +47,8 @@ class ProductionComposeTests(unittest.TestCase):
         for name, destination in (("db", "/var/lib/postgresql/data"), ("nlp", "/data")):
             mount = next(row for row in services[name]["volumes"] if row["target"] == destination)
             self.assertEqual(mount["type"], "bind")
-            self.assertFalse(mount["bind"]["create_host_path"])
+            # Compose v2 can omit false fields from its normalized JSON.
+            self.assertFalse(mount.get("bind", {}).get("create_host_path", False))
         self.assertEqual(services["spring"]["environment"]["NLP_SERVICE_TOKEN"], services["nlp"]["environment"]["NLP_SERVICE_TOKEN"])
 
     def test_missing_secrets_or_data_path_fail_before_startup(self):
