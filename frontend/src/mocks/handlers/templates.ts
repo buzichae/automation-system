@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { env } from '@/config/env';
-import type { Template, TemplatePatch } from '@/features/admin/templates';
+import type { Template, TemplateInput, TemplatePatch } from '@/features/admin/templates';
 import { currentUser } from '../data/db';
 import { fail } from './errors';
 
@@ -41,6 +41,33 @@ export const templateHandlers = [
     const business = new URL(request.url).searchParams.get('business');
     if (!business) return fail(400, 'VALIDATION_FAILED', '사업을 골라 주세요.');
     return HttpResponse.json({ items: templates.filter((t) => t.business === business) });
+  }),
+
+  // 등록: 같은 사업에 같은 키가 있으면 409 (서버와 같은 코드). 할 일 생성은 목에서 흉내 내지 않는다
+  http.post(`${API}/admin/templates`, async ({ request }) => {
+    if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+    const input = (await request.json()) as TemplateInput;
+    if (templates.some((t) => t.business === input.business && t.templateKey === input.templateKey)) {
+      return fail(409, 'KEY_DUPLICATE', '같은 사업에 이미 있는 템플릿 키입니다.');
+    }
+    const created: Template = {
+      id: Math.max(0, ...templates.map((t) => t.id)) + 1,
+      templateKey: input.templateKey,
+      business: input.business,
+      name: input.name,
+      stage: input.stage,
+      area: input.area,
+      tags: input.tags ?? [],
+      baseDate: input.baseDate,
+      offsets: input.baseDate === 'ALWAYS' ? null : { default: null, long: null, short: null, ...input.offsets },
+      performer: input.performer ?? null,
+      system: input.system ?? null,
+      documentId: input.documentId ?? null,
+      needsReview: input.needsReview ?? false,
+      active: true,
+    };
+    templates.push(created);
+    return HttpResponse.json(created, { status: 201 });
   }),
 
   http.patch(`${API}/admin/templates/:id`, async ({ params, request }) => {

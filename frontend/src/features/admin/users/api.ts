@@ -24,6 +24,12 @@ export type ApproveInput = {
   areas?: string[];
 };
 
+/** 사용자 미리 등록(관리자): 승인과 같은 값에 이메일을 더한다. 등록하면 바로 활성(운영 측 11/16 답변 4번) */
+export type CreateUserInput = ApproveInput & {
+  /** 로그인할 이메일. 서버가 앞뒤 공백을 떼고 소문자로 저장한다 */
+  email: string;
+};
+
 /** 사용자 수정: 바뀐 필드만 보낸다. 상태는 활성/비활성만 바꿀 수 있다(승인 대기는 승인·거절로) */
 export type UserPatch = {
   name?: string;
@@ -36,6 +42,14 @@ export type UserPatch = {
 
 export function getUsers(query: UsersQuery = {}) {
   return api<Paged<User>>(`/admin/users${toQueryString(query)}`);
+}
+
+/**
+ * 사용자 미리 등록(관리자 전용, 바로 활성). 같은 이메일의 빈 과정 담당 자리는 승인처럼 이 사람에게 연결된다.
+ * 이미 있는 이메일은 409 `EMAIL_DUPLICATE`(승인 대기면 `USER_PENDING`), 허용 도메인이 아니면 403 `DOMAIN_NOT_ALLOWED`
+ */
+export function createUser(input: CreateUserInput) {
+  return api<{ user: User; linkedCourseCount: number }>('/admin/users', { method: 'POST', body: JSON.stringify(input) });
 }
 
 export function approveUser(id: number, input: ApproveInput) {

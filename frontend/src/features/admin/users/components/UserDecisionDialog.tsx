@@ -4,10 +4,11 @@ import { ApiError } from '@/lib/api/errors';
 import { cn } from '@/lib/utils';
 import type { Role, RoleAssignment, User } from '@/types/api';
 import { USER_NAME_MAX } from '../api';
-import { useApproveUser, useRejectUser } from '../hooks';
+import { useApproveUser, useCreateUser, useRejectUser } from '../hooks';
 import { ROLE_LABEL } from '../labels';
 
-export type UserDecision = { kind: 'approve' | 'reject'; user: User };
+/** create: 사용자 미리 등록(승인과 같은 값 + 이메일, 바로 활성) */
+export type UserDecision = { kind: 'approve' | 'reject'; user: User } | { kind: 'create'; user: null };
 
 type UserDecisionDialogProps = {
   /** null이면 닫힘 */
@@ -40,8 +41,9 @@ function errorText(e: unknown) {
 }
 
 /**
- * 관리자 승인·거절 팝업 (시안 없음 — 템플릿 수정 팝업과 같은 모양).
+ * 관리자 승인·거절·미리 등록 팝업 (시안 없음 — 템플릿 수정 팝업과 같은 모양).
  * 승인: 이름(필수, 가입 때 받은 이름이 기본값) · 역할 하나 · 소속 조직 단위(필수) · 영역(한 사람당 하나까지) · 리더면 범위. 거절: 사유(선택).
+ * 미리 등록: 승인과 같은 값 + 이메일. 등록하면 승인 없이 바로 활성이다(운영 측 11/16 답변).
  */
 export function UserDecisionDialog({ decision, onDone, onClose }: UserDecisionDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -63,7 +65,7 @@ export function UserDecisionDialog({ decision, onDone, onClose }: UserDecisionDi
       }}
       className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
-      {decision && <DecisionForm key={`${decision.kind}-${decision.user.id}`} decision={decision} onDone={onDone} onClose={onClose} />}
+      {decision && <DecisionForm key={`${decision.kind}-${decision.user?.id ?? 'new'}`} decision={decision} onDone={onDone} onClose={onClose} />}
     </dialog>
   );
 }
@@ -74,11 +76,13 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
   const areas = useAreas();
   const approve = useApproveUser();
   const reject = useRejectUser();
+  const create = useCreateUser();
 
   const orgOptions = (orgUnits.data?.items ?? []).filter((o) => o.active).map((o) => o.name);
   const areaOptions = (areas.data?.items ?? []).filter((a) => a.active).map((a) => a.name);
 
-  const [name, setName] = useState(user.name ?? '');
+  const [email, setEmail] = useState('');
+  const [name, setName] = useState(user?.name ?? '');
   const [role, setRole] = useState<Role>('ASSIGNEE');
   const [orgUnit, setOrgUnit] = useState('');
   const [area, setArea] = useState('');
@@ -86,16 +90,19 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
   const [reason, setReason] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
-  const pending = approve.isPending || reject.isPending;
-  const error = localError ?? (approve.error || reject.error ? errorText(approve.error ?? reject.error) : null);
+  const pending = approve.isPending || reject.isPending || create.isPending;
+  const serverError = approve.error ?? reject.error ?? create.error;
+  const error = localError ?? (serverError ? errorText(serverError) : null);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLocalError(null);
     if (kind === 'reject') {
+      if (!user) return;
       reject.mutate({ id: user.id, reason: reason.trim() || undefined }, { onSuccess: (res) => onDone(`${res.user.email} 계정을 거절했어요.`) });
       return;
     }
+    if (kind === 'create' && !/^[^s@]+@[^s@]+$/.test(email.trim())) return setLocalError('이메일을 바르게 입력해 주세요.');
     if (!name.trim()) return setLocalError('이름을 입력해 주세요.');
     if (!orgUnit) return setLocalError('소속 조직 단위를 골라 주세요.');
     if (role === 'LEADER' && leaderScope === 'AREA' && !area) return setLocalError('리더가 맡을 영역을 골라 주세요.');
@@ -105,8 +112,17 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
         : role === 'LEADER'
           ? [{ role, scopeType: leaderScope, scopeValue: leaderScope === 'ORG_UNIT' ? orgUnit : area }]
           : [{ role, scopeType: null, scopeValue: null }];
+    const input = { name: name.trim(), roles, orgUnit, areas: area ? [area] : [] };
+    if (kind === 'create') {
+      create.mutate(
+        { ...input, email: email.trim() },
+        { onSuccess: (res) => onDone(`${res.user.email} 계정을 등록했어요. 승인 없이 바로 로그인할 수 있어요. 연결된 과정 담당 자리: ${res.linkedCourseCount}개`) },
+      );
+      return;
+    }
+    if (!user) return;
     approve.mutate(
-      { id: user.id, name: name.trim(), roles, orgUnit, areas: area ? [area] : [] },
+      { id: user.id, ...input },
       { onSuccess: (res) => onDone(`${res.user.email} 계정을 승인했어요. 연결된 과정 담당 자리: ${res.linkedCourseCount}개`) },
     );
   }
@@ -114,11 +130,16 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2.5 px-[34px] pb-[30px] pt-[27px]">
       <h2 id="user-decision-title" className="text-lg font-bold leading-7">
-        {kind === 'approve' ? '가입 승인' : '가입 거절'}, {user.email}
+        {kind === 'create' ? '사용자 미리 등록' : `${kind === 'approve' ? '가입 승인' : '가입 거절'}, ${user.email}`}
       </h2>
 
-      {kind === 'approve' ? (
+      {kind !== 'reject' ? (
         <>
+          {kind === 'create' && (
+            <Field id="decision-email" title="이메일 (필수)">
+              <input id="decision-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={255} autoComplete="off" className={field} />
+            </Field>
+          )}
           <Field id="decision-name" title="이름 (필수)">
             <input id="decision-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={USER_NAME_MAX} className={field} />
           </Field>
@@ -175,8 +196,8 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
         <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
           취소
         </button>
-        <button type="submit" disabled={pending} className={cn(button, kind === 'approve' ? 'bg-orange-600 text-white' : 'bg-zinc-600 text-white')}>
-          {kind === 'approve' ? '승인' : '거절'}
+        <button type="submit" disabled={pending} className={cn(button, kind === 'reject' ? 'bg-zinc-600 text-white' : 'bg-orange-600 text-white')}>
+          {kind === 'create' ? '등록' : kind === 'approve' ? '승인' : '거절'}
         </button>
       </div>
     </form>
