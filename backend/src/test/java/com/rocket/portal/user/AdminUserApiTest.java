@@ -410,15 +410,39 @@ class AdminUserApiTest {
         }
 
         @Test
-        @DisplayName("본문 없이도 거절할 수 있다. 승인 대기가 아니면 409, 담당자는 403")
-        void rejectRules() throws Exception {
+        @DisplayName("거절 사유 필수: 없거나 빈칸이면 400, 상태는 그대로")
+        void reasonRequired() throws Exception {
             Cookie admin = loginAs("admin01@example.com");
             mvc.perform(post("/api/admin/users/{id}/reject", WAIT_2).cookie(admin).with(xsrf()))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"));
+            for (String body : new String[]{"{}", "{\"reason\":\"   \"}"}) {
+                mvc.perform(post("/api/admin/users/{id}/reject", WAIT_2).cookie(admin).with(xsrf())
+                                .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.error.code").value("VALIDATION_FAILED"))
+                        .andExpect(jsonPath("$.error.fields[0].field").value("reason"))
+                        .andExpect(jsonPath("$.error.fields[0].message").value("거절 사유를 입력해 주세요."));
+            }
+            assertThat(jdbc.sql("SELECT status FROM app_user WHERE id = :id").param("id", WAIT_2)
+                    .query(String.class).single()).isEqualTo("PENDING");
+            assertThat(jdbc.sql("SELECT count(*) FROM audit_log WHERE action = 'USER_REJECT'")
+                    .query(Long.class).single()).isZero();
+        }
+
+        @Test
+        @DisplayName("승인 대기가 아니면 409, 담당자는 403")
+        void rejectRules() throws Exception {
+            Cookie admin = loginAs("admin01@example.com");
+            mvc.perform(post("/api/admin/users/{id}/reject", WAIT_2).cookie(admin).with(xsrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"중복 가입\"}"))
                     .andExpect(status().isOk());
-            mvc.perform(post("/api/admin/users/{id}/reject", WAIT_2).cookie(admin).with(xsrf()))
+            mvc.perform(post("/api/admin/users/{id}/reject", WAIT_2).cookie(admin).with(xsrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"중복 가입\"}"))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.error.code").value("USER_NOT_PENDING"));
-            mvc.perform(post("/api/admin/users/{id}/reject", WAIT_1).cookie(loginAs("user01@example.com")).with(xsrf()))
+            mvc.perform(post("/api/admin/users/{id}/reject", WAIT_1).cookie(loginAs("user01@example.com")).with(xsrf())
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"중복 가입\"}"))
                     .andExpect(status().isForbidden());
         }
     }

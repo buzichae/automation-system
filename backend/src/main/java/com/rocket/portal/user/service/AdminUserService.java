@@ -122,7 +122,7 @@ public class AdminUserService {
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("before", Map.of("status", "PENDING"));
         changes.put("after", Map.of("status", user.getStatus().name()));
-        changes.put("reason", reason == null || reason.isBlank() ? null : reason.strip());
+        changes.put("reason", reason.strip());   // 빈 사유는 요청 검사(@NotBlank)에서 이미 막음
         audit.log(AuditAction.USER_REJECT, AUDIT_TARGET, user.getId(), approver.id(), changes);
         return profiles.profile(user.getId());
     }
