@@ -77,6 +77,8 @@ export const templateHandlers = [
     const patch = (await request.json()) as TemplatePatch;
     if (patch.offsets) target.offsets = { default: null, long: null, short: null, ...patch.offsets };
     if (patch.needsReview !== undefined) target.needsReview = patch.needsReview;
+    // 사용 여부: 목은 할 일을 실제로 정리·생성하지 않고 응답 건수만 흉내 낸다
+    if (patch.active !== undefined) target.active = patch.active;
     return HttpResponse.json({ ...target, affected: { recalculatedCount: 4, needsAttentionCount: 1 } });
   }),
 ];

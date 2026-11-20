@@ -38,6 +38,7 @@ const toText = (n: number | null | undefined) => (n == null ? '' : String(n));
 /**
  * 템플릿 수정 팝업 (시안 기준): 오프셋(기본·장기·단기)과 리더 확인 필요만 고친다.
  * 상시 업무는 마감이 없어 오프셋·리더 확인을 쓸 수 없다.
+ * 왼쪽 아래 「사용 안 함 / 다시 사용」은 시안에 없어 임시로 더했다. 영향이 커서 한 번 더 확인한 뒤 바꾼다.
  */
 export function TemplateEditDialog({ template, onDone, onClose }: TemplateEditDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -72,6 +73,14 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
   const [short, setShort] = useState(toText(template.offsets?.short));
   const [needsReview, setNeedsReview] = useState(template.needsReview);
   const [localError, setLocalError] = useState<string | null>(null);
+  /** 「사용 안 함 / 다시 사용」을 한 번 눌러 확인을 기다리는 중 */
+  const [confirmingActive, setConfirmingActive] = useState(false);
+
+  /** 템플릿은 지울 수 없어 사용 여부로만 정리한다. 서버가 할 일을 정리·다시 만든다 (05-admin-courses.md PATCH) */
+  function toggleActive() {
+    setLocalError(null);
+    update.mutate({ id: template.id, patch: { active: !template.active } }, { onSuccess: (res) => onDone(res, res.affected) });
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -119,14 +128,37 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
           {error}
         </p>
       )}
-      <div className="mt-[22px] mr-0.5 flex justify-end gap-[9px]">
-        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
-          취소
-        </button>
-        <button type="submit" disabled={update.isPending || always} className={cn(button, 'bg-orange-600 text-white')}>
-          저장
-        </button>
-      </div>
+      {confirmingActive ? (
+        <div role="group" aria-labelledby="template-active-confirm" className="mt-[22px] flex flex-col gap-2 rounded-sm bg-white dark:bg-zinc-800 px-3 py-2.5 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600">
+          <p id="template-active-confirm" className="text-xs font-medium leading-5">
+            {template.active
+              ? '사용 안 함으로 바꾸면 이 항목의 미완료 할 일이 모든 과정에서 빠지고, 이미 완료한 할 일은 「확인 필요」로 표시돼요.'
+              : '다시 사용하면 끝나지 않은 과정에 이 항목의 할 일이 다시 생겨요.'}
+          </p>
+          <div className="flex justify-end gap-[9px]">
+            <button type="button" onClick={() => setConfirmingActive(false)} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+              돌아가기
+            </button>
+            <button type="button" disabled={update.isPending} onClick={toggleActive} className={cn(button, template.active ? 'bg-red-400 text-white' : 'bg-orange-600 text-white')}>
+              {template.active ? '사용 안 함 확인' : '다시 사용 확인'}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="mt-[22px] mr-0.5 flex items-center justify-between gap-[9px]">
+          <button type="button" onClick={() => setConfirmingActive(true)} className={cn(button, 'bg-zinc-600 text-white')}>
+            {template.active ? '사용 안 함' : '다시 사용'}
+          </button>
+          <div className="flex gap-[9px]">
+            <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+              취소
+            </button>
+            <button type="submit" disabled={update.isPending || always} className={cn(button, 'bg-orange-600 text-white')}>
+              저장
+            </button>
+          </div>
+        </div>
+      )}
     </form>
   );
 }
