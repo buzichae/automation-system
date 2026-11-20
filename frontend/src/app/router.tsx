@@ -16,7 +16,8 @@ import { MyTasksPage } from '@/features/tasks';
 import { queryClient } from '@/lib/query-client';
 import { setSessionExpiredHandler } from '@/lib/api/session';
 import { ComingSoonPage } from './pages/ComingSoonPage';
-import { RequireAuth } from './guards';
+import { NotFoundPage } from './pages/NotFoundPage';
+import { RequireAuth, RequireRole } from './guards';
 import { AppLayout } from './layouts/AppLayout';
 import { AuthLayout } from './layouts/AuthLayout';
 import { paths } from './paths';
@@ -41,15 +42,29 @@ export const router = createBrowserRouter(
             { path: paths.notices, element: <ComingSoonPage title="공지" /> },
             { path: paths.docs, element: <DocumentsPage /> },
             { path: paths.docDetail, element: <DocumentViewerPage /> },
-            { path: paths.leader, element: <LeaderHomePage /> },
-            { path: paths.adminCourses, element: <AdminCoursesPage /> },
-            { path: paths.adminImport, element: <AdminImportPage /> },
-            { path: paths.adminTemplates, element: <AdminTemplatesPage /> },
-            { path: paths.adminDocs, element: <AdminDocumentsPage /> },
-            { path: paths.adminAsk, element: <AdminAskPage /> },
-            { path: paths.adminMaster, element: <AdminMasterPage /> },
-            { path: paths.adminSystem, element: <AdminSystemPage /> },
-            { path: paths.adminUsers, element: <AdminUsersPage /> },
+            // 리더·관리자 (가입 승인은 리더도 쓴다: 관리자는 「사용자와 승인」, 리더는 「가입 승인」 화면)
+            {
+              element: <RequireRole role="leader" />,
+              children: [
+                { path: paths.leader, element: <LeaderHomePage /> },
+                { path: paths.adminUsers, element: <AdminUsersPage /> },
+              ],
+            },
+            // 관리자 전용
+            {
+              element: <RequireRole role="admin" />,
+              children: [
+                { path: paths.adminCourses, element: <AdminCoursesPage /> },
+                { path: paths.adminImport, element: <AdminImportPage /> },
+                { path: paths.adminTemplates, element: <AdminTemplatesPage /> },
+                { path: paths.adminDocs, element: <AdminDocumentsPage /> },
+                { path: paths.adminAsk, element: <AdminAskPage /> },
+                { path: paths.adminMaster, element: <AdminMasterPage /> },
+                { path: paths.adminSystem, element: <AdminSystemPage /> },
+              ],
+            },
+            // 없는 주소: 로그인한 뒤 앱 틀 안에서 안내 (로그인 전이면 RequireAuth가 로그인 화면으로 보낸다)
+            { path: '*', element: <NotFoundPage /> },
           ],
         },
       ],

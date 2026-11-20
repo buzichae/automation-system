@@ -1,7 +1,8 @@
 import { LogOut } from 'lucide-react';
 import { NavLink, useNavigate } from 'react-router';
-import { useLogout, useMe } from '@/features/auth';
+import { useLogout } from '@/features/auth';
 import { cn } from '@/lib/utils';
+import { useRoleAccess } from '../useRoleAccess';
 import { paths } from '../paths';
 
 const linkClass = 'self-stretch p-2 rounded-sm text-xs font-semibold leading-5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-orange-600';
@@ -9,12 +10,9 @@ const linkClass = 'self-stretch p-2 rounded-sm text-xs font-semibold leading-5 w
 /** 시안의 사이드 메뉴(넓은 화면은 왼쪽 세로, 좁은 화면은 위쪽 가로). */
 export function SideNav() {
   const navigate = useNavigate();
-  const { data } = useMe();
   const logout = useLogout();
-
-  const roles = data?.user.roles.map((r) => r.role) ?? [];
-  const isAdmin = roles.includes('ADMIN');
-  const isLeader = isAdmin || roles.includes('LEADER');
+  // 라우트 가드(RequireRole)와 같은 판정
+  const { admin: isAdmin, leader: isLeader } = useRoleAccess();
 
   const groups = [
     [
