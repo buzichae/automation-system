@@ -114,11 +114,16 @@ export const adminUserHandlers = [
     return HttpResponse.json({ user: target, linkedCourseCount: 2 });
   }),
 
-  http.post(`${API}/:id/reject`, ({ params }) => {
+  // 거절 사유 필수 (서버와 같이 비거나 공백뿐이면 400, 500자 초과도 400)
+  http.post(`${API}/:id/reject`, async ({ params, request }) => {
     const approver = requireApprover();
     if (approver instanceof Response) return approver;
     const target = findPending(String(params.id));
     if (target instanceof Response) return target;
+    const body = (await request.json().catch(() => ({}))) as { reason?: string };
+    const reason = body.reason?.trim() ?? '';
+    if (!reason) return fail(400, 'VALIDATION_FAILED', '거절 사유를 입력해 주세요.');
+    if (reason.length > 500) return fail(400, 'VALIDATION_FAILED', '거절 사유는 500자까지 입력할 수 있습니다.');
 
     target.status = 'INACTIVE';
     return HttpResponse.json({ user: target });

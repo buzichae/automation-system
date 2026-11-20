@@ -8,7 +8,7 @@ import { useMe } from '@/features/auth';
 import { tableActionButton } from '@/features/tasks';
 import { ApiError } from '@/lib/api/errors';
 import type { Role, RoleAssignment, User } from '@/types/api';
-import { USER_NAME_MAX, type ApproveInput } from '../api';
+import { REJECT_REASON_MAX, USER_NAME_MAX, type ApproveInput } from '../api';
 import { useApproveUser, useRejectUser, useUsers } from '../hooks';
 import { ROLE_LABEL } from '../labels';
 
@@ -202,6 +202,7 @@ export function LeaderApprovalPage() {
         <input
           aria-label={`${u.email} 거절 사유`}
           value={draftOf(u).reason}
+          maxLength={REJECT_REASON_MAX}
           onChange={(e) => update(u, { reason: e.target.value })}
           placeholder="거절 사유 (필수)"
           className={`${control} w-44 max-w-full placeholder:text-neutral-500`}

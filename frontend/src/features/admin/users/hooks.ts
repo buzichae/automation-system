@@ -48,7 +48,7 @@ export function useCreateUser() {
 export function useRejectUser() {
   const invalidate = useInvalidateUsers();
   return useMutation({
-    mutationFn: ({ id, reason }: { id: number; reason?: string }) => rejectUser(id, reason),
+    mutationFn: ({ id, reason }: { id: number; reason: string }) => rejectUser(id, reason),
     onSuccess: invalidate,
   });
 }
