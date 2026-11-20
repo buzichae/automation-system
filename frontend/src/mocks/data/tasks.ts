@@ -30,6 +30,7 @@ function task(id: number, name: string, status: Task['status'], dueDate: string 
     assignees: [],
     owner: null,
     canConfirm: false,
+    canResolveAttention: false,
     ...extra,
   };
 }
@@ -40,7 +41,7 @@ export const tasks: Task[] = [
   task(3, '할 일 3', 'DUE_SOON', '2026-11-13'),
   task(4, '할 일 4', 'DUE_SOON', '2026-11-14'),
   task(5, '할 일 5', 'DUE_SOON', '2026-11-16'),
-  task(6, '할 일 6', 'AWAITING_REVIEW', '2026-11-10', { isDone: true, reviewRequired: true, canConfirm: true, needsAttention: true, assignees: [assignee] }),
+  task(6, '할 일 6', 'AWAITING_REVIEW', '2026-11-10', { isDone: true, reviewRequired: true, canConfirm: true, needsAttention: true, canResolveAttention: true, assignees: [assignee] }),
   task(7, '할 일 7', 'AWAITING_REVIEW', '2026-11-11', { isDone: true, reviewRequired: true, canConfirm: true, assignees: [assignee], rawDate: '2026-11-12', shiftReason: '공휴일' }),
   task(8, '할 일 8', 'PLANNED', '2026-12-01', { courseId: 2, courseKey: 'C-0002', courseName: '과정 2' }),
   task(9, '상시 업무 1', 'ALWAYS', null),

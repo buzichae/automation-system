@@ -16,6 +16,7 @@ import {
   useClaimTask,
   useCompleteTask,
   useReleaseTaskClaim,
+  useResolveTaskAttention,
   useReviewTask,
   useTaskDetail,
 } from '../hooks';
@@ -26,6 +27,7 @@ const ACTION_LABEL: Record<TaskLogAction, string> = {
   REVIEW: '리더 확인',
   REVIEW_CANCEL: '확인 취소',
   MEMO: '메모',
+  ATTENTION_RESOLVE: '확인 필요 해결',
 };
 
 /** "2026-10-20T13:00:00" → "2026-10-20 13:00" (시간대 변환 없이 문자열만 다듬는다) */
@@ -128,7 +130,8 @@ function DetailContent({ task }: { task: TaskDetail }) {
   const cancel = useCancelTask();
   const review = useReviewTask();
   const cancelReview = useCancelTaskReview();
-  const mutations = [complete, addMemo, cancel, review, cancelReview];
+  const resolve = useResolveTaskAttention();
+  const mutations = [complete, addMemo, cancel, review, cancelReview, resolve];
   const pending = mutations.some((m) => m.isPending);
   const failed = mutations.find((m) => m.isError);
 
@@ -193,7 +196,8 @@ function DetailContent({ task }: { task: TaskDetail }) {
         {isCommon && (p.canClaim || p.canReleaseClaim || p.canAssignOwner) && <OwnerControls task={task} />}
       </Section>
 
-      {p.canMemo && (
+      {/* 확인 필요 해결도 메모(선택)를 같이 남길 수 있어 같은 칸을 쓴다 */}
+      {(p.canMemo || p.canResolveAttention) && (
         // 시안: 정보 묶음과 메모 사이 20px
         <Section title="메모" className="mt-5 gap-1.5">
           <div className="flex flex-col gap-[3px]">
@@ -211,7 +215,7 @@ function DetailContent({ task }: { task: TaskDetail }) {
         </Section>
       )}
 
-      {(p.canComplete || p.canCancel || p.canConfirm || p.canCancelReview || (p.canMemo && isAlways)) && (
+      {(p.canComplete || p.canCancel || p.canConfirm || p.canCancelReview || p.canResolveAttention || (p.canMemo && isAlways)) && (
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           {p.canCancel && (
             <button type="button" disabled={pending} onClick={() => cancel.mutate(task.id)} className={secondary}>
@@ -246,6 +250,17 @@ function DetailContent({ task }: { task: TaskDetail }) {
           {p.canConfirm && (
             <button type="button" disabled={pending} onClick={() => review.mutate(task.id)} className={primary}>
               확인
+            </button>
+          )}
+          {/* 시안 없음: 기존 버튼 모양으로 임시 구현. 완료·확인 기록은 그대로 두고 확인 필요 표시만 끈다 */}
+          {p.canResolveAttention && (
+            <button
+              type="button"
+              disabled={pending}
+              onClick={() => resolve.mutate({ id: task.id, memo: trimmed || undefined }, clearMemo)}
+              className={primary}
+            >
+              확인 필요 해결
             </button>
           )}
         </div>

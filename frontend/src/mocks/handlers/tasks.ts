@@ -84,7 +84,7 @@ function claimable(task: Task) {
 }
 
 function toDetail(task: Task): TaskDetail {
-  const { canConfirm: _unused, ...rest } = task;
+  const { canConfirm: _unused, canResolveAttention: _unusedToo, ...rest } = task;
   const always = task.status === 'ALWAYS';
   const me = currentUser()?.email;
   const isCourseAssignee = task.assignees.some((a) => a.email === me);
@@ -106,6 +106,8 @@ function toDetail(task: Task): TaskDetail {
       canClaim: claimable(task) && task.owner === null && isCourseAssignee,
       canReleaseClaim: claimable(task) && task.owner !== null && (task.owner.email === me || isLeader()),
       canAssignOwner: claimable(task) && isLeader(),
+      // 서버: needsAttention이고 확인 범위의 리더·관리자. 목은 목록 값(리더가 볼 때 기준)을 그대로 쓴다
+      canResolveAttention: isLeader() && task.needsAttention && task.canResolveAttention,
     },
   };
 }
@@ -266,6 +268,20 @@ export const taskHandlers = [
       }
     }
     return HttpResponse.json(result);
+  }),
+
+  // 확인 필요 해결: 완료·확인은 그대로 두고 표시만 끈다 (서버와 같은 오류 순서)
+  http.post(`${API}/tasks/:id/attention/resolve`, async ({ params, request }) => {
+    const task = findTask(params.id);
+    if (task instanceof Response) return task;
+    if (task.status === 'ALWAYS') return fail(409, 'TASK_ALWAYS_OPEN', '상시 업무는 처리 대상이 아닙니다.');
+    if (!task.needsAttention) return fail(409, 'TASK_NOT_NEEDS_ATTENTION', '확인 필요 할 일이 아닙니다.');
+    if (!isLeader() || !task.canResolveAttention) return fail(403, 'FORBIDDEN', '확인 필요 해결 권한이 없습니다.');
+    const body = (await request.json().catch(() => ({}))) as { memo?: string };
+    task.needsAttention = false;
+    task.canResolveAttention = false;
+    addLog(task.id, 'ATTENTION_RESOLVE', body.memo?.trim() || null);
+    return HttpResponse.json(toDetail(task));
   }),
 
   http.post(`${API}/tasks/:id/review`, ({ params }) => {
