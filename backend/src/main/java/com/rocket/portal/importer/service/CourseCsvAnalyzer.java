@@ -18,6 +18,7 @@ import com.rocket.portal.user.repository.AppUserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import com.rocket.portal.common.time.AllowedDates;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -231,6 +232,8 @@ public class CourseCsvAnalyzer {
             return new Result(row.line(), shownKey, shownName, ImportRowKind.ERROR, List.of(), errors, warnings,
                     null, row.values());
         }
+        // 사업이 없거나 비었으면 위에서 UNKNOWN_BUSINESS 오류로 이미 돌아갔다
+        Objects.requireNonNull(business, "오류가 없는 줄은 사업이 있어야 합니다");
         Plan plan = new Plan(existing, business.getId(), key, name, start, end, capacity,
                 orgUnit == null ? null : orgUnit.getId(), assignees);
         if (existing == null) {
@@ -280,12 +283,18 @@ public class CourseCsvAnalyzer {
             errors.add(issue("VALUE_REQUIRED", label + "이 비어 있습니다."));
             return null;
         }
+        LocalDate date;
         try {
-            return LocalDate.parse(value);
+            date = LocalDate.parse(value);
         } catch (DateTimeParseException e) {
             errors.add(issue("DATE_FORMAT", "날짜는 YYYY-MM-DD 형식이어야 합니다 (" + column + ": " + value + ")."));
             return null;
         }
+        if (!AllowedDates.contains(date)) {   // 서버가 받는 날짜 범위 (2000~2100)
+            errors.add(issue("DATE_OUT_OF_RANGE", AllowedDates.outOfRangeMessage(column, date)));
+            return null;
+        }
+        return date;
     }
 
     /** ; 로 나눈 이메일 (소문자, 중복 제거). 형식이 틀리면 오류를 더하고 그 값은 뺀다 */

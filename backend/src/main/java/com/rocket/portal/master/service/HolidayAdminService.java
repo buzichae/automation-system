@@ -21,6 +21,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.rocket.portal.common.time.AllowedDates;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -67,6 +68,7 @@ public class HolidayAdminService {
     @Transactional(readOnly = true)
     public Impact impact(CurrentUser admin, LocalDate date) {
         RolePolicy.requireAdmin(admin);
+        AllowedDates.require(date, "date");
         Map<LocalDate, String> after = new HashMap<>(holidayService.holidays());
         boolean holiday = after.containsKey(date);
         if (holiday) {
@@ -81,6 +83,7 @@ public class HolidayAdminService {
     @Transactional
     public Created create(CurrentUser admin, HolidayRequest request) {
         RolePolicy.requireAdmin(admin);
+        AllowedDates.require(request.date(), "date");
         if (holidays.existsByHolidayDate(request.date())) {
             throw new BusinessException(ErrorCode.HOLIDAY_DUPLICATE);
         }

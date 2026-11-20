@@ -272,10 +272,11 @@ class CourseImportApiTest {
                     "C-0023~1,사업 2,종료일이 시작일보다 빠른 줄,2027-05-10,2027-03-05,20,단기,조직 단위 2,,",
                     "C-0024~1,사업 9,없는 사업 줄,2027-04-05,2027-06-11,20,단기,조직 단위 1,,",
                     "C-0025~1,사업 1,정원이 숫자가 아닌 줄,2027-04-05,2027-09-24,삼십,장기,조직 단위 1,,",
-                    "C-0026~1,사업 2,정상 줄 2,2027-06-14,2027-08-20,20,단기,조직 단위 2,,"))
+                    "C-0026~1,사업 2,정상 줄 2,2027-06-14,2027-08-20,20,단기,조직 단위 2,,",
+                    "C-0027~1,사업 1,날짜 범위 밖 줄,2027-01-04,9999-12-31,20,장기,조직 단위 1,,"))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.summary.add").value(2))
-                    .andExpect(jsonPath("$.summary.error").value(5))
+                    .andExpect(jsonPath("$.summary.error").value(6))
                     .andExpect(jsonPath("$.rows[0].kind").value("ADD"))
                     .andExpect(jsonPath("$.rows[1].kind").value("ERROR"))
                     .andExpect(jsonPath("$.rows[1].externalKey").value(""))
@@ -284,7 +285,10 @@ class CourseImportApiTest {
                     .andExpect(jsonPath("$.rows[3].errors[*].code", contains("END_BEFORE_START")))
                     .andExpect(jsonPath("$.rows[4].errors[*].code", contains("UNKNOWN_BUSINESS")))
                     .andExpect(jsonPath("$.rows[5].errors[*].code", contains("CAPACITY_NOT_NUMBER")))
-                    .andExpect(jsonPath("$.rows[6].kind").value("ADD"));
+                    .andExpect(jsonPath("$.rows[6].kind").value("ADD"))
+                    .andExpect(jsonPath("$.rows[7].errors[*].code", contains("DATE_OUT_OF_RANGE")))
+                    .andExpect(jsonPath("$.rows[7].errors[0].message")
+                            .value("날짜는 2000-01-01 ~ 2100-12-31 사이여야 합니다 (end_date: 9999-12-31)."));
         }
 
         @Test

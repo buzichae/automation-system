@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import com.rocket.portal.common.time.AllowedDates;
 import java.time.LocalDate;
 import java.util.List;
 
@@ -28,9 +29,9 @@ import java.util.List;
 public class MasterQueryService {
 
     private static final Sort BY_ORDER = Sort.by("sortOrder", "id");
-    /** 조회할 수 있는 연도 범위 (잘못 넣은 값 막기) */
-    private static final int MIN_YEAR = 2000;
-    private static final int MAX_YEAR = 2100;
+    /** 조회할 수 있는 연도 범위 (잘못 넣은 값 막기). 서버가 받는 날짜 범위와 같음 */
+    private static final int MIN_YEAR = AllowedDates.MIN_YEAR;
+    private static final int MAX_YEAR = AllowedDates.MAX_YEAR;
 
     private final AreaRepository areas;
     private final BusinessRepository businesses;

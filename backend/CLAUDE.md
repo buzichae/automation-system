@@ -376,6 +376,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 가져오기 `dryRun=false` 동작 | 명세서에서 「확인 필요」라 미리보기(`dryRun=true`)만 받고 `false`·없음은 400. 적용은 `POST /api/admin/imports/{jobId}/apply`로만 (오류 줄이 있으면 적용 불가라 미리보기를 거치게 함, 27번) |
 | P01~P03·P05 「거부」 HTTP 코드 | 403 (`FORBIDDEN` / `OUT_OF_SCOPE`). P03은 해당 없음 |
 | 승인 대기 계정의 `/api/me` 호출 | 가능 |
+| 서버가 받는 날짜 범위 (명세서에 없음, PR #117 리뷰) | 2000-01-01 ~ 2100-12-31(`common/time/AllowedDates`, 공휴일 조회 year 범위와 같음). 과정 등록·일정 변경·미리보기, 회사 휴무일 추가·영향 미리보기는 밖이면 400 `VALIDATION_FAILED`, CSV 가져오기는 그 줄 `DATE_OUT_OF_RANGE`. 조회 필터(from·to)는 막지 않음. 프론트 날짜 칸 min·max 도 이 값에 맞춤 |
 | 상시 업무를 하루 1회 메신저 목록에 포함 | 포함 안 함 |
 | 새 템플릿 항목을 진행 중인 과정에 적용 | 종료되지 않은 과정에 생성 |
 | 잘못 만든 템플릿 항목 처리 (명세서에 없음) | 지우지 않고 「사용 안 함」(`PATCH ... {"active": false}`). 미완료 할 일 OBSOLETE, 완료 할 일은 기록 유지 + needsAttention(23번). 다시 켜면 종료되지 않은 과정에만 생성. 사업 변경은 불가(끄고 맞는 사업에 새로 등록) |
