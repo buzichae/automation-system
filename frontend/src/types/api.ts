@@ -84,9 +84,12 @@ export type Task = {
    * (눌러도 서버가 403, 일괄 확인에서는 그 건만 failed). 리더·관리자 역할이 없으면 항상 false.
    */
   canConfirm: boolean;
+  /** 지금 확인 필요 해결 표시를 할 수 있는지(상세 `permissions.canResolveAttention`과 같은 판정). 확인 범위의 리더·관리자만 */
+  canResolveAttention: boolean;
 };
 
-export type TaskLogAction = "COMPLETE" | "CANCEL" | "REVIEW" | "REVIEW_CANCEL" | "MEMO";
+/** ATTENTION_RESOLVE: 확인 필요 해결 표시 (운영 측 23·26번, 메모 선택) */
+export type TaskLogAction = "COMPLETE" | "CANCEL" | "REVIEW" | "REVIEW_CANCEL" | "MEMO" | "ATTENTION_RESOLVE";
 
 export type TaskLog = {
   id: number;
@@ -112,10 +115,12 @@ export type TaskPermissions = {
   canReleaseClaim: boolean;
   /** 「담당자 지정」: 확인 범위의 리더·관리자 */
   canAssignOwner: boolean;
+  /** 「확인 필요 해결」: needsAttention이고 확인 범위의 리더·관리자. 담당자는 항상 false */
+  canResolveAttention: boolean;
 };
 
-/** 상세·완료·취소·확인·메모 응답. 버튼 표시는 목록의 canConfirm 대신 `permissions`를 쓴다 */
-export type TaskDetail = Omit<Task, "canConfirm"> & {
+/** 상세·완료·취소·확인·메모·해결 응답. 버튼 표시는 목록의 canConfirm·canResolveAttention 대신 `permissions`를 쓴다 */
+export type TaskDetail = Omit<Task, "canConfirm" | "canResolveAttention"> & {
   performer: string | null;
   system: string | null;
   linkedDocument: { id: number; title: string } | null;

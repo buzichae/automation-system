@@ -11,6 +11,7 @@ import {
   getMyTasks,
   getTask,
   releaseTaskClaim,
+  resolveTaskAttention,
   reviewTask,
   reviewTasks,
 } from './api';
@@ -124,5 +125,19 @@ export function useReviewTasks() {
   return useMutation({
     mutationFn: reviewTasks,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: tasksKeys.all }),
+  });
+}
+
+/**
+ * 확인 필요 해결 표시. 배지가 목록·리더 홈에서도 사라지도록 목록을 다시 불러온다.
+ * 실패하면(그 사이 다른 사람이 해결함 등) 상세를 다시 불러와 지금 상태를 보여 준다.
+ */
+export function useResolveTaskAttention() {
+  const afterChange = useAfterTaskChange();
+  const refetch = useRefetchDetailOnError();
+  return useMutation({
+    mutationFn: ({ id, memo }: { id: number; memo?: string }) => resolveTaskAttention(id, memo),
+    onSuccess: afterChange,
+    onError: (_e, { id }) => refetch(id),
   });
 }

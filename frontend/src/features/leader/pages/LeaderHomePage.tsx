@@ -5,6 +5,7 @@ import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
 import { LoadingState } from '@/components/common/LoadingState';
+import { StatusBadge } from '@/components/common/StatusBadge';
 import { tableActionButton, taskColumns, useReviewTask, useReviewTasks } from '@/features/tasks';
 import { ApiError } from '@/lib/api/errors';
 import { useUrlParam } from '@/lib/url-state';
@@ -74,7 +75,20 @@ export function LeaderHomePage() {
       ),
     },
     { ...due, className: 'w-[21.5%] pl-0' },
-    { ...name, className: 'w-[18%] pl-0' },
+    {
+      ...name,
+      className: 'w-[18%] pl-0',
+      // 이 표에는 상태 열이 없어, 확인 필요(일정·템플릿이 바뀌어 어긋난 완료 건)는 할 일 이름 아래에 작게 (시안 없음)
+      cell: (t) =>
+        t.needsAttention ? (
+          <div className="flex flex-col items-start gap-1">
+            {name.cell(t)}
+            <StatusBadge status="NEEDS_ATTENTION" size="sm" />
+          </div>
+        ) : (
+          name.cell(t)
+        ),
+    },
     { ...course, className: 'pl-0' },
     {
       key: 'assignee',

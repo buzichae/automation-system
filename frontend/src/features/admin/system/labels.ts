@@ -28,6 +28,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   TASK_REVIEW: '리더 확인',
   TASK_REVIEW_CANCEL: '확인 취소',
   TASK_MEMO: '메모',
+  TASK_ATTENTION_RESOLVE: '확인 필요 해결',
 };
 
 export const TRANSFER_KIND_LABEL: Record<TransferKind, string> = {

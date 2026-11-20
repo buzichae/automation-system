@@ -13,10 +13,11 @@ const FEED_SIZE = 30;
 const ACTION: Record<TaskLogAction, { label: string; className: string }> = {
   COMPLETE: { label: '완료', className: 'text-orange-600' },
   REVIEW: { label: '확인', className: 'text-sky-500' },
-  // 아래 셋은 시안에 없어 회색으로 둔다
+  // 아래 넷은 시안에 없어 회색으로 둔다
   CANCEL: { label: '완료 취소', className: 'text-zinc-600 dark:text-stone-400' },
   REVIEW_CANCEL: { label: '확인 취소', className: 'text-zinc-600 dark:text-stone-400' },
   MEMO: { label: '메모', className: 'text-zinc-600 dark:text-stone-400' },
+  ATTENTION_RESOLVE: { label: '확인 필요 해결', className: 'text-zinc-600 dark:text-stone-400' },
 };
 
 /** "2026-10-30T17:05:00" → "10/30 17:05" (시간대 변환 없이 문자열만 자른다) */

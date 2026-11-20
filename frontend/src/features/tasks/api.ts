@@ -94,6 +94,17 @@ export function cancelTaskReview(id: number) {
 }
 
 /**
+ * 확인 필요 해결 표시(확인 범위의 리더·관리자). 완료·확인·마감은 그대로 두고 표시만 끈다.
+ * 메모는 선택이며 처리 기록에 남는다. 이미 해결됐으면 409 `TASK_NOT_NEEDS_ATTENTION`
+ */
+export function resolveTaskAttention(id: number, memo?: string) {
+  return api<TaskDetail>(`/tasks/${id}/attention/resolve`, {
+    method: 'POST',
+    body: JSON.stringify(memo ? { memo } : {}),
+  });
+}
+
+/**
  * 공통 업무 「내가 맡기」. 이미 내가 맡았으면 그대로 200,
  * 다른 사람이 먼저 맡았으면 409 `TASK_ALREADY_CLAIMED`
  */
