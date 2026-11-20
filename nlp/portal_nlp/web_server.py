@@ -102,6 +102,10 @@ def _known_businesses(data):
     for collection in ("intents", "qa", "documents"):
         for row in data.get(collection, []):
             result.update(_businesses(row.get("business", "")))
+    # An explicitly empty catalog is an empty operating installation, not a
+    # tenant named "공통". A phantom tenant would block its first admin upload.
+    if not result and configured == [] and "businesses" in data.get("settings", {}):
+        return []
     return sorted(result) or ["공통"]
 
 

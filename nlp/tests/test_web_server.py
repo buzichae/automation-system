@@ -230,6 +230,24 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.call("GET", "/api/me", user=dict(user, allowed_doc_ids=None))[0], 401)
         self.assertEqual(self.store.business_registry, {})
 
+    def test_empty_operating_catalog_allows_first_common_content_without_phantom_tenant(self):
+        for collection in ("documents", "qa", "intents", "examples"):
+            self.store.data[collection] = []
+        self.store.data["settings"] = {"businesses": []}
+        self.app.engine = FakeEngine(self.runtime, self.store.snapshot())
+        self.assertEqual(web._known_businesses(self.app.engine.data), [])
+        admin = dict(self.user, role="admin", businesses=[{"id": 1, "name": "A"}])
+        status, result, _ = self.call("POST", "/api/admin/qa",
+                                      {"business": "", "question": "First question", "answer": "First answer"}, user=admin)
+        self.assertEqual(status, 202)
+        self.app.executor.shutdown(wait=True)
+        self.assertEqual(self.app.jobs[result["job_id"]]["status"], "done")
+        self.assertEqual(len(self.store.data["qa"]), 1)
+        # A known different tenant still prevents shared-content edits.
+        self.store.data["settings"]["businesses"] = ["B"]
+        self.app.engine = FakeEngine(self.runtime, self.store.snapshot())
+        self.assertEqual(self.call("POST", "/api/admin/qa", {"business": "", "question": "Q", "answer": "A"}, user=admin)[0], 403)
+
     def test_host_origin_and_body_bounds(self):
         for headers in ({"Host": "evil.example"}, {"Origin": "http://evil.example"}, {"Origin": "null"}, {"Transfer-Encoding": "chunked"}):
             status, value, response = self.call("POST", "/api/ask", headers=headers)

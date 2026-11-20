@@ -1,0 +1,134 @@
+# Spring 통합 운영 Compose
+
+Spring·Nginx 프론트·NLP·PostgreSQL을 한 프로젝트에서 실행하는 구성이다. 기존 `compose.spring-*` 개발 환경과 루트의 FastAPI Compose는 별도 프로젝트로 유지한다. 이 문서의 명령은 저장소 루트에서 실행한다.
+
+## 구성과 데이터
+
+- 실행 파일: `infra/compose.production.yaml`
+- 네트워크: `infra/compose.production.networks.yaml`을 Compose `include`로 읽는다. Docker Compose 2.24.4 이상을 사용한다. [Docker include 문서](https://docs.docker.com/reference/compose-file/include/)
+- 프록시: `infra/nginx/portal.conf.template`, 프론트 이미지에 반영한다.
+- 장비 폴더: `${PORTAL_DATA_DIR}/postgres`에 PostgreSQL, `${PORTAL_DATA_DIR}/nlp/state`에 SQLite와 업로드 PDF, 같은 `nlp` 아래에 모델·벡터 캐시를 둔다. 데이터에 named volume을 사용하지 않는다.
+- 포트: 프론트의 `127.0.0.1:${PORTAL_HTTP_PORT}`만 호스트에 바인딩한다. DB·Spring·NLP 포트는 Docker 네트워크에서만 사용한다.
+- 네 서비스 모두 `restart: unless-stopped`, 헬스체크, 설정 가능한 메모리 상한을 사용한다. Docker/Colima 자체의 장비 부팅 시 기동은 운영 장비에서 별도 설정·검증한다. 수동으로 정지한 컨테이너의 재시작은 이 정책이 보장하지 않는다. [Docker 재시작 정책 문서](https://docs.docker.com/engine/containers/start-containers-automatically/)
+- 로컬 로그는 파일당 10MB·3개로 크기를 제한한다. 전체 로그 14일 보관은 별도 운영 관찰 작업이며 이 크기 제한으로 충족됐다고 보지 않는다.
+
+기존 `ax-portal-spring-proxy_spring-db-data` 볼륨의 자료가 새 호스트 폴더로 자동 이동하지 않는다. 기존 업무 데이터를 사용할 때는 먼저 백업하고, 별도의 빈 폴더에 복원한 뒤 전환한다. 현재 실행 중인 개발 DB나 NLP 폴더를 검증 프로젝트에 동시에 연결하지 않는다.
+
+## 최초 준비
+
+Apple Silicon Mac에서는 운영 측이 준비한 Colima와 Docker CLI·Compose를 사용할 수 있다. Windows Docker Desktop에서의 검증과 실제 Mac·Linux 호스트 검증은 구분한다.
+
+macOS/Linux:
+
+```sh
+cp infra/production.env.example .env.production
+mkdir -p local-data/production/postgres local-data/production/nlp
+id -u
+id -g
+```
+
+Windows PowerShell:
+
+```powershell
+Copy-Item infra/production.env.example .env.production
+New-Item -ItemType Directory -Force local-data/production/postgres, local-data/production/nlp
+```
+
+`.env.production`에 DB 비밀번호와 서버 간 토큰을 난수로 입력하고, 시험용 로그인 사용 시 공통 비밀번호도 설정한다. 실제 값은 Git에 넣지 않는다. 위 `Copy-Item`/`cp`는 환경 파일이 없는 최초 준비 때만 실행한다.
+
+`PORTAL_DATA_DIR`의 상대 경로는 **Compose 파일이 있는 `infra/` 기준**이다. 예시 `../local-data/production`은 저장소 루트의 `local-data/production`을 뜻한다. 실제 운영에서는 장비의 절대 경로로 지정해도 된다. Windows 경로는 `C:/portal-data`처럼 `/`로 쓸 수 있다. 경로를 바꾸면 그 아래 `postgres`·`nlp` 폴더를 먼저 만든다. 폴더 누락 시 자동 생성하지 않고 시작을 거절한다. macOS/Linux에서는 `LOCAL_UID`·`LOCAL_GID`를 NLP 폴더 소유자의 `id -u`·`id -g`와 맞추고 Colima가 해당 경로를 공유하는지 확인한다.
+
+기존 개발 프록시가 3080을 쓰고 있으면 다른 포트(예: `PORTAL_HTTP_PORT=3083`)와 별도 데이터 폴더를 사용한다.
+
+## 실행·정지
+
+설정 검사에는 비밀값을 출력하지 않는 `--quiet`를 사용한다.
+
+```sh
+docker compose --env-file .env.production -f infra/compose.production.yaml config --quiet
+docker compose --env-file .env.production -f infra/compose.production.yaml up -d --build --wait --wait-timeout 650
+docker compose --env-file .env.production -f infra/compose.production.yaml ps
+```
+
+기본 접속은 `http://127.0.0.1:3080/portal/login`이다. 모델이 필요한 첫 작업은 다운로드·로딩 시간이 들 수 있다. 이미 보관된 모델 캐시는 `PORTAL_DATA_DIR/nlp`에서 재사용한다.
+
+```sh
+docker compose --env-file .env.production -f infra/compose.production.yaml down
+```
+
+정지·재생성 후에도 장비 폴더는 유지된다. 데이터 폴더 삭제나 기존 폴더 초기화는 정지 절차에 포함하지 않는다. 다른 프로젝트 이름을 쓰려면 모든 명령에 같은 `-p <프로젝트명>`을 적용한다. 기존 폴더의 PostgreSQL 비밀번호는 환경 파일만 바꿔도 변경되지 않는다.
+
+## 빈 초기화와 예시 데이터
+
+새 PostgreSQL은 Flyway로 스키마만 생성하며, 업무 예시는 자동 입력하지 않는다. NLP는 읽기 전용 `infra/production-nlp-seed`의 빈 카탈로그로 시작한다. 기존 SQLite가 있으면 그 자료를 유지한다. 이 빈 카탈로그에는 업무 예시·PDF가 없고 관리자가 등록한 자료부터 사용한다.
+
+시험용 계정·업무 예시가 필요한 **별도 검증 환경에서만** 다음 명령을 명시적으로 실행한다.
+
+```sh
+docker compose --env-file .env.production -f infra/compose.production.yaml run --rm --no-deps spring --seed
+```
+
+운영 관리자 최초 권한 부여와 제공 인증 연계는 백엔드·운영 측의 절차를 따른다. 현재 Spring은 운영 답변에 따라 `AUTH_MODE=test` 로그인만 구현돼 있다. `AUTH_MODE=google`로 바꾼다고 Google 로그인이 구현되는 것은 아니다. 시험용 로그인 비밀번호가 없으면 로그인을 거절한다.
+
+## 환경변수
+
+`infra/production.env.example`을 기준으로 관리한다. Compose 환경 파일은 서비스에 통째로 전달하지 않고 아래 항목을 명시적으로 연결한다.
+
+| 변수 | 용도 | 기본값 | 필수 여부 |
+| --- | --- | --- | --- |
+| PORTAL_DATA_DIR | postgres·nlp를 담는 장비 폴더 | 예시 `../local-data/production` | 필수, 하위 폴더 사전 생성 |
+| PORTAL_HTTP_PORT | 프론트 루프백 접속 포트 | `3080` | 선택 |
+| BASE_PATH | 프론트·Spring·프록시의 하위 경로 | `/portal` | 선택, 변경 시 프론트 재빌드 |
+| DB_NAME | 업무 DB 이름 | `portal_spring` | 선택 |
+| DB_USER | DB 연결 사용자 | `portal_spring` | 선택 |
+| DB_PASSWORD | DB 비밀번호 | 없음 | 필수 |
+| NLP_SERVICE_TOKEN | Spring·NLP 공통 서버 간 토큰 | 없음 | 필수 |
+| AUTH_MODE | Spring 인증 방식 | `test` | 선택, 현재 구현 범위 확인 |
+| TEST_LOGIN_PASSWORD | 시험용 로그인 비밀번호 | 없음 | 시험용 로그인 시 필수 |
+| SESSION_TIMEOUT | 미사용 세션 만료 | `4h` | 선택 |
+| SESSION_MAX_AGE | 로그인 최대 유지 | `12h` | 선택 |
+| SESSION_COOKIE_SECURE | HTTPS 전용 세션 쿠키 | `false` | HTTPS 운영 시 `true` |
+| NLP_TIMEOUT | Spring의 NLP 응답 대기 | `30s` | 선택 |
+| DB_MEMORY_LIMIT | DB 메모리 상한 | `1g` | 선택 |
+| SPRING_MEMORY_LIMIT | Spring 메모리 상한 | `1g` | 선택 |
+| NLP_MEMORY_LIMIT | NLP 메모리 상한 | `3g` | 선택 |
+| FRONTEND_MEMORY_LIMIT | Nginx 메모리 상한 | `256m` | 선택 |
+| JAVA_TOOL_OPTIONS | Spring JVM 설정 | `-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError` | 선택 |
+| LOCAL_UID, LOCAL_GID | NLP 실행 사용자·그룹 | 각각 `1000` | macOS/Linux 폴더 소유자에 맞춤 |
+| ALERT_CHANNEL | 업무 메신저 채널 | `DISCORD` | 선택, 운영 채널 확인 |
+| ALERT_WEBHOOK_URL | 업무 알림 Webhook | 없음 | 실제 알림 시 필요 |
+| ALERT_SCHEDULER_ENABLED | 업무 알림 예약 실행 | `true` | 선택, 동일 채널은 한 서버만 실행 |
+| ALERT_DUE_SOON_DAILY | 임박 알림의 매 영업일 발송 | `true` | 선택 |
+| HOLIDAY_API_KEY | 특일 정보 API 키 | 없음 | 자동·수동 API 갱신 시 필요 |
+| HOLIDAY_SYNC_ENABLED | 공휴일 자동 갱신 | `true` | 선택, 키가 없으면 실행 안 함 |
+
+메모리 기본 상한 합계는 5.25GiB이며 실제 사용량을 뜻하지 않는다. 운영 Mac에서는 런타임·OS·다른 서비스의 여유를 포함해 측정 후 조정한다. 이 파일에 CPU 아키텍처를 고정하지 않았으며 Apple Silicon에서의 이미지 빌드·실행은 실기기로 확인해야 한다.
+
+## 로컬 검증 결과 — 2026-11-20
+
+Windows Docker Desktop의 Linux 컨테이너에서 기존 개발 프로젝트와 분리한 `ax-portal-production-check` 프로젝트로 검증했다. 접속 경로는 기본값 대신 `/itlab/portal`, 호스트 포트는 `54587`, 데이터는 별도의 빈 `local-data/production-compose-check-20261120/data` 폴더를 사용했다. 실제 비밀번호·토큰과 검증 자료는 Git에서 제외했다.
+
+| 확인 항목 | 결과 |
+| --- | --- |
+| 이미지 빌드·최초 기동 | 네 서비스 모두 빌드·healthy, Flyway V1~V7 적용 |
+| 빈 저장소 | 계정·과정·할 일 0건, NLP 문서·QA·의도·예문 0건, 자동 예시 입력 없음 |
+| 명시적 검증 시드 | 별도 `--seed` 실행 후 계정 21·과정 20·할 일 480건, NLP는 빈 상태 유지 |
+| 접속·자원 | 변경한 하위 경로의 화면·정적 파일 정상, 프론트만 루프백 포트 공개, 메모리 상한·호스트 bind mount 실적용 |
+| 첫 관리자 자료 | 빈 NLP에 첫 공통 PDF 업로드 202 → 추출 완료, 프록시를 통한 목록·본문·PDF 200 및 Range 206 확인 |
+| 접근 권한 | 비로그인·로그아웃 후 PDF 401, 일반 사용자의 관리자 API 및 알 수 없는 사업 403 |
+| 프로세스 종료 후 자동 복구 | 네 서비스의 주 프로세스를 순차 종료한 뒤 자동 재시작·healthy 확인, DB 세션으로 로그인 유지 및 PDF 재조회 성공 |
+| 컨테이너 전체 재생성 | 같은 호스트 폴더로 다시 기동해 DB 건수·NLP 내용·PDF SHA-256 유지, 로그인 후 재조회 성공 |
+| 기존 개발 환경 | 기존 DB 건수와 NLP 내용·질의 기록·원본 PDF 5개의 해시 유지 |
+
+운영 Compose 설정 검사 4개와 NLP 전체 오프라인 테스트 210개가 통과했다. 설정 검사는 CI에도 연결했다. 빈 NLP에서 첫 공통 자료 등록을 막던 가상의 `공통` 사업 기본값을 보완하고, 기존 사업 간 권한 차단도 회귀 테스트로 확인했다.
+
+문서 추출 검증에서는 기존의 공개 모델 캐시만 재사용했다. 이 검증은 완전히 새 장비에서의 다운로드·전체 복구 시간 측정이나 실제 Mac 성능 검증을 대신하지 않는다.
+
+## 다음 운영 검증
+
+- 사내 도메인·HTTPS 프록시, 전달 헤더와 Secure 쿠키의 실제 동작.
+- 운영 Mac의 부팅 후 Colima·서비스 자동 복구, 성능·메모리·폴더 권한.
+- 일일 암호화 백업·장비 밖 복사·전체 빈 환경 복구 리허설. 기존 `backup-spring-portal.sh`는 아직 개발용 Compose를 기본 대상으로 하므로 운영 대상 선택 기능·절차를 맞춘 뒤 사용한다.
+- 전체 로그 14일 보관과 실제 Mac Slack 디스크 경고.
+
+이번 구성 정리로 위 항목까지 완료됐다고 판단하지 않는다.
