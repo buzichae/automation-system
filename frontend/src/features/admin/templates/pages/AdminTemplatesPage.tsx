@@ -21,7 +21,8 @@ function offsetsText(t: Template) {
 
 /**
  * 할 일 템플릿 (관리자, 시안 기준). 템플릿은 사업별이라 상단에서 사업을 골라야 한다.
- * 수정은 오프셋·리더 확인만(시안 팝업). 항목 등록은 시안이 없어 임시 팝업(`TemplateCreateDialog`). 사용 안 함은 아직 없다.
+ * 수정은 오프셋·리더 확인만(시안 팝업). 항목 등록은 시안이 없어 임시 팝업(`TemplateCreateDialog`).
+ * 사용 안 함·다시 사용은 수정 팝업 왼쪽 아래(시안 없음, 임시).
  */
 export function AdminTemplatesPage() {
   const business = useBusinessStore((s) => s.business);
@@ -122,8 +123,16 @@ export function AdminTemplatesPage() {
         template={editing}
         onClose={() => setEditing(null)}
         onDone={(t, affected) => {
+          // 사용 여부가 바뀌었으면 그 결과를, 아니면 오프셋 저장 결과를 안내한다
+          const toggled = editing !== null && editing.active !== t.active;
           setEditing(null);
-          setNotice(`${t.templateKey} 템플릿을 저장했어요. 미완료 마감 ${affected.recalculatedCount}건 다시 계산 · 확인 필요 ${affected.needsAttentionCount}건`);
+          setNotice(
+            !toggled
+              ? `${t.templateKey} 템플릿을 저장했어요. 미완료 마감 ${affected.recalculatedCount}건 다시 계산 · 확인 필요 ${affected.needsAttentionCount}건`
+              : t.active
+                ? `${t.templateKey} 템플릿을 다시 사용해요. 끝나지 않은 과정의 할 일 ${affected.recalculatedCount}건에 반영했어요.`
+                : `${t.templateKey} 템플릿을 사용 안 함으로 바꿨어요. 미완료 할 일 ${affected.recalculatedCount}건이 빠지고, 확인 필요 ${affected.needsAttentionCount}건이 생겼어요.`,
+          );
         }}
       />
     </div>
