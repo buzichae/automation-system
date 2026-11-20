@@ -61,6 +61,11 @@ jobs:
         run: docker compose --env-file .env.example config --quiet
       - name: Validate NLP evaluation Compose
         run: docker compose -f nlp/compose.yaml config --quiet
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check production Compose boundaries without starting services
+        run: python -B -m unittest discover -s infra/tests -p 'test_production_compose.py' -v
 
   infra-shell:
     name: Infrastructure Shell syntax

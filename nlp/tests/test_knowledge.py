@@ -59,6 +59,24 @@ class KnowledgeTests(unittest.TestCase):
         self.assertEqual(reopened.snapshot()["settings"]["minimum_margin"], .05)
         self.assertEqual(len(reopened.audit()), 2)
 
+    def test_operating_seed_starts_empty_and_reopen_keeps_registered_document(self):
+        seed = Path(__file__).resolve().parents[2] / "infra" / "production-nlp-seed"
+        store = KnowledgeStore(self.root / "production", seed)
+        initial = store.snapshot()
+        for collection in ("documents", "qa", "intents", "examples"):
+            self.assertEqual(initial[collection], [])
+        self.assertEqual(initial["settings"]["businesses"], [])
+        self.assertEqual(list(store.uploads.iterdir()), [])
+        # Later administrator content must survive startup with the same empty
+        # bootstrap inputs. Reopening must never replace the saved snapshot.
+        doc = dict(self.store.snapshot()["documents"][0], business="사업 1")
+        (store.uploads / doc["file"]).write_bytes(self.store.document_path(doc["id"]).read_bytes())
+        candidate = store.prepare_change("document", doc)
+        store.commit_change(candidate, initial["revision"], "admin", "document")
+        reopened = KnowledgeStore(self.root / "production", self.root / "missing-seed")
+        self.assertEqual(reopened.snapshot(), candidate)
+        self.assertTrue(reopened.document_path(doc["id"]).is_file())
+
     def test_business_id_binding_survives_rename_and_reopen_without_rewriting_data(self):
         snapshot = self.store.snapshot()
         question = self.store.log_question("user", "사업 1", "question", {"kind": "no_answer"})

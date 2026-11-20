@@ -2,7 +2,25 @@
 
 IT Lab AX 해커톤 2팀 저장소.
 
-## 물어보기 포털 연결
+## Spring 통합 서비스 실행
+
+프론트·Nginx·Spring·NLP·PostgreSQL의 운영용 실행 진입점은 `infra/compose.production.yaml`입니다. DB와 업로드는 장비 폴더에 저장하고 모든 서비스에 자동 재기동·헬스체크·메모리 상한을 적용합니다.
+
+먼저 [운영용 준비·전체 환경변수·실행 안내](infra/PRODUCTION_GUIDE.md)에 따라 `.env.production`과 데이터 폴더를 준비한 뒤 저장소 루트에서 실행합니다.
+
+```sh
+docker compose --env-file .env.production -f infra/compose.production.yaml up -d --build --wait --wait-timeout 650
+```
+
+새 저장소에는 스키마와 빈 NLP 지식만 만들고 업무 예시는 자동 입력하지 않습니다. 기존 개발 데이터의 이전은 별도 백업·복원으로 진행합니다. HTTPS, 운영 측 인증 연계, 실제 Mac·부팅 복구 검증은 배포 안내의 후속 항목입니다.
+
+- [개발용 Spring·NLP·프록시 실행](infra/README.md)
+- [Spring 백엔드·환경변수·메모리](docs/SPRING_BACKEND.md)
+- [NLP 모듈·검색 검증](nlp/README.md)
+
+## 기존 FastAPI 물어보기 포털
+
+루트 `compose.yaml`은 아래의 기존 인증·물어보기 구성입니다. Spring 통합 구성을 실행할 때는 위 운영용 파일을 명시합니다.
 
 React 포털 화면과 인증 백엔드가 로컬 NLP 서비스에 연결됩니다. 회사 Google 인증 설정이 없으면 명시적으로 중단하고, 개발 전용 합성 인증과 구분합니다.
 
