@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ErrorState } from '@/components/common/ErrorState';
@@ -19,6 +21,15 @@ function shortTime(value: string) {
 /** 감사 로그 칸 (시안 11/22): 최근 기록 20건(시각 · 처리자 · 동작 · 내용). 거르기는 4칸 아래 「감사 로그 찾기」 */
 export function AuditCard() {
   const logs = useAuditLogs({ page: 1, size: RECENT_SIZE });
+  const { refetch } = logs;
+
+  // 같은 화면의 다른 칸(설정 저장·토큰 발급/폐기·가져오기 적용)에서 한 일도 바로 보이도록, 처리가 끝나면 다시 불러온다
+  const mutating = useIsMutating();
+  const wasMutating = useRef(false);
+  useEffect(() => {
+    if (wasMutating.current && mutating === 0) void refetch();
+    wasMutating.current = mutating > 0;
+  }, [mutating, refetch]);
 
   const columns: DataTableColumn<AuditEntry>[] = [
     { key: 'at', header: '시각', className: 'w-[17%] pl-[30px]', cell: (a) => <span className={`${cell} whitespace-nowrap`}>{shortTime(a.at)}</span> },
