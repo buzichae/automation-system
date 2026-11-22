@@ -52,4 +52,11 @@ export const askHandlers = [
     if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
     return HttpResponse.json({ ok: true });
   }),
+  /** 예시 질문: 화면은 앞의 4개만 보이므로 그보다 많이 준다 */
+  http.get(`${API}/examples`, () => {
+    if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+    return HttpResponse.json({
+      examples: Array.from({ length: 6 }, (_, i) => ({ label: `예시 질문 ${i + 1}`, question: `예시 질문 ${i + 1}` })),
+    });
+  }),
 ];

@@ -6,16 +6,21 @@ import { ApiError, nlpErrorText } from '@/lib/api/errors';
 import { useUrlParam } from '@/lib/url-state';
 import { useBusinessStore } from '@/stores/business';
 import type { AskResult } from '../api';
-import { useAskQuestion, useReportNoAnswer, useSelectCandidate } from '../hooks';
+import { useAskExamples, useAskQuestion, useReportNoAnswer, useSelectCandidate } from '../hooks';
 
 type NewMessage =
   | { role: 'user'; text: string }
   | { role: 'bot'; result: AskResult }
+  /** 챗봇이 보내는 짧은 안내(질문 결과가 아닌 것) */
+  | { role: 'note'; text: string }
   | { role: 'error'; text: string };
 
 type ChatMessage = NewMessage & { id: number };
 
 const MAX_LENGTH = 2000;
+/** 시안: 인사말 아래 예시 질문 4개 */
+const EXAMPLE_COUNT = 4;
+const NO_ANSWER_TEXT = '원하는 답이 아니에요';
 
 function errorText(error: unknown) {
   return nlpErrorText(error) ?? (error instanceof ApiError ? error.message : '답을 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
@@ -39,6 +44,9 @@ export function ChatWidget() {
   const askQuestion = useAskQuestion();
   const selectCandidate = useSelectCandidate();
   const reportNoAnswer = useReportNoAnswer();
+  // 예시 질문은 보조 안내라 불러오는 중·실패면 자리만 비워 둔다(질문은 그대로 할 수 있다)
+  const examples = useAskExamples(business ?? '');
+  const shownExamples = messages.length === 0 ? (examples.data?.examples.slice(0, EXAMPLE_COUNT) ?? []) : [];
   /** 「원하는 답이 아니에요」를 보낸 질문 기록 번호 */
   const [reported, setReported] = useState<ReadonlySet<number>>(new Set());
   const pending = askQuestion.isPending || selectCandidate.isPending;
@@ -57,9 +65,7 @@ export function ChatWidget() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    const question = draft.trim();
+  function send(question: string) {
     if (!question || !business || pending) return;
     push({ role: 'user', text: question });
     setDraft('');
@@ -70,6 +76,11 @@ export function ChatWidget() {
         onError: (error) => push({ role: 'error', text: errorText(error) }),
       },
     );
+  }
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    send(draft.trim());
   }
 
   function handleSelect(logId: number, label: string, intentKey: string, qaKey?: string | null) {
@@ -83,9 +94,14 @@ export function ChatWidget() {
     );
   }
 
+  /** 시안: 누르면 내 말풍선 「원하는 답이 아니에요」, 보내지면 챗봇이 「알려주셔서 고마워요」 */
   function handleReport(logId: number) {
+    push({ role: 'user', text: NO_ANSWER_TEXT });
     reportNoAnswer.mutate(logId, {
-      onSuccess: () => setReported((prev) => new Set(prev).add(logId)),
+      onSuccess: () => {
+        setReported((prev) => new Set(prev).add(logId));
+        push({ role: 'note', text: '알려주셔서 고마워요' });
+      },
       onError: (error) => push({ role: 'error', text: errorText(error) }),
     });
   }
@@ -117,22 +133,43 @@ export function ChatWidget() {
         <X aria-hidden="true" className="size-4" />
       </button>
 
-      {/* 시안: 인사말 아래 25px부터 말풍선, 말풍선 사이 32px, 내 말풍선 오른쪽 끝은 패널 끝에서 35px.
-          스크롤바 자리를 늘 비워 두어(scrollbar-gutter) 말풍선이 늘어도 위치가 바뀌지 않게 한다 */}
+      {/* 시안(11/22): 인사말과 말풍선은 아래(입력 칸 쪽)부터 쌓이고, 인사말 아래 25px부터 말풍선, 말풍선 사이 20px,
+          내 말풍선 오른쪽 끝은 패널 끝에서 35px. 스크롤바 자리를 늘 비워 두어(scrollbar-gutter) 말풍선이 늘어도 위치가 바뀌지 않게 한다 */}
       <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable] pb-4 pl-[15px] pr-[18px] pt-[105px]">
-        <div className="pl-[18px] text-zinc-900 dark:text-stone-50">
+        <div className="mt-auto pl-[18px] text-zinc-900 dark:text-stone-50">
           <p className="text-3xl font-bold leading-10">
             안녕하세요.
             <br />
             챗봇 상담서비스 입니다.
           </p>
           <p className="text-base font-medium leading-6">등록된 Q&amp;A와 문서에서만 답합니다.</p>
+          {/* 예시 질문: 대화를 시작하기 전에만 보인다. 누르면 그 질문을 보낸다 */}
+          {shownExamples.length > 0 && (
+            <ul aria-label="예시 질문" className="mt-2 flex flex-wrap gap-1.5">
+              {shownExamples.map((ex) => (
+                <li key={ex.question}>
+                  <button
+                    type="button"
+                    disabled={!business || pending}
+                    onClick={() => send(ex.question)}
+                    className="block rounded-sm border border-greyscale-400 dark:border-greyscale-600 bg-greyscale-200 dark:bg-greyscale-700 px-1 py-px text-body-medium-2 text-brand-black dark:text-greyscale-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
+                  >
+                    {ex.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
 
-        <div className="mt-[25px] flex flex-col gap-8 empty:hidden">
+        <div className="mt-[25px] flex flex-col gap-5 empty:hidden">
           {messages.map((m) =>
             m.role === 'user' ? (
               <p key={m.id} className={`${bubble} self-end bg-orange-600 text-slate-50`}>
+                {m.text}
+              </p>
+            ) : m.role === 'note' ? (
+              <p key={m.id} className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>
                 {m.text}
               </p>
             ) : m.role === 'error' ? (
@@ -238,20 +275,16 @@ function BotAnswer({ result, business, disabled, onSelect, report, onReport }: B
         </Link>
       )}
 
-      {/* 받은 답(답변·화면 안내)이 원하는 답이 아니면 관리자의 답 없음 질문 목록에 올린다 (시안 없음) */}
-      {(result.kind === 'answer' || result.kind === 'screen') && result.log_id !== null && report !== null && (
-        report === 'done' ? (
-          <p className="pl-4 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">알려 주셔서 고마워요. 관리자가 확인할게요.</p>
-        ) : (
-          <button
-            type="button"
-            disabled={report === 'pending'}
-            onClick={() => onReport(result.log_id as number)}
-            className="ml-4 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400 underline underline-offset-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
-          >
-            원하는 답이 아니에요
-          </button>
-        )
+      {/* 받은 답(답변·화면 안내)이 원하는 답이 아니면 관리자의 답 없음 질문 목록에 올린다.
+          시안: 말풍선 아래 작은 빨간 버튼. 누르면 사라지고 대화에 내 말풍선과 챗봇 답이 붙는다 */}
+      {(result.kind === 'answer' || result.kind === 'screen') && result.log_id !== null && report === 'idle' && (
+        <button
+          type="button"
+          onClick={() => onReport(result.log_id as number)}
+          className="mt-2 rounded-sm bg-brand-warning px-1.5 py-0.5 text-body-medium-1 text-greyscale-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+        >
+          {NO_ANSWER_TEXT}
+        </button>
       )}
     </div>
   );
