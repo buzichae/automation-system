@@ -11,9 +11,9 @@ type HolidayAddDialogProps = {
   onClose: () => void;
 };
 
-const label = 'text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400';
+const label = 'text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400';
 const field =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
 const button = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 /** 회사 휴무일 추가 팝업 (시안 기준). 날짜를 고르면 다시 계산될 미완료 마감 수를 미리 보여 주고, 이미 쉬는 날이면 막는다 */
@@ -35,7 +35,7 @@ export function HolidayAddDialog({ open, onDone, onClose }: HolidayAddDialogProp
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
       {open && <AddForm onDone={onDone} onClose={onClose} />}
     </dialog>
@@ -74,7 +74,7 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
         <input id="holiday-date" type="date" max={DATE_INPUT_MAX} value={date} onChange={(e) => setDate(e.target.value)} className={field} />
       </div>
       {dateValid && impact.data && (
-        <p className="mt-1 text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+        <p className="mt-1 text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
           {impact.data.holiday ? '이미 쉬는 날이에요. 다른 날짜를 골라 주세요.' : `추가하면 미완료 마감 ${impact.data.affectedTasks}건이 다시 계산돼요.`}
         </p>
       )}
@@ -90,7 +90,7 @@ function AddForm({ onDone, onClose }: Omit<HolidayAddDialogProps, 'open'>) {
         </p>
       )}
       <div className="mt-[18px] mr-0.5 flex justify-end gap-[9px]">
-        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={create.isPending} className={cn(button, 'bg-orange-600 text-white')}>

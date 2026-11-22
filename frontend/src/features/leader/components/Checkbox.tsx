@@ -13,13 +13,13 @@ export function Checkbox({ size = 'md', className, ...props }: CheckboxProps) {
     <span className={cn('relative inline-flex shrink-0', size === 'md' ? 'size-5' : 'size-4', className)}>
       <input
         type="checkbox"
-        className="peer size-full appearance-none bg-white dark:bg-zinc-800 outline outline-1 -outline-offset-1 outline-neutral-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-orange-600"
+        className="peer size-full appearance-none bg-white dark:bg-greyscale-800 outline outline-1 -outline-offset-1 outline-neutral-400 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-orange-600"
         {...props}
       />
       <Check
         aria-hidden="true"
         strokeWidth={3}
-        className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-zinc-900 dark:text-stone-50 peer-checked:block"
+        className="pointer-events-none absolute inset-0 m-auto hidden size-3.5 text-zinc-900 dark:text-greyscale-50 peer-checked:block"
       />
     </span>
   );

@@ -10,8 +10,8 @@ import { TemplateEditDialog } from '../components/TemplateEditDialog';
 import { useTemplates } from '../hooks';
 import { BASE_LABEL } from '../labels';
 
-const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
-const strong = 'font-bold text-zinc-900 dark:text-stone-50';
+const cellText = 'font-medium text-neutral-700 dark:text-greyscale-300';
+const strong = 'font-bold text-zinc-900 dark:text-greyscale-50';
 
 function offsetsText(t: Template) {
   if (!t.offsets) return '-';
@@ -74,8 +74,8 @@ export function AdminTemplatesPage() {
     <div className="flex flex-col">
       <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">할 일 템플릿</h1>
-          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">할 일 템플릿</h1>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
             수정하면 미완료 할 일에도 적용돼요. 이미 끝낸 할 일이 새 규칙과 어긋나면 「확인 필요」로 표시돼요.
           </p>
         </div>
@@ -94,7 +94,7 @@ export function AdminTemplatesPage() {
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}

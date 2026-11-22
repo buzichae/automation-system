@@ -12,11 +12,11 @@ import { ROLE_LABEL } from '../labels';
 /** 한 번에 받는 수(서버 상한). 시안에 페이지 이동이 없다 */
 const PAGE_SIZE = 100;
 
-const text = 'font-medium text-zinc-900 dark:text-stone-50';
-const muted = 'font-medium text-neutral-700 dark:text-stone-300';
+const text = 'font-medium text-zinc-900 dark:text-greyscale-50';
+const muted = 'font-medium text-neutral-700 dark:text-greyscale-300';
 // 시안: 표 안 버튼은 줄 위에서 13px
 const button = 'relative top-px rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
-const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-stone-300';
+const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-greyscale-300';
 
 function rolesText(u: User) {
   if (u.roles.length === 0) return '-';
@@ -92,14 +92,14 @@ export function AdminUserManagementPage() {
   return (
     <div className="flex flex-col">
       <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">사용자와 승인</h1>
-          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">사용자와 승인</h1>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
             승인 대기 계정에 소속과 역할을 정해 주세요. 사람은 이메일로 구분해요(동명이인 있음).
           </p>
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}

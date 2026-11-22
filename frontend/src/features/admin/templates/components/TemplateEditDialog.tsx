@@ -11,9 +11,9 @@ type TemplateEditDialogProps = {
   onClose: () => void;
 };
 
-const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400';
+const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400';
 const field =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 const button = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 function Field({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
@@ -58,7 +58,7 @@ export function TemplateEditDialog({ template, onDone, onClose }: TemplateEditDi
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
       {template && <EditForm key={template.id} template={template} onDone={onDone} onClose={onClose} />}
     </dialog>
@@ -129,14 +129,14 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
         </p>
       )}
       {confirmingActive ? (
-        <div role="group" aria-labelledby="template-active-confirm" className="mt-[22px] flex flex-col gap-2 rounded-sm bg-white dark:bg-zinc-800 px-3 py-2.5 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600">
+        <div role="group" aria-labelledby="template-active-confirm" className="mt-[22px] flex flex-col gap-2 rounded-sm bg-white dark:bg-greyscale-800 px-3 py-2.5 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600">
           <p id="template-active-confirm" className="text-xs font-medium leading-5">
             {template.active
               ? '사용 안 함으로 바꾸면 이 항목의 미완료 할 일이 모든 과정에서 빠지고, 이미 완료한 할 일은 「확인 필요」로 표시돼요.'
               : '다시 사용하면 끝나지 않은 과정에 이 항목의 할 일이 다시 생겨요.'}
           </p>
           <div className="flex justify-end gap-[9px]">
-            <button type="button" onClick={() => setConfirmingActive(false)} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+            <button type="button" onClick={() => setConfirmingActive(false)} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
               돌아가기
             </button>
             <button type="button" disabled={update.isPending} onClick={toggleActive} className={cn(button, template.active ? 'bg-red-400 text-white' : 'bg-orange-600 text-white')}>
@@ -150,7 +150,7 @@ function EditForm({ template, onDone, onClose }: { template: Template } & Omit<T
             {template.active ? '사용 안 함' : '다시 사용'}
           </button>
           <div className="flex gap-[9px]">
-            <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+            <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
               취소
             </button>
             <button type="submit" disabled={update.isPending || always} className={cn(button, 'bg-orange-600 text-white')}>

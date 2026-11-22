@@ -23,9 +23,9 @@ type CourseFormPanelProps = {
   onClose: () => void;
 };
 
-const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400';
+const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400';
 const field =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
 /** 시안: 한 줄 칸은 384px(w-96), 두 칸 줄은 208px(w-52)씩 사이 28px. 스크롤바가 생기면 두 칸은 같이 줄어든다 */
 const single = 'w-96 max-w-full';
 const half = 'w-52 min-w-0 shrink';
@@ -69,7 +69,7 @@ export function CourseFormPanel({ mode, course, defaultBusiness, onDone, onClose
         onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="my-auto ml-auto mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-zinc-900 text-zinc-900 dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
+      className="my-auto ml-auto mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-brand-dark-card text-zinc-900 dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
     >
       {mode && (
         <FormBody key={`${mode}-${course?.id ?? 'new'}`} mode={mode} course={course} defaultBusiness={defaultBusiness} onDone={onDone} onClose={onClose} />
@@ -262,7 +262,7 @@ function FormBody({ mode, course, defaultBusiness, onDone, onClose }: CourseForm
         </p>
       )}
       <div className="flex justify-end gap-[9px] pr-0.5">
-        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={pending} className={cn(button, 'bg-orange-600 text-white')}>
@@ -287,7 +287,7 @@ function SchedulePreview({
   ready: boolean;
   unchanged: boolean;
 }) {
-  const box = 'rounded-sm bg-slate-50 dark:bg-zinc-800 px-3 py-2 text-xs font-medium leading-5 text-zinc-600 dark:text-stone-300';
+  const box = 'rounded-sm bg-slate-50 dark:bg-greyscale-800 px-3 py-2 text-xs font-medium leading-5 text-zinc-600 dark:text-greyscale-300';
   if (unchanged) return <p className={box}>날짜를 바꾸면 영향받는 할 일이 미리 계산돼요.</p>;
   if (!ready) return <p className={box}>시작일과 종료일을 바르게 입력하면 영향받는 할 일이 계산돼요.</p>;
   if (pending) return <p className={box}>영향을 계산하는 중…</p>;
@@ -295,7 +295,7 @@ function SchedulePreview({
   if (!data) return null;
   return (
     <p className={box}>
-      <b className="text-zinc-900 dark:text-stone-50">미리보기</b> · 미완료 재계산 {data.recalculatedCount}건 · 완료 유지 {data.keptDoneCount}건 · 확인 필요 {data.needsAttentionCount}건
+      <b className="text-zinc-900 dark:text-greyscale-50">미리보기</b> · 미완료 재계산 {data.recalculatedCount}건 · 완료 유지 {data.keptDoneCount}건 · 확인 필요 {data.needsAttentionCount}건
     </p>
   );
 }

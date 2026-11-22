@@ -14,9 +14,9 @@ import { useCourses, useCourseTasks } from '../hooks';
 const PAGE_SIZE = 100;
 const ALL = '';
 
-const fieldLabel = 'text-sm font-medium leading-5 text-zinc-600 dark:text-stone-400';
+const fieldLabel = 'text-sm font-medium leading-5 text-zinc-600 dark:text-greyscale-400';
 const control =
-  'h-9 rounded-sm bg-stone-200 dark:bg-zinc-700 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-9 rounded-sm bg-stone-200 text-lg font-medium leading-7 text-zinc-900 focus-visible:outline-2 focus-visible:outline-orange-600';
 
 function isTaskStatus(value: string | null): value is TaskStatus {
   return value !== null && value in TASK_STATUS_LABEL;
@@ -65,7 +65,7 @@ export function CourseTasksPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="self-start border-b border-black dark:border-stone-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50">
+      <h1 className="self-start border-b border-black dark:border-greyscale-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-greyscale-50">
         과정별 할 일
       </h1>
 

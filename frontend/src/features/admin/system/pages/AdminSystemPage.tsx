@@ -17,8 +17,8 @@ import { sectionTitle } from '../styles';
 export function AdminSystemPage() {
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">시스템</h1>
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">설정, 서비스 토큰, 감사 로그</p>
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">시스템</h1>
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">설정, 서비스 토큰, 감사 로그</p>
 
       <div className="mt-6 grid grid-cols-1 gap-x-9 gap-y-3 lg:grid-cols-[406px_minmax(0,1fr)] lg:grid-rows-[341px_400px]">
         <TransferCard />
@@ -32,7 +32,7 @@ export function AdminSystemPage() {
           <h2 id="extra-title" className={sectionTitle}>
             추가 설정
           </h2>
-          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">알림·로그인 설정, 토큰 호출 기록, 감사 로그 찾기</p>
+          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">알림·로그인 설정, 토큰 호출 기록, 감사 로그 찾기</p>
         </div>
         <ServerSettingsSection />
         <TokenLogsSection />

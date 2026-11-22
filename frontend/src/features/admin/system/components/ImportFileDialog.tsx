@@ -32,7 +32,7 @@ export function ImportFileDialog({ open, onClose, onPick }: ImportFileDialogProp
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
       {open && <PickForm onClose={onClose} onPick={onPick} />}
     </dialog>
@@ -52,9 +52,9 @@ function PickForm({ onClose, onPick }: Omit<ImportFileDialogProps, 'open'>) {
       <h2 id="import-file-title" className="text-lg font-bold leading-7">
         데이터 가져오기 - 파일선택
       </h2>
-      <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">가져올 백업 파일(.json)을 선택하세요.</p>
+      <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">가져올 백업 파일(.json)을 선택하세요.</p>
       <div className="mt-[22px] flex flex-col gap-1">
-        <label htmlFor="import-file" className="text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400">
+        <label htmlFor="import-file" className="text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400">
           백업 파일
         </label>
         <input
@@ -62,11 +62,11 @@ function PickForm({ onClose, onPick }: Omit<ImportFileDialogProps, 'open'>) {
           type="file"
           accept="application/json,.json"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className="w-full rounded-sm px-1 py-1 text-xs font-medium leading-5 outline outline-1 -outline-offset-1 outline-gray-400 file:mr-2 file:rounded-sm file:border-0 file:bg-gray-200 dark:file:bg-zinc-700 file:px-2 file:py-0.5 file:text-xs file:text-zinc-900 dark:file:text-stone-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="w-full rounded-sm px-1 py-1 text-xs font-medium leading-5 outline outline-1 -outline-offset-1 outline-gray-400 file:mr-2 file:rounded-sm file:border-0 file:bg-gray-200 dark:file:bg-greyscale-700 file:px-2 file:py-0.5 file:text-xs file:text-zinc-900 dark:file:text-greyscale-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
         />
       </div>
       <div className="mt-[22px] flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={cn(smallButton, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(smallButton, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={!file} className={cn(smallButton, 'bg-orange-600 text-white')}>

@@ -42,7 +42,7 @@ function personName(person: Person) {
 const primaryButton =
   'rounded-lg bg-orange-600 px-4 py-2 text-xs font-semibold leading-4 text-white cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 const secondaryButton =
-  'rounded-lg px-4 py-2 text-xs font-semibold leading-4 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'rounded-lg px-4 py-2 text-xs font-semibold leading-4 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 const errorText = (error: unknown) =>
   error instanceof ApiError ? error.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
@@ -77,7 +77,7 @@ export function TaskDetailPanel() {
       onClose={close}
       // 패널 바깥(흐린 배경)을 누르면 닫는다
       onClick={(e) => e.target === e.currentTarget && close()}
-      className="my-auto ml-auto mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-zinc-900 text-zinc-900 dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
+      className="my-auto ml-auto mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-brand-dark-card text-zinc-900 dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
     >
       {taskId !== null && <PanelBody key={taskId} taskId={taskId} onClose={close} />}
     </dialog>
@@ -116,7 +116,7 @@ function Section({ title, children, className }: { title: string; children: Reac
     <section className={cn('flex flex-col gap-3', className)}>
       <div className="flex flex-col gap-1.5">
         <h3 className="text-xs font-semibold leading-5">{title}</h3>
-        <div className="h-px bg-gray-300 dark:bg-zinc-700" />
+        <div className="h-px bg-gray-300 dark:bg-greyscale-700" />
       </div>
       {children}
     </section>
@@ -186,20 +186,20 @@ function DetailContent({ task }: { task: TaskDetail }) {
             {task.name}
             {task.cycleNo > 0 && ` / ${task.cycleNo}회차`}
           </h2>
-          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
             {task.courseName} · {task.stage}
           </p>
         </div>
       </header>
 
       {/* 시안: 구분선은 패널 위에서 171px (머리 아래 29px) */}
-      <div className="mt-[29px] h-px bg-gray-300 dark:bg-zinc-700" />
+      <div className="mt-[29px] h-px bg-gray-300 dark:bg-greyscale-700" />
 
       <Section title="마감 기간 및 정보" className="mt-10">
         <dl className="flex flex-col gap-3 text-xs font-semibold leading-5">
           {infoRows.map(([label, value]) => (
             <div key={label} className="flex items-start gap-9">
-              <dt className="w-16 shrink-0 text-zinc-600 dark:text-stone-400">{label}</dt>
+              <dt className="w-16 shrink-0 text-zinc-600 dark:text-greyscale-400">{label}</dt>
               <dd className="min-w-0 break-words">{value}</dd>
             </div>
           ))}
@@ -212,7 +212,7 @@ function DetailContent({ task }: { task: TaskDetail }) {
         // 시안: 정보 묶음과 메모 사이 20px
         <Section title="메모" className="mt-5 gap-1.5">
           <div className="flex flex-col gap-[3px]">
-            <label htmlFor="task-memo" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+            <label htmlFor="task-memo" className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
               {isAlways ? '(필수 입력)' : '(선택 입력)'}
             </label>
             <textarea
@@ -220,7 +220,7 @@ function DetailContent({ task }: { task: TaskDetail }) {
               value={memo}
               onChange={(e) => setMemo(e.target.value)}
               placeholder="처리 내용이나 비고 사항을 남기세요"
-              className="h-16 resize-none rounded-lg bg-transparent px-3 py-2 text-xs font-medium leading-5 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 placeholder:text-zinc-600 dark:placeholder:text-stone-400 focus-visible:outline-2 focus-visible:outline-orange-600"
+              className="h-16 resize-none rounded-lg bg-transparent px-3 py-2 text-xs font-medium leading-5 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600 placeholder:text-zinc-600 dark:placeholder:text-greyscale-400 focus-visible:outline-2 focus-visible:outline-orange-600"
             />
           </div>
         </Section>
@@ -285,26 +285,26 @@ function DetailContent({ task }: { task: TaskDetail }) {
       {/* 시안: 메모와 처리 히스토리 사이 25px (처리 버튼은 시안에 없어 그 사이에 둠) */}
       <Section title="처리 히스토리" className="mt-[25px] gap-3.5">
         {task.logs.length === 0 ? (
-          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">아직 처리 기록이 없어요.</p>
+          <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">아직 처리 기록이 없어요.</p>
         ) : (
           <ol className="flex flex-col">
             {task.logs.map((log) => (
               <li key={log.id} className="flex items-stretch gap-1.5">
                 <div aria-hidden="true" className="flex w-2.5 shrink-0 flex-col items-center">
-                  <span className="h-1 w-px bg-gray-300 dark:bg-zinc-700" />
+                  <span className="h-1 w-px bg-gray-300 dark:bg-greyscale-700" />
                   <span className="size-2.5 shrink-0 rounded-full border border-orange-600" />
-                  <span className="min-h-7 w-px flex-1 bg-gray-300 dark:bg-zinc-700" />
+                  <span className="min-h-7 w-px flex-1 bg-gray-300 dark:bg-greyscale-700" />
                 </div>
                 <div className="flex flex-col pb-2 text-xs leading-4">
                   <span className="font-semibold">
                     {ACTION_LABEL[log.action]}
-                    <span className="font-medium text-zinc-600 dark:text-stone-400">
+                    <span className="font-medium text-zinc-600 dark:text-greyscale-400">
                       {' '}
                       · {log.actor.name ?? log.actor.email}
                       {log.onBehalfOf && ` (${log.onBehalfOf.name ?? log.onBehalfOf.email} 대신)`}
                     </span>
                   </span>
-                  <time dateTime={log.at} className="font-medium text-zinc-600 dark:text-stone-400">
+                  <time dateTime={log.at} className="font-medium text-zinc-600 dark:text-greyscale-400">
                     {formatDateTime(log.at)}
                   </time>
                   {log.memo && <span className="mt-0.5 font-medium whitespace-pre-line">{log.memo}</span>}
@@ -368,14 +368,14 @@ function OwnerControls({ task }: { task: TaskDetail }) {
       {p.canAssignOwner && assigning && (
         <div id="task-owner-picker" className="flex items-end justify-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <label htmlFor="task-owner" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+            <label htmlFor="task-owner" className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
               맡을 사람
             </label>
             <select
               id="task-owner"
               value={pick}
               onChange={(e) => setPick(e.target.value)}
-              className="h-8 rounded-lg bg-transparent px-2 text-xs font-medium outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+              className="h-8 rounded-lg bg-transparent px-2 text-xs font-medium outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
             >
               <option value="">지정 안 함 (과정 담당자 모두)</option>
               {task.assignees.map((a) => (

@@ -11,8 +11,8 @@ import { IntentAddDialog } from '../components/IntentAddDialog';
 import { JobStatusNotice } from '../components/JobStatusNotice';
 import { useKnowledge, useResolveQuestion, useSaveExample, useUnansweredQuestions } from '../hooks';
 
-const text = 'font-medium text-zinc-900 dark:text-stone-50';
-const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-stone-300';
+const text = 'font-medium text-zinc-900 dark:text-greyscale-50';
+const sectionTitle = 'text-lg font-bold leading-7 text-neutral-700 dark:text-greyscale-300';
 // 시안: 표 안 버튼은 줄 위에서 13px
 const button = 'relative top-px rounded-lg px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
@@ -64,7 +64,7 @@ export function AdminAskPage() {
           aria-label={`${q.question} 의도 선택`}
           value={picked[q.id] ?? ''}
           onChange={(e) => setPicked((prev) => ({ ...prev, [q.id]: e.target.value }))}
-          className="h-9 max-w-full rounded-sm bg-stone-200 dark:bg-zinc-700 pl-2 pr-0.5 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="h-9 max-w-full rounded-sm bg-stone-200 pl-2 pr-0.5 text-lg font-medium leading-7 text-zinc-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
         >
           <option value="">의도 선택</option>
           {intents.map((i) => (
@@ -106,8 +106,8 @@ export function AdminAskPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">물어보기 관리</h1>
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">물어보기 관리</h1>
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         등록·수정은 반영 작업이 끝나면 물어보기에 반영돼요. 답 없음 질문은 기존 의도의 예시로 넣어 처리해요.
       </p>
 
@@ -136,7 +136,7 @@ export function AdminAskPage() {
         ) : (
           <DataTable className="table-fixed" caption="답 없음 질문" columns={questionColumns} rows={questions.data.questions} getRowKey={(q) => q.id} />
         )}
-        <p className="mt-[5px] text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">질문 기록은 한 건씩만 지울 수 있고, 질문 내용은 감사 로그에 남기지 않아요.</p>
+        <p className="mt-[5px] text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">질문 기록은 한 건씩만 지울 수 있고, 질문 내용은 감사 로그에 남기지 않아요.</p>
       </section>
 
       <section aria-labelledby="intents-title" className="mt-[52px] flex flex-col">
@@ -164,7 +164,7 @@ export function AdminAskPage() {
         <h2 id="settings-title" className={sectionTitle}>
           기준값
         </h2>
-        <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">답변·후보·답 없음을 가르는 점수예요. 모든 사업에 함께 적용돼요.</p>
+        <p className="text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">답변·후보·답 없음을 가르는 점수예요. 모든 사업에 함께 적용돼요.</p>
         {knowledge.isPending ? (
           <LoadingState label="기준값을 불러오는 중" rows={2} />
         ) : knowledge.isError ? (

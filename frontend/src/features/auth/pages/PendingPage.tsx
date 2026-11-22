@@ -10,7 +10,7 @@ export function PendingPage() {
   const { data, isPending, isError, refetch, isFetching } = useMe();
   const logout = useLogout();
 
-  if (isPending) return <p role="status" className="text-sm text-stone-500 dark:text-stone-400">불러오는 중…</p>;
+  if (isPending) return <p role="status" className="text-sm text-stone-500 dark:text-greyscale-400">불러오는 중…</p>;
   if (isError || !data) {
     return (
       <p role="alert" className="text-sm text-rose-400 dark:text-red-400">
@@ -21,7 +21,7 @@ export function PendingPage() {
   if (data.user.status !== 'PENDING') return <Navigate to={paths.myTasks} replace />;
 
   const { email, name } = data.user;
-  const ink = 'text-zinc-900 dark:text-stone-50';
+  const ink = 'text-zinc-900 dark:text-greyscale-50';
   const button =
     'h-9 px-4 rounded-lg text-xs font-semibold cursor-pointer disabled:cursor-wait focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
@@ -31,7 +31,7 @@ export function PendingPage() {
   }
 
   return (
-    <div className="w-96 max-w-full p-7 bg-white dark:bg-zinc-900 rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:outline dark:outline-[0.50px] dark:outline-offset-[-0.50px] dark:outline-stone-300 flex flex-col gap-4">
+    <div className="w-96 max-w-full p-7 bg-white dark:bg-brand-dark-card rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] dark:outline dark:outline-[0.50px] dark:outline-offset-[-0.50px] dark:outline-greyscale-300 flex flex-col gap-4">
       <div className="flex items-center gap-4">
         <div className="size-12 px-1 py-[3px] bg-orange-600 rounded-lg flex items-center overflow-hidden">
           <img className="flex-1 self-stretch" src={`${import.meta.env.BASE_URL}logo.svg`} alt="" />
@@ -78,7 +78,7 @@ export function PendingPage() {
           승인 상태 새로고침
         </button>
         <button type="button" onClick={() => void handleLogout()} disabled={logout.isPending}
-                className={`${button} flex-1 bg-zinc-100 text-zinc-900 dark:bg-neutral-800 dark:text-stone-50 ${PW}`}>
+                className={`${button} flex-1 bg-zinc-100 text-zinc-900 dark:bg-greyscale-800 dark:text-greyscale-50 ${PW}`}>
           다른 계정으로 로그인
         </button>
       </div>

@@ -96,8 +96,8 @@ function SettingsForm({ settings, message, setMessage }: SettingsFormProps) {
         <dl className="grid grid-cols-[8rem_1fr] gap-x-6 gap-y-2 text-base">
           {readOnly.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="font-semibold text-zinc-600 dark:text-stone-400">{k}</dt>
-              <dd className="font-medium text-zinc-900 dark:text-stone-50">{v}</dd>
+              <dt className="font-semibold text-zinc-600 dark:text-greyscale-400">{k}</dt>
+              <dd className="font-medium text-zinc-900 dark:text-greyscale-50">{v}</dd>
             </div>
           ))}
         </dl>

@@ -78,7 +78,7 @@ export function AdminImportPage() {
       header: '내용',
       className: 'pl-0',
       cell: (r) => (
-        <div className={r.kind === 'ERROR' ? 'font-bold text-neutral-700' : 'font-medium text-neutral-700 dark:text-stone-300'}>
+        <div className={r.kind === 'ERROR' ? 'font-bold text-neutral-700' : 'font-medium text-neutral-700 dark:text-greyscale-300'}>
           {rowDetail(r).map((line, i) => (
             <div key={i}>{line}</div>
           ))}
@@ -89,9 +89,9 @@ export function AdminImportPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">과정 가져오기</h1>
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">과정 가져오기</h1>
       {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         파일을 읽어 미리보고 적용해요. 오류가 있으면 적용되지 않아요. 모두 고쳐서 다시 올려 주세요.
       </p>
 
@@ -102,11 +102,11 @@ export function AdminImportPage() {
         </button>
       </div>
 
-      <div className="mt-8 flex h-40 rounded-lg bg-gray-200 dark:bg-zinc-700 px-5 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
+      <div className="mt-8 flex h-40 rounded-lg bg-gray-200 dark:bg-greyscale-700 px-5 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
         <pre
           aria-label="올린 파일 내용"
           tabIndex={0}
-          className="flex-1 overflow-auto bg-slate-50 dark:bg-zinc-800 px-2 py-1 font-sans text-lg font-semibold leading-7 text-zinc-600 dark:text-stone-300 whitespace-pre focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="flex-1 overflow-auto bg-slate-50 dark:bg-greyscale-800 px-2 py-1 font-sans text-lg font-semibold leading-7 text-zinc-600 dark:text-greyscale-300 whitespace-pre focus-visible:outline-2 focus-visible:outline-orange-600"
         >
           {fileText ?? 'CSV 파일을 올리면 내용이 여기에 보여요.'}
         </pre>
@@ -118,14 +118,14 @@ export function AdminImportPage() {
         </p>
       )}
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}
 
       <div className="mt-[34px]">
         {preview.isPending ? (
-          <p role="status" className="text-base font-medium text-zinc-600 dark:text-stone-400">
+          <p role="status" className="text-base font-medium text-zinc-600 dark:text-greyscale-400">
             파일을 검사하는 중…
           </p>
         ) : !result ? (

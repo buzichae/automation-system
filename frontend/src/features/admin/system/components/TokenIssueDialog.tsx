@@ -9,9 +9,9 @@ type TokenIssueDialogProps = {
   onClose: () => void;
 };
 
-const smallLabel = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400';
+const smallLabel = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400';
 const smallField =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
 const smallButton = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 /**
@@ -37,7 +37,7 @@ export function TokenIssueDialog({ open, onClose }: TokenIssueDialogProps) {
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
       {open && <IssueForm onClose={onClose} />}
     </dialog>
@@ -84,7 +84,7 @@ function IssueForm({ onClose }: { onClose: () => void }) {
         </p>
         <div className="flex flex-col gap-1">
           <span className={smallLabel}>{issued.name}</span>
-          <code className="break-all rounded-sm bg-gray-200 dark:bg-zinc-800 px-2 py-1.5 text-xs">{issued.token}</code>
+          <code className="break-all rounded-sm bg-gray-200 dark:bg-greyscale-800 px-2 py-1.5 text-xs">{issued.token}</code>
         </div>
         <div className="mt-2 flex justify-end gap-2">
           <button type="button" onClick={() => void copy(issued.token)} className={cn(smallButton, 'bg-zinc-600 text-white')}>
@@ -139,7 +139,7 @@ function IssueForm({ onClose }: { onClose: () => void }) {
         </p>
       )}
       <div className="mt-2.5 flex justify-end gap-2">
-        <button type="button" onClick={onClose} className={cn(smallButton, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(smallButton, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={issue.isPending} className={cn(smallButton, 'bg-orange-600 text-white')}>

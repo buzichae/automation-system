@@ -154,7 +154,7 @@ export function TransferCard() {
           </p>
         )}
         {message && (
-          <p role="status" className="mt-2 text-xs font-medium text-zinc-600 dark:text-stone-400">
+          <p role="status" className="mt-2 text-xs font-medium text-zinc-600 dark:text-greyscale-400">
             {message}
           </p>
         )}
@@ -169,7 +169,7 @@ export function TransferCard() {
           <ul className="flex flex-wrap gap-x-6 gap-y-1 text-base">
             {result.changes.map((c) => (
               <li key={c.target} className={muted}>
-                <b className="text-zinc-900 dark:text-stone-50">{IMPORT_TARGET_LABEL[c.target]}</b> 추가 {c.add} · 변경 {c.change} · 그대로 {c.same} · 없음 {c.missing} · 오류 {c.error}
+                <b className="text-zinc-900 dark:text-greyscale-50">{IMPORT_TARGET_LABEL[c.target]}</b> 추가 {c.add} · 변경 {c.change} · 그대로 {c.same} · 없음 {c.missing} · 오류 {c.error}
               </li>
             ))}
           </ul>

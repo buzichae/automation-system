@@ -10,7 +10,7 @@ import type { PortalDocument } from '../api';
 import { useDocuments } from '../hooks';
 import { businessLabel } from '../labels';
 
-const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
+const cellText = 'font-medium text-neutral-700 dark:text-greyscale-300';
 /** 시안: 제목 밖의 열은 가운데 정렬 (표 1461px 기준 가운데 547 · 733 · 1040 · 1270px) */
 const centered = 'px-0 text-center whitespace-nowrap';
 
@@ -30,7 +30,7 @@ export function DocumentsPage() {
       cell: (d) => (
         <Link
           to={generatePath(paths.docDetail, { id: d.id })}
-          className="font-bold text-zinc-900 dark:text-stone-50 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="font-bold text-zinc-900 dark:text-greyscale-50 hover:underline focus-visible:outline-2 focus-visible:outline-orange-600"
         >
           {d.title}
         </Link>
@@ -52,7 +52,7 @@ export function DocumentsPage() {
   return (
     // 시안: 제목 밑줄 아래 12px에 표
     <div className="flex flex-col gap-3">
-      <h1 className="self-start border-b border-black dark:border-stone-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50">
+      <h1 className="self-start border-b border-black dark:border-greyscale-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-greyscale-50">
         문서
       </h1>
       {business === null ? (

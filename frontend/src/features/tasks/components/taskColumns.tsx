@@ -30,16 +30,16 @@ export function taskColumns(options: { onOpen?: (id: number) => void } = {}): Da
             <button
               type="button"
               onClick={() => onOpen(t.id)}
-              className="text-left font-bold text-zinc-900 dark:text-stone-50 cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-orange-600"
+              className="text-left font-bold text-zinc-900 dark:text-greyscale-50 cursor-pointer hover:underline focus-visible:outline-2 focus-visible:outline-orange-600"
             >
               {t.name}
             </button>
           ) : (
-            <span className="font-bold text-zinc-900 dark:text-stone-50">{t.name}</span>
+            <span className="font-bold text-zinc-900 dark:text-greyscale-50">{t.name}</span>
           )}
           {/* 공통 업무를 누가 맡았으면 이름 아래 작게 (시안 없음 — 열은 그대로 두기로 함) */}
           {t.area === null && t.owner && (
-            <span className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+            <span className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
               맡은 사람: {t.owner.name ?? t.owner.email}
             </span>
           )}
@@ -50,7 +50,7 @@ export function taskColumns(options: { onOpen?: (id: number) => void } = {}): Da
       key: 'course',
       header: '과정명/회차',
       className: 'pl-0',
-      cell: (t) => <span className="font-medium text-neutral-700 dark:text-stone-300">{t.courseName}</span>,
+      cell: (t) => <span className="font-medium text-neutral-700 dark:text-greyscale-300">{t.courseName}</span>,
     },
     {
       key: 'status',

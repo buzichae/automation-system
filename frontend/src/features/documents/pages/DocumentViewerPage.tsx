@@ -11,7 +11,7 @@ import { documentFileUrl } from '../api';
 import { useDocuments } from '../hooks';
 import { businessLabel } from '../labels';
 
-const iconLink = 'flex items-center justify-center rounded-sm text-zinc-600 dark:text-stone-300 focus-visible:outline-2 focus-visible:outline-orange-600';
+const iconLink = 'flex items-center justify-center rounded-sm text-zinc-600 dark:text-greyscale-300 focus-visible:outline-2 focus-visible:outline-orange-600';
 
 /**
  * 문서 보기 (시안 기준). 문서 한 건을 주는 API가 없어 목록에서 같은 id를 찾아 제목·사업을 보이고,
@@ -52,15 +52,15 @@ export function DocumentViewerPage() {
         />
       ) : (
         <>
-          <h1 className="pr-10 text-2xl font-semibold leading-10 text-black dark:text-stone-50">{doc.title}</h1>
+          <h1 className="pr-10 text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">{doc.title}</h1>
           {/* 시안: 정보 줄은 제목 아래로 2px 겹친다(위에서 86px) */}
-          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">{businessLabel(doc.business)}</p>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">{businessLabel(doc.business)}</p>
 
-          <div className="mt-[41px] flex h-[70vh] flex-col rounded-2xl bg-slate-50 dark:bg-zinc-800 p-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] lg:h-[1090px] lg:p-8">
+          <div className="mt-[41px] flex h-[70vh] flex-col rounded-2xl bg-slate-50 dark:bg-greyscale-800 p-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] lg:h-[1090px] lg:p-8">
             <iframe
               title={doc.title}
               src={documentFileUrl(doc.id, business)}
-              className="w-full flex-1 rounded-2xl bg-gray-200 dark:bg-zinc-700"
+              className="w-full flex-1 rounded-2xl bg-gray-200 dark:bg-greyscale-700"
             />
           </div>
 

@@ -10,7 +10,7 @@ import type { Holiday } from '@/types/api';
 import { HolidayAddDialog } from '../components/HolidayAddDialog';
 import { useAreas, useBusinesses, useDeleteHoliday, useHolidays, useOrgUnits } from '../hooks';
 
-const text = 'font-medium text-zinc-900 dark:text-stone-50';
+const text = 'font-medium text-zinc-900 dark:text-greyscale-50';
 
 /** 오늘 날짜 "YYYY-MM-DD" (브라우저 날짜 기준) */
 function today() {
@@ -22,11 +22,11 @@ function today() {
 /** 시안: 값은 254px부터 251px 칸마다 가운데 정렬 (예: 「사업 1」 354px, 「조직 단위 1」 339px) */
 function MasterRow({ title, items, last }: { title: string; items: { key: number; name: string; active: boolean }[] | undefined; last?: boolean }) {
   return (
-    <div className={cn('flex min-h-16 items-center bg-white dark:bg-zinc-900', !last && 'border-b border-black dark:border-stone-500')}>
-      <div className="w-[254px] shrink-0 pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50">{title}</div>
+    <div className={cn('flex min-h-16 items-center bg-white dark:bg-brand-dark-card', !last && 'border-b border-black dark:border-greyscale-500')}>
+      <div className="w-[254px] shrink-0 pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">{title}</div>
       <ul className="flex flex-1 flex-wrap py-4">
         {(items ?? []).map((i) => (
-          <li key={i.key} className={cn('w-[251px] text-center text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50', !i.active && 'line-through text-stone-500')}>
+          <li key={i.key} className={cn('w-[251px] text-center text-lg font-medium leading-7 text-zinc-900 dark:text-greyscale-50', !i.active && 'line-through text-stone-500')}>
             {i.name}
             {!i.active && <span className="sr-only"> (사용 안 함)</span>}
           </li>
@@ -99,13 +99,13 @@ export function AdminMasterPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">기준 정보</h1>
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">기준 정보</h1>
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         사업·영역·조직 단위와 쉬는 날을 봐요. 쉬는 날이 바뀌면 영향받는 미완료 마감이 다시 계산돼요.
       </p>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}
@@ -138,7 +138,7 @@ export function AdminMasterPage() {
 
       <section aria-labelledby="holidays-title" className="mt-[73px] flex flex-col gap-2.5">
         <div className="flex items-center justify-between gap-4">
-          <h2 id="holidays-title" className="text-lg font-bold leading-7 text-neutral-700 dark:text-stone-300">
+          <h2 id="holidays-title" className="text-lg font-bold leading-7 text-neutral-700 dark:text-greyscale-300">
             공휴일, 회사 휴무일
           </h2>
           <button
