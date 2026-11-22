@@ -25,7 +25,7 @@ function rolesText(u: User) {
 
 /**
  * 사용자와 승인 (관리자, 시안 기준): 승인 대기 표 + 사용자 표(활성화·비활성화).
- * 승인·거절·미리 등록은 역할·소속·사유를 받는 팝업(`UserDecisionDialog`)에서 한다. 미리 등록은 시안 없음(임시).
+ * 승인·거절·사용자 등록은 역할·소속·사유를 받는 팝업(`UserDecisionDialog`)에서 한다. [사용자 등록]은 「사용자」 표 위 오른쪽(시안 11/22).
  */
 export function AdminUserManagementPage() {
   const pendingUsers = useUsers({ status: 'PENDING', size: PAGE_SIZE });
@@ -91,24 +91,11 @@ export function AdminUserManagementPage() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex flex-col">
+      <div className="flex flex-col">
           <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">사용자와 승인</h1>
           <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
             승인 대기 계정에 소속과 역할을 정해 주세요. 사람은 이메일로 구분해요(동명이인 있음).
           </p>
-        </div>
-        {/* 시안 없음: 다른 관리자 화면의 등록 버튼 모양. 표 안 버튼과 달리 위치 보정(top-px)은 하지 않는다 */}
-        <button
-          type="button"
-          onClick={() => {
-            setNotice(null);
-            setDecision({ kind: 'create', user: null });
-          }}
-          className="shrink-0 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-        >
-          사용자 미리 등록
-        </button>
       </div>
 
       {notice && (
@@ -138,9 +125,22 @@ export function AdminUserManagementPage() {
       </section>
 
       <section aria-labelledby="members-title" className="mt-[72px] flex flex-col">
-        <h2 id="members-title" className={sectionTitle}>
-          사용자
-        </h2>
+        {/* 시안(11/22): 「사용자」 제목 줄 오른쪽에 [사용자 등록], 버튼 아래끝은 표에서 9px 위 */}
+        <div className="flex items-end justify-between gap-4">
+          <h2 id="members-title" className={sectionTitle}>
+            사용자
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setNotice(null);
+              setDecision({ kind: 'create', user: null });
+            }}
+            className="mb-[9px] shrink-0 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+          >
+            사용자 등록
+          </button>
+        </div>
         {allUsers.isPending ? (
           <LoadingState label="사용자를 불러오는 중" />
         ) : allUsers.isError ? (
