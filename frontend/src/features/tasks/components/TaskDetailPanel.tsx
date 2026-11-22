@@ -148,8 +148,19 @@ function DetailContent({ task }: { task: TaskDetail }) {
     ['과정', task.courseName],
     ['업무 단계', task.stage],
     ['영역', task.area ?? '공통'],
-    ['담당자', task.assignees.length > 0 ? task.assignees.map(personName).join(', ') : '-'],
-    ...(isCommon ? ([['맡은 사람', task.owner ? personName(task.owner) : '없음 (과정 담당자 모두)']] as [string, ReactNode][]) : []),
+    // 시안(11/22): 공통 업무는 「담당자」 줄에 맡은 사람(이름 (이메일)), 아무도 안 맡았으면 「없음」
+    [
+      '담당자',
+      isCommon
+        ? task.owner
+          ? task.owner.name
+            ? `${task.owner.name} (${task.owner.email})`
+            : task.owner.email
+          : '없음'
+        : task.assignees.length > 0
+          ? task.assignees.map(personName).join(', ')
+          : '-',
+    ],
     ...(task.system ? ([['처리 시스템', task.system]] as [string, ReactNode][]) : []),
     ...(task.linkedDocument ? ([['연결 문서', task.linkedDocument.title]] as [string, ReactNode][]) : []),
   ];
@@ -307,9 +318,14 @@ function DetailContent({ task }: { task: TaskDetail }) {
   );
 }
 
+/** 시안(11/22): 정보 아래 오른쪽의 작은 버튼(글자 12px, 높이 20px) */
+const ownerButton =
+  'rounded-sm px-1.5 py-0.5 text-body-medium-2 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
+
 /**
- * 공통 업무 맡기 (시안 없음 — 기존 버튼 모양으로 임시 구현).
- * 버튼은 서버가 준 canClaim · canReleaseClaim · canAssignOwner대로 보이고,
+ * 공통 업무 맡기 (시안 11/22): 정보 아래 오른쪽에 [맡기 취소](빨강) [내가 맡기](주황) [담당자 지정](회색).
+ * 버튼은 서버가 준 canClaim · canReleaseClaim · canAssignOwner대로 보인다.
+ * [담당자 지정]을 누른 뒤 고르는 화면은 시안이 없어, 버튼 아래에 고르기 칸을 펼친다(임시).
  * 지정 후보는 이 할 일의 담당자 목록(공통 업무는 과정 담당자 모두)이다.
  */
 function OwnerControls({ task }: { task: TaskDetail }) {
@@ -317,6 +333,7 @@ function OwnerControls({ task }: { task: TaskDetail }) {
   const claim = useClaimTask();
   const release = useReleaseTaskClaim();
   const assign = useAssignTaskOwner();
+  const [assigning, setAssigning] = useState(false);
   const [pick, setPick] = useState(task.owner?.email ?? '');
   const pending = claim.isPending || release.isPending || assign.isPending;
   const failed = [claim, release, assign].find((m) => m.isError);
@@ -325,25 +342,34 @@ function OwnerControls({ task }: { task: TaskDetail }) {
 
   return (
     <div className="flex flex-col gap-2">
-      {(p.canClaim || p.canReleaseClaim) && (
-        <div className="flex flex-wrap justify-end gap-2">
-          {p.canReleaseClaim && (
-            <button type="button" disabled={pending} onClick={() => release.mutate(task.id, syncPick)} className={secondaryButton}>
-              맡기 취소
-            </button>
-          )}
-          {p.canClaim && (
-            <button type="button" disabled={pending} onClick={() => claim.mutate(task.id, syncPick)} className={primaryButton}>
-              내가 맡기
-            </button>
-          )}
-        </div>
-      )}
-      {p.canAssignOwner && (
-        <div className="flex items-end justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-1.5">
+        {p.canReleaseClaim && (
+          <button type="button" disabled={pending} onClick={() => release.mutate(task.id, syncPick)} className={cn(ownerButton, 'bg-brand-warning text-white')}>
+            맡기 취소
+          </button>
+        )}
+        {p.canClaim && (
+          <button type="button" disabled={pending} onClick={() => claim.mutate(task.id, syncPick)} className={cn(ownerButton, 'bg-orange-600 text-white')}>
+            내가 맡기
+          </button>
+        )}
+        {p.canAssignOwner && (
+          <button
+            type="button"
+            aria-expanded={assigning}
+            aria-controls="task-owner-picker"
+            onClick={() => setAssigning((v) => !v)}
+            className={cn(ownerButton, 'bg-greyscale-300 dark:bg-greyscale-700 text-brand-black dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-greyscale-500')}
+          >
+            담당자 지정
+          </button>
+        )}
+      </div>
+      {p.canAssignOwner && assigning && (
+        <div id="task-owner-picker" className="flex items-end justify-end gap-2">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <label htmlFor="task-owner" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
-              맡을 사람 지정
+              맡을 사람
             </label>
             <select
               id="task-owner"
@@ -362,7 +388,12 @@ function OwnerControls({ task }: { task: TaskDetail }) {
           <button
             type="button"
             disabled={pending || pick === (task.owner?.email ?? '')}
-            onClick={() => assign.mutate({ id: task.id, email: pick || null }, syncPick)}
+            onClick={() => assign.mutate({ id: task.id, email: pick || null }, {
+              onSuccess: (d) => {
+                syncPick.onSuccess(d);
+                setAssigning(false);
+              },
+            })}
             className={secondaryButton}
           >
             지정
