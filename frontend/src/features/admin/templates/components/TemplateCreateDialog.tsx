@@ -9,7 +9,7 @@ import { BASE_LABEL } from '../labels';
 type TemplateCreateDialogProps = {
   /** 등록할 사업. null이면 닫힘 */
   business: string | null;
-  /** 단계 고르기 목록. 이 사업 템플릿에 이미 있는 단계(서버 데이터)이고, 비어 있으면 직접 입력한다 */
+  /** 단계 칸의 고르기 목록. 이 사업 템플릿에 이미 있는 단계(서버 데이터)이고, 목록에 없는 새 단계도 입력할 수 있다 */
   stageOptions: string[];
   onDone: (template: Template) => void;
   onClose: () => void;
@@ -74,7 +74,8 @@ function CreateForm({ business, stageOptions, onDone, onClose }: { business: str
 
   const [templateKey, setTemplateKey] = useState('');
   const [name, setName] = useState('');
-  const [stage, setStage] = useState(stageOptions[0] ?? '');
+  // 비워 두어야 datalist가 모든 단계를 보여 준다(값이 있으면 그 글자로 걸러짐)
+  const [stage, setStage] = useState('');
   const [area, setArea] = useState('');
   const [baseDate, setBaseDate] = useState<BaseDateType>('START_DATE');
   const [base, setBase] = useState('');
@@ -129,17 +130,13 @@ function CreateForm({ business, stageOptions, onDone, onClose }: { business: str
           <input id="tpl-new-key" value={templateKey} onChange={(e) => setTemplateKey(e.target.value)} maxLength={30} className={field} />
         </Field>
         <Field id="tpl-new-stage" title="단계" className="w-52 min-w-0 shrink">
-          {stageOptions.length > 0 ? (
-            <select id="tpl-new-stage" value={stage} onChange={(e) => setStage(e.target.value)} className={cn(field, 'cursor-pointer')}>
-              {stageOptions.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input id="tpl-new-stage" value={stage} onChange={(e) => setStage(e.target.value)} maxLength={20} className={field} />
-          )}
+          {/* 기존 단계를 고르거나 새 단계를 직접 입력한다. 고르기 목록은 칸 모양을 바꾸지 않는 datalist로 붙인다 */}
+          <input id="tpl-new-stage" list="tpl-new-stage-options" value={stage} onChange={(e) => setStage(e.target.value)} maxLength={20} className={field} />
+          <datalist id="tpl-new-stage-options">
+            {stageOptions.map((st) => (
+              <option key={st} value={st} />
+            ))}
+          </datalist>
         </Field>
       </div>
       <div className="mt-[17px] flex gap-3">
