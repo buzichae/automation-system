@@ -105,7 +105,7 @@ function DecisionForm({ decision, onDone, onClose }: { decision: UserDecision } 
       reject.mutate({ id: user.id, reason: reason.trim() }, { onSuccess: (res) => onDone(`${res.user.email} 계정을 거절했어요.`) });
       return;
     }
-    if (kind === 'create' && !/^[^s@]+@[^s@]+$/.test(email.trim())) return setLocalError('이메일을 바르게 입력해 주세요.');
+    if (kind === 'create' && !/^[^\s@]+@[^\s@]+$/.test(email.trim())) return setLocalError('이메일을 바르게 입력해 주세요.');
     if (!name.trim()) return setLocalError('이름을 입력해 주세요.');
     if (!orgUnit) return setLocalError('소속 조직 단위를 골라 주세요.');
     if (role === 'LEADER' && leaderScope === 'AREA' && !area) return setLocalError('리더가 맡을 영역을 골라 주세요.');
