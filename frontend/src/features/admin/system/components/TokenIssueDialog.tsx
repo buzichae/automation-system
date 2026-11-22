@@ -15,7 +15,8 @@ const smallField =
 const smallButton = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 /**
- * 서비스 토큰 발급 팝업 (시안 없음 — 다른 관리자 팝업 모양).
+ * 서비스 토큰 발급 팝업 (시안 11/22: 토큰 이름 · 사업, [취소] [추가]).
+ * 사업은 시안대로 하나만 고른다(비우면 모든 사업). 권한(읽기·쓰기)은 시안에 없지만 API 값이라 맨 아래에 둔다.
  * 토큰 원문은 발급 응답에만 있어 이 팝업에서 한 번만 보여 주고, 닫으면 지운다(캐시에도 남기지 않음).
  */
 export function TokenIssueDialog({ open, onClose }: TokenIssueDialogProps) {
@@ -48,7 +49,8 @@ function IssueForm({ onClose }: { onClose: () => void }) {
   const businesses = useBusinesses();
   const [name, setName] = useState('');
   const [scope, setScope] = useState<ApiClientScope>('READ');
-  const [picked, setPicked] = useState<string[]>([]);
+  /** 빈 문자열이면 모든 사업 */
+  const [business, setBusiness] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -59,7 +61,7 @@ function IssueForm({ onClose }: { onClose: () => void }) {
     e.preventDefault();
     setLocalError(null);
     if (!name.trim()) return setLocalError('토큰 이름을 입력해 주세요.');
-    issue.mutate({ name: name.trim(), scope, businesses: picked });
+    issue.mutate({ name: name.trim(), scope, businesses: business ? [business] : [] });
   }
 
   async function copy(token: string) {
@@ -101,13 +103,26 @@ function IssueForm({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-2.5 px-[34px] pb-[30px] pt-[27px]">
       <h2 id="token-issue-title" className="text-lg font-bold leading-7">
-        토큰 발급
+        서비스 토큰 발급
       </h2>
       <div className="flex flex-col gap-1">
         <label htmlFor="token-name" className={smallLabel}>
-          이름 (어느 시스템이 쓰는지)
+          토큰 이름
         </label>
         <input id="token-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className={smallField} />
+      </div>
+      <div className="flex flex-col gap-1">
+        <label htmlFor="token-business" className={smallLabel}>
+          사업
+        </label>
+        <select id="token-business" value={business} onChange={(e) => setBusiness(e.target.value)} className={cn(smallField, 'cursor-pointer')}>
+          <option value="">모든 사업</option>
+          {options.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
       </div>
       <div className="flex flex-col gap-1">
         <label htmlFor="token-scope" className={smallLabel}>
@@ -118,22 +133,6 @@ function IssueForm({ onClose }: { onClose: () => void }) {
           <option value="WRITE">쓰기</option>
         </select>
       </div>
-      <fieldset className="flex flex-col gap-1">
-        <legend className={smallLabel}>허용 사업 (고르지 않으면 모든 사업)</legend>
-        <div className="flex flex-wrap gap-x-4 gap-y-1">
-          {options.map((b) => (
-            <label key={b} className="inline-flex items-center gap-1 text-xs font-medium cursor-pointer">
-              <input
-                type="checkbox"
-                checked={picked.includes(b)}
-                onChange={(e) => setPicked((prev) => (e.target.checked ? [...prev, b] : prev.filter((x) => x !== b)))}
-                className="accent-orange-600"
-              />
-              {b}
-            </label>
-          ))}
-        </div>
-      </fieldset>
       {error && (
         <p role="alert" className="text-xs font-medium text-red-800 dark:text-red-300">
           {error}
@@ -144,7 +143,7 @@ function IssueForm({ onClose }: { onClose: () => void }) {
           취소
         </button>
         <button type="submit" disabled={issue.isPending} className={cn(smallButton, 'bg-orange-600 text-white')}>
-          발급
+          추가
         </button>
       </div>
     </form>
