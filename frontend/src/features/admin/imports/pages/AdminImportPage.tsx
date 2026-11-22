@@ -2,8 +2,10 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ApiError } from '@/lib/api/errors';
+import { saveFile } from '@/lib/download';
+import { cn } from '@/lib/utils';
 import type { ImportRow, ImportRowKind } from '../api';
-import { useApplyImport, usePreviewCourseImport } from '../hooks';
+import { useApplyImport, useDownloadImportTemplate, usePreviewCourseImport } from '../hooks';
 
 /** 서버 상한과 같다(5MB). 넘으면 올리기 전에 막는다 */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -30,6 +32,7 @@ function rowDetail(row: ImportRow) {
 /**
  * 과정 가져오기 (관리자, 시안 기준). 파일을 올리면 내용을 보여 주고 서버가 검증한 미리보기 표를 그린다.
  * 오류 줄이 하나라도 있으면 적용할 수 없다(서버도 422로 거부).
+ * [양식 받기]는 시안에 없어 [파일 업로드] 옆에 임시로 더했다. 서버가 사용 중인 영역 기준으로 머리글 한 줄짜리 CSV를 준다.
  */
 export function AdminImportPage() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +41,7 @@ export function AdminImportPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const preview = usePreviewCourseImport();
   const apply = useApplyImport();
+  const template = useDownloadImportTemplate();
 
   const result = preview.data;
   const hasErrors = !!result && result.summary.error > 0;
@@ -49,12 +53,17 @@ export function AdminImportPage() {
     setNotice(null);
     setFileError(null);
     apply.reset();
+    template.reset();
     if (file.size > MAX_FILE_BYTES) {
       setFileError('파일이 너무 커요. 5MB 이하만 올릴 수 있어요.');
       return;
     }
     setFileText(await file.text());
     preview.mutate(file);
+  }
+
+  function handleTemplate() {
+    template.mutate(undefined, { onSuccess: ({ blob, fileName }) => saveFile(blob, fileName ?? 'course_import_template.csv') });
   }
 
   function handleApply() {
@@ -78,7 +87,7 @@ export function AdminImportPage() {
       header: '내용',
       className: 'pl-0',
       cell: (r) => (
-        <div className={r.kind === 'ERROR' ? 'font-bold text-neutral-700' : 'font-medium text-neutral-700 dark:text-stone-300'}>
+        <div className={r.kind === 'ERROR' ? 'font-bold text-neutral-700' : 'font-medium text-neutral-700 dark:text-greyscale-300'}>
           {rowDetail(r).map((line, i) => (
             <div key={i}>{line}</div>
           ))}
@@ -89,43 +98,51 @@ export function AdminImportPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">과정 가져오기</h1>
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">과정 가져오기</h1>
       {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         파일을 읽어 미리보고 적용해요. 오류가 있으면 적용되지 않아요. 모두 고쳐서 다시 올려 주세요.
       </p>
 
-      <div className="mt-[29px]">
+      <div className="mt-[29px] flex flex-wrap gap-[9px]">
         <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={(e) => void handleFile(e)} className="sr-only" aria-label="CSV 파일 선택" tabIndex={-1} />
         <button type="button" onClick={() => inputRef.current?.click()} disabled={preview.isPending} className={`${button} bg-orange-600`}>
           파일 업로드
         </button>
+        <button
+          type="button"
+          onClick={handleTemplate}
+          disabled={template.isPending}
+          className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-neutral-500')}
+        >
+          양식 받기
+        </button>
       </div>
 
-      <div className="mt-8 flex h-40 rounded-lg bg-gray-200 dark:bg-zinc-700 px-5 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
+      <div className="mt-8 flex h-40 rounded-lg bg-gray-200 dark:bg-greyscale-700 px-5 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
         <pre
           aria-label="올린 파일 내용"
           tabIndex={0}
-          className="flex-1 overflow-auto bg-slate-50 dark:bg-zinc-800 px-2 py-1 font-sans text-lg font-semibold leading-7 text-zinc-600 dark:text-stone-300 whitespace-pre focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="flex-1 overflow-auto bg-slate-50 dark:bg-greyscale-800 px-2 py-1 font-sans text-lg font-semibold leading-7 text-zinc-600 dark:text-greyscale-300 whitespace-pre focus-visible:outline-2 focus-visible:outline-orange-600"
         >
           {fileText ?? 'CSV 파일을 올리면 내용이 여기에 보여요.'}
         </pre>
       </div>
 
-      {(fileError || preview.isError || apply.isError) && (
+      {(fileError || preview.isError || apply.isError || template.isError) && (
         <p role="alert" className="mt-4 text-base font-medium text-red-800 dark:text-red-300">
-          {fileError ?? errorText(preview.error ?? apply.error)}
+          {fileError ?? errorText(preview.error ?? apply.error ?? template.error)}
         </p>
       )}
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}
 
       <div className="mt-[34px]">
         {preview.isPending ? (
-          <p role="status" className="text-base font-medium text-zinc-600 dark:text-stone-400">
+          <p role="status" className="text-base font-medium text-zinc-600 dark:text-greyscale-400">
             파일을 검사하는 중…
           </p>
         ) : !result ? (

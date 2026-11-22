@@ -26,7 +26,7 @@ type AskSettingsFormProps = {
 };
 
 const field =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600';
 
 /**
  * 물어보기 기준값 변경 (시안 없음 — 팝업 입력 칸 모양). 바뀐 값만 보낸다.
@@ -62,7 +62,7 @@ export function AskSettingsForm({ settings, onStarted, className }: AskSettingsF
       <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
         {FIELDS.map((f) => (
           <div key={f.key} className="flex flex-col gap-1">
-            <label htmlFor={`ask-setting-${f.key}`} className="text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400">
+            <label htmlFor={`ask-setting-${f.key}`} className="text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400">
               {f.label}
             </label>
             <input

@@ -18,7 +18,7 @@ import { useLeaderHome, useLeaderTasks } from '../hooks';
 /** 확인 대기는 한 번에 받는다. 시안에 페이지 이동이 없다 */
 const PAGE_SIZE = 100;
 
-const heading = 'self-start border-b border-black dark:border-stone-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50';
+const heading = 'self-start border-b border-black dark:border-greyscale-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-greyscale-50';
 
 /**
  * 리더 홈 (시안 기준): 과정별 진행률 + 확인 대기 목록. 처리 기록 서랍은 레이아웃에 있다.
@@ -95,7 +95,7 @@ export function LeaderHomePage() {
       header: '담당자',
       className: 'w-[13%] pl-0',
       cell: (t) => (
-        <span className="font-bold text-zinc-900 dark:text-stone-50">
+        <span className="font-bold text-zinc-900 dark:text-greyscale-50">
           {t.assignees.length > 0 ? t.assignees.map((a) => a.name ?? a.email).join(', ') : '-'}
         </span>
       ),
@@ -173,7 +173,7 @@ export function LeaderHomePage() {
           </p>
         )}
         {bulkResult && (
-          <p role="status" className="mt-2 text-base font-medium text-zinc-600 dark:text-stone-400">
+          <p role="status" className="mt-2 text-base font-medium text-zinc-600 dark:text-greyscale-400">
             {bulkResult.succeeded.length}건 확인했어요.
             {bulkResult.failed.length > 0 && ` ${bulkResult.failed.length}건은 확인하지 못했어요.`}
           </p>

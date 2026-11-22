@@ -77,7 +77,7 @@ export function MyTasksPage() {
       <section aria-labelledby="my-tasks-heading" className="flex flex-col gap-4">
         {/* 시안: 제목 밑줄이 토글 아랫변보다 5px 아래 */}
         <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 id="my-tasks-heading" className="-mb-[5px] border-b border-black pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50 dark:border-stone-50">
+          <h1 id="my-tasks-heading" className="-mb-[5px] border-b border-black pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-greyscale-50 dark:border-greyscale-50">
             할 일 목록
           </h1>
           {canViewAll && (

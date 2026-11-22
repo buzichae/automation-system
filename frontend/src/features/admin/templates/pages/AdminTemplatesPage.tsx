@@ -10,8 +10,8 @@ import { TemplateEditDialog } from '../components/TemplateEditDialog';
 import { useTemplates } from '../hooks';
 import { BASE_LABEL } from '../labels';
 
-const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
-const strong = 'font-bold text-zinc-900 dark:text-stone-50';
+const cellText = 'font-medium text-neutral-700 dark:text-greyscale-300';
+const strong = 'font-bold text-zinc-900 dark:text-greyscale-50';
 
 function offsetsText(t: Template) {
   if (!t.offsets) return '-';
@@ -21,7 +21,7 @@ function offsetsText(t: Template) {
 
 /**
  * 할 일 템플릿 (관리자, 시안 기준). 템플릿은 사업별이라 상단에서 사업을 골라야 한다.
- * 수정은 오프셋·리더 확인만(시안 팝업). 항목 등록은 시안이 없어 임시 팝업(`TemplateCreateDialog`).
+ * 수정은 오프셋·리더 확인만(시안 팝업). [할 일 등록]은 표 위 오른쪽, 팝업은 시안 11/22(`TemplateCreateDialog`).
  * 사용 안 함·다시 사용은 수정 팝업 왼쪽 아래(시안 없음, 임시).
  */
 export function AdminTemplatesPage() {
@@ -30,6 +30,8 @@ export function AdminTemplatesPage() {
   const [editing, setEditing] = useState<Template | null>(null);
   const [creating, setCreating] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // 등록 팝업의 단계 목록: 이 사업 템플릿에 이미 있는 단계(나온 순서대로)
+  const stageOptions = [...new Set((templates.data?.items ?? []).map((t) => t.stage))];
 
   const columns: DataTableColumn<Template>[] = [
     { key: 'key', header: '키', className: 'w-[12.2%] pl-[43px]', cell: (t) => <span className={strong}>{t.templateKey}</span> },
@@ -70,14 +72,14 @@ export function AdminTemplatesPage() {
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-end justify-between gap-4">
         <div className="flex flex-col">
-          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">할 일 템플릿</h1>
-          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">할 일 템플릿</h1>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
             수정하면 미완료 할 일에도 적용돼요. 이미 끝낸 할 일이 새 규칙과 어긋나면 「확인 필요」로 표시돼요.
           </p>
         </div>
-        {/* 시안 없음: 과정 관리의 「과정 등록」 버튼 모양 */}
+        {/* 시안(11/22): 버튼 아래끝이 표에서 9px 위 → 제목 묶음 아래끝보다 20px 내려 둔다(표는 그 아래 29px) */}
         <button
           type="button"
           disabled={business === null}
@@ -85,14 +87,14 @@ export function AdminTemplatesPage() {
             setNotice(null);
             setCreating(true);
           }}
-          className="shrink-0 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+          className="relative top-5 shrink-0 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
         >
-          항목 등록
+          할 일 등록
         </button>
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}
@@ -113,6 +115,7 @@ export function AdminTemplatesPage() {
 
       <TemplateCreateDialog
         business={creating ? business : null}
+        stageOptions={stageOptions}
         onClose={() => setCreating(false)}
         onDone={(t) => {
           setCreating(false);

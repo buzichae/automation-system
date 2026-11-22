@@ -7,8 +7,8 @@ import { JobStatusNotice, useKnowledge, type KnowledgeDocument } from '@/feature
 import { nlpErrorText } from '@/lib/api/errors';
 import { DocumentUploadDialog } from '../components/DocumentUploadDialog';
 
-const text = 'font-medium text-zinc-900 dark:text-stone-50';
-const muted = 'font-medium text-neutral-700 dark:text-stone-300';
+const text = 'font-medium text-zinc-900 dark:text-greyscale-50';
+const muted = 'font-medium text-neutral-700 dark:text-greyscale-300';
 
 /**
  * 문서 업로드 (관리자, 시안 기준). 목록은 NLP 지식 전체 조회의 문서이고, 등록은 반영 작업(202)이 끝나야 목록에 나온다.
@@ -58,8 +58,8 @@ export function AdminDocumentsPage() {
     <div className="flex flex-col">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">문서 업로드</h1>
-          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">PDF는 최대 16MB예요. 텍스트가 없는 스캔 PDF는 검색에서 빠져요.</p>
+          <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">문서 업로드</h1>
+          <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">PDF는 최대 16MB예요. 텍스트가 없는 스캔 PDF는 검색에서 빠져요.</p>
         </div>
         <button
           type="button"

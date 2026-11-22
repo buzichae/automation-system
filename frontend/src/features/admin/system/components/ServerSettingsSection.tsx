@@ -10,8 +10,12 @@ function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 }
 
-/** 설정 탭: 바꿀 수 있는 4가지 + 서버 환경변수로 정해지는 읽기 전용 값 + 알림 테스트 */
-export function SettingsTab() {
+/**
+ * 시스템 설정 중 시안 4칸에 없는 것 (4칸 아래 「추가 설정」, 사용자 결정 11/22):
+ * 허용 이메일 도메인 · 알림 발송 시각 + 서버 환경변수로 정해지는 읽기 전용 값 + 알림 테스트.
+ * 임박 기준·보관 일수는 위 「설정」 칸에서 고친다.
+ */
+export function ServerSettingsSection() {
   const settings = useSettings();
   // 저장하면 값이 바뀌어 폼이 새로 그려지므로 안내 문구는 여기 둔다
   const [message, setMessage] = useState<string | null>(null);
@@ -31,26 +35,16 @@ function SettingsForm({ settings, message, setMessage }: SettingsFormProps) {
   const alertTest = useSendAlertTest();
   const [domains, setDomains] = useState(settings.allowedDomains.join(', '));
   const [sendTime, setSendTime] = useState(settings.alertSendTime);
-  const [soonDays, setSoonDays] = useState(String(settings.dueSoonBusinessDays));
-  const [retention, setRetention] = useState(settings.questionLogRetentionDays == null ? '' : String(settings.questionLogRetentionDays));
-  const [localError, setLocalError] = useState<string | null>(null);
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setMessage(null);
-    setLocalError(null);
-    const soon = Number(soonDays);
-    if (!Number.isInteger(soon) || soon < 1) return setLocalError('임박 기준은 1 이상의 정수로 입력해 주세요.');
-    const keep = retention.trim() === '' ? null : Number(retention);
-    if (keep !== null && (!Number.isInteger(keep) || keep < 1)) return setLocalError('보관 일수는 1 이상의 정수로 입력하거나 비워 두세요.');
 
     // 바뀐 필드만 보낸다
     const nextDomains = domains.split(',').map((d) => d.trim()).filter(Boolean);
     const patch: SettingsPatch = {};
     if (nextDomains.join(',') !== settings.allowedDomains.join(',')) patch.allowedDomains = nextDomains;
     if (sendTime !== settings.alertSendTime) patch.alertSendTime = sendTime;
-    if (soon !== settings.dueSoonBusinessDays) patch.dueSoonBusinessDays = soon;
-    if (keep !== settings.questionLogRetentionDays) patch.questionLogRetentionDays = keep;
     if (Object.keys(patch).length === 0) return setMessage('바뀐 내용이 없어요.');
     update.mutate(patch, { onSuccess: () => setMessage('설정을 저장했어요.') });
   }
@@ -65,36 +59,22 @@ function SettingsForm({ settings, message, setMessage }: SettingsFormProps) {
   return (
     <div className="flex flex-col gap-10">
       <form onSubmit={handleSubmit} noValidate className="flex max-w-xl flex-col gap-4">
-        <h2 className={sectionTitle}>설정</h2>
+        <h3 className={sectionTitle}>알림·로그인 설정</h3>
         <div className="flex flex-col gap-1">
           <label htmlFor="set-domains" className={label}>
             허용 이메일 도메인 (쉼표로 구분)
           </label>
           <input id="set-domains" value={domains} onChange={(e) => setDomains(e.target.value)} placeholder="example.com" className={field} />
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <div className="flex flex-col gap-1">
-            <label htmlFor="set-time" className={label}>
-              알림 발송 시각
-            </label>
-            <input id="set-time" type="time" value={sendTime} onChange={(e) => setSendTime(e.target.value)} className={field} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="set-soon" className={label}>
-              임박 기준 (영업일)
-            </label>
-            <input id="set-soon" type="number" min={1} value={soonDays} onChange={(e) => setSoonDays(e.target.value)} className={field} />
-          </div>
-          <div className="flex flex-col gap-1">
-            <label htmlFor="set-retention" className={label}>
-              질문 기록 보관 일수
-            </label>
-            <input id="set-retention" type="number" min={1} value={retention} onChange={(e) => setRetention(e.target.value)} placeholder="비우면 지우지 않음" className={field} />
-          </div>
+        <div className="flex w-56 flex-col gap-1">
+          <label htmlFor="set-time" className={label}>
+            알림 발송 시각
+          </label>
+          <input id="set-time" type="time" value={sendTime} onChange={(e) => setSendTime(e.target.value)} className={field} />
         </div>
-        {(localError || update.isError) && (
+        {update.isError && (
           <p role="alert" className={alert}>
-            {localError ?? errorText(update.error)}
+            {errorText(update.error)}
           </p>
         )}
         {message && (
@@ -110,14 +90,14 @@ function SettingsForm({ settings, message, setMessage }: SettingsFormProps) {
       </form>
 
       <section aria-labelledby="readonly-title" className="flex max-w-xl flex-col gap-3">
-        <h2 id="readonly-title" className={sectionTitle}>
+        <h3 id="readonly-title" className={sectionTitle}>
           서버 설정 (보기만)
-        </h2>
+        </h3>
         <dl className="grid grid-cols-[8rem_1fr] gap-x-6 gap-y-2 text-base">
           {readOnly.map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="font-semibold text-zinc-600 dark:text-stone-400">{k}</dt>
-              <dd className="font-medium text-zinc-900 dark:text-stone-50">{v}</dd>
+              <dt className="font-semibold text-zinc-600 dark:text-greyscale-400">{k}</dt>
+              <dd className="font-medium text-zinc-900 dark:text-greyscale-50">{v}</dd>
             </div>
           ))}
         </dl>

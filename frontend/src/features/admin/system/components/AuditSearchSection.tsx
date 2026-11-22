@@ -12,8 +12,11 @@ import { button, dateTime, field, label, muted, sectionTitle, text } from '../st
 
 const PAGE_SIZE = 20;
 
-/** 감사 로그 탭: 누가·언제·무엇을 했는지. 기간·사람·동작으로 거른다(「찾기」를 눌러 반영) */
-export function AuditTab() {
+/**
+ * 감사 로그 찾기: 기간·사람·동작으로 거른다(「찾기」를 눌러 반영).
+ * 시안 4칸의 「감사 로그」 칸은 최근 기록만 보여 주고, 찾기는 4칸 아래 「추가 설정」에 둔다(사용자 결정 11/22).
+ */
+export function AuditSearchSection() {
   const [query, setQuery] = useState<AuditQuery>({ page: 1, size: PAGE_SIZE });
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
@@ -40,10 +43,10 @@ export function AuditTab() {
   ];
 
   return (
-    <section aria-labelledby="audit-title" className="flex flex-col gap-4">
-      <h2 id="audit-title" className={sectionTitle}>
-        감사 로그
-      </h2>
+    <section aria-labelledby="audit-search-title" className="flex flex-col gap-4">
+      <h3 id="audit-search-title" className={sectionTitle}>
+        감사 로그 찾기
+      </h3>
       <form onSubmit={handleSearch} className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <label htmlFor="audit-from" className={label}>

@@ -32,7 +32,7 @@ export function ExampleAddDialog({ intent, onStarted, onClose }: ExampleAddDialo
         e.preventDefault();
         onClose();
       }}
-      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
       {intent && <AddForm key={intent.intent_key} intent={intent} onStarted={onStarted} onClose={onClose} />}
     </dialog>
@@ -60,7 +60,7 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
         예시 추가, {intent.name}
       </h2>
       <div className="mt-[22px] flex w-96 max-w-full flex-col gap-1">
-        <label htmlFor="example-text" className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">
+        <label htmlFor="example-text" className="text-xs font-medium leading-4 text-zinc-600 dark:text-greyscale-400">
           예시 질문
         </label>
         <input
@@ -68,7 +68,7 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
           value={example}
           onChange={(e) => setExample(e.target.value)}
           maxLength={4000}
-          className="h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 focus-visible:outline-2 focus-visible:outline-orange-600"
         />
       </div>
       {error && (
@@ -77,7 +77,7 @@ function AddForm({ intent, onStarted, onClose }: { intent: KnowledgeIntent } & O
         </p>
       )}
       <div className="mt-[18px] mr-0.5 flex justify-end gap-[9px]">
-        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={save.isPending} className={cn(button, 'bg-orange-600 text-white')}>

@@ -6,6 +6,7 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   USER_REJECT: '가입 거절',
   USER_ROLES_CHANGE: '역할 변경',
   USER_UPDATE: '사용자 수정',
+  USER_CREATE: '사용자 등록',
   MASTER_CREATE: '기준 정보 등록',
   MASTER_UPDATE: '기준 정보 수정',
   HOLIDAY_CREATE: '휴무일 추가',
@@ -23,12 +24,14 @@ export const AUDIT_ACTION_LABEL: Record<string, string> = {
   SETTING_UPDATE: '설정 변경',
   API_CLIENT_ISSUE: '토큰 발급',
   API_CLIENT_REVOKE: '토큰 폐기',
+  CONFIG_IMPORT: '설정 가져오기',
   TASK_COMPLETE: '할 일 완료',
   TASK_CANCEL: '완료 취소',
   TASK_REVIEW: '리더 확인',
   TASK_REVIEW_CANCEL: '확인 취소',
   TASK_MEMO: '메모',
   TASK_ATTENTION_RESOLVE: '확인 필요 해결',
+  TASK_OWNER_CHANGE: '맡은 사람 변경',
 };
 
 export const TRANSFER_KIND_LABEL: Record<TransferKind, string> = {

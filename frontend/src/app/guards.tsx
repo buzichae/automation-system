@@ -14,7 +14,7 @@ export function RequireAuth() {
 
   if (isPending) {
     return (
-      <div role="status" className="min-h-screen w-full flex justify-center items-center text-stone-500 dark:text-stone-400 text-sm">
+      <div role="status" className="min-h-screen w-full flex justify-center items-center text-stone-500 dark:text-greyscale-400 text-sm">
         불러오는 중…
       </div>
     );

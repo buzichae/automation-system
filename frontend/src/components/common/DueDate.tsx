@@ -16,21 +16,21 @@ type DueDateProps = Omit<ComponentProps<'div'>, 'children'> & {
 export function DueDate({ dueDate, rawDate, shiftReason, emptyLabel = '-', className, ...props }: DueDateProps) {
   if (dueDate === null) {
     return (
-      <div className={cn('text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50', className)} {...props}>
+      <div className={cn('text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50', className)} {...props}>
         {emptyLabel}
       </div>
     );
   }
   return (
     <div className={cn('inline-flex w-36 flex-col items-end gap-0.5', className)} {...props}>
-      <div className="flex items-center gap-2 self-stretch text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50">
+      <div className="flex items-center gap-2 self-stretch text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">
         <span>{dueDate}</span>
         <span>({weekdayLabel(dueDate)})</span>
       </div>
       {shiftReason && (
-        <div className="inline-flex items-center justify-center gap-[5px] rounded-sm bg-orange-100 dark:bg-orange-600/20 px-[5px] py-0.5 text-xs font-medium leading-4">
+        <div className="inline-flex items-center justify-center gap-[5px] rounded-sm bg-orange-100 px-[5px] py-0.5 text-xs font-medium leading-4">
           {rawDate && (
-            <del className="text-neutral-500 dark:text-stone-400">
+            <del className="text-neutral-500">
               <span className="sr-only">원래 날짜 </span>
               {rawDate}
             </del>

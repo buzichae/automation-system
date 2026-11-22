@@ -14,10 +14,10 @@ const ACTION: Record<TaskLogAction, { label: string; className: string }> = {
   COMPLETE: { label: '완료', className: 'text-orange-600' },
   REVIEW: { label: '확인', className: 'text-sky-500' },
   // 아래 넷은 시안에 없어 회색으로 둔다
-  CANCEL: { label: '완료 취소', className: 'text-zinc-600 dark:text-stone-400' },
-  REVIEW_CANCEL: { label: '확인 취소', className: 'text-zinc-600 dark:text-stone-400' },
-  MEMO: { label: '메모', className: 'text-zinc-600 dark:text-stone-400' },
-  ATTENTION_RESOLVE: { label: '확인 필요 해결', className: 'text-zinc-600 dark:text-stone-400' },
+  CANCEL: { label: '완료 취소', className: 'text-zinc-600 dark:text-greyscale-400' },
+  REVIEW_CANCEL: { label: '확인 취소', className: 'text-zinc-600 dark:text-greyscale-400' },
+  MEMO: { label: '메모', className: 'text-zinc-600 dark:text-greyscale-400' },
+  ATTENTION_RESOLVE: { label: '확인 필요 해결', className: 'text-zinc-600 dark:text-greyscale-400' },
 };
 
 /** "2026-10-30T17:05:00" → "10/30 17:05" (시간대 변환 없이 문자열만 자른다) */
@@ -26,7 +26,7 @@ function shortDateTime(at: string) {
 }
 
 const handle =
-  'flex h-16 w-5 items-center justify-center rounded-l-xl border-y border-l border-neutral-400 bg-white dark:bg-zinc-900 text-neutral-700 dark:text-stone-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600';
+  'flex h-16 w-5 items-center justify-center rounded-l-xl border-y border-l border-neutral-400 bg-white dark:bg-brand-dark-card text-neutral-700 dark:text-greyscale-300 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600';
 
 /**
  * 리더·관리자 화면 오른쪽 끝의 「처리 기록」 서랍 (시안 기준). 접혀 있으면 손잡이만 보이고, 펼치면 502px 패널이 나온다.
@@ -51,9 +51,9 @@ export function FeedDrawer() {
       </button>
       <section
         aria-label="처리 기록"
-        className="ml-px h-[995px] max-h-[calc(100vh-85px)] w-[502px] max-w-[calc(100vw-3rem)] overflow-y-auto rounded-l-xl bg-white dark:bg-zinc-900 px-[27px] pb-10 pt-16 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
+        className="ml-px h-[995px] max-h-[calc(100vh-85px)] w-[502px] max-w-[calc(100vw-3rem)] overflow-y-auto rounded-l-xl bg-white dark:bg-brand-dark-card px-[27px] pb-10 pt-16 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
       >
-        <h2 className="inline-block border-b border-black dark:border-stone-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-stone-50">
+        <h2 className="inline-block border-b border-black dark:border-greyscale-50 pb-1 text-lg font-bold leading-6 text-zinc-900 dark:text-greyscale-50">
           처리 기록
         </h2>
         <FeedList />
@@ -77,11 +77,11 @@ function FeedList() {
       ) : feed.isError ? (
         <ErrorState title="처리 기록을 불러오지 못했어요." onRetry={() => void feed.refetch()} />
       ) : !items || items.length === 0 ? (
-        <p className="text-base font-medium leading-6 text-zinc-600 dark:text-stone-400">아직 처리 기록이 없어요.</p>
+        <p className="text-base font-medium leading-6 text-zinc-600 dark:text-greyscale-400">아직 처리 기록이 없어요.</p>
       ) : (
         <ul className="flex flex-col gap-4">
           {items.map((item) => (
-            <li key={item.logId} className="flex flex-col gap-1.5 border-b border-neutral-700 dark:border-stone-500 pb-1.5">
+            <li key={item.logId} className="flex flex-col gap-1.5 border-b border-neutral-700 dark:border-greyscale-500 pb-1.5">
               <button
                 type="button"
                 onClick={() => setTaskParam(String(item.task.id))}
@@ -89,9 +89,9 @@ function FeedList() {
               >
                 <span className="flex min-w-0 items-center gap-1.5 text-lg leading-7">
                   <span className={cn('shrink-0 font-bold', ACTION[item.action].className)}>{ACTION[item.action].label}</span>
-                  <span className="truncate font-medium text-black dark:text-stone-50">{item.task.name}</span>
+                  <span className="truncate font-medium text-black dark:text-greyscale-50">{item.task.name}</span>
                 </span>
-                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400">
                   <span>{item.actor.name ?? item.actor.email}</span>
                   <span aria-hidden="true">•</span>
                   <time dateTime={item.at}>{shortDateTime(item.at)}</time>

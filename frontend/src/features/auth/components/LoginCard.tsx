@@ -26,29 +26,29 @@ export function LoginCard({ onSubmit, error = null, notice = null, pending = fal
     onSubmit({ email: String(form.get('email') ?? ''), password: String(form.get('password') ?? '') });
   }
 
-  const border = error ? 'border-rose-400 dark:border-stone-300' : 'border-stone-300';
+  const border = error ? 'border-rose-400 dark:border-greyscale-300' : 'border-stone-300';
   const field = `self-stretch h-10 relative bg-white rounded-lg border ${border} px-3 text-sm text-zinc-900 outline-none focus-visible:ring-2 focus-visible:ring-orange-600`;
-  const label = `self-stretch justify-start text-stone-500 dark:text-stone-400 text-xs font-medium ${PW} leading-5`;
+  const label = `self-stretch justify-start text-stone-500 dark:text-greyscale-400 text-xs font-medium ${PW} leading-5`;
   // 시안: 다크 기본 상태에서만 비밀번호 라벨이 semibold
   const pwLabel = error
     ? label
-    : `self-stretch justify-start text-stone-500 dark:text-stone-400 text-xs font-medium dark:font-semibold ${PW} leading-5`;
+    : `self-stretch justify-start text-stone-500 dark:text-greyscale-400 text-xs font-medium dark:font-semibold ${PW} leading-5`;
 
   return (
-    <div className="w-96 p-7 bg-white dark:bg-zinc-900 rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] outline outline-[0.50px] outline-offset-[-0.50px] outline-white dark:outline-stone-300 inline-flex flex-col justify-start items-start gap-2.5 overflow-hidden">
+    <div className="w-96 p-7 bg-white dark:bg-brand-dark-card rounded-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] outline outline-[0.50px] outline-offset-[-0.50px] outline-white dark:outline-greyscale-300 inline-flex flex-col justify-start items-start gap-2.5 overflow-hidden">
       <div className="self-stretch flex flex-col justify-start items-start gap-4">
         <div className="self-stretch flex flex-col justify-start items-start gap-4">
           <div className="size-12 px-1 py-[3px] bg-orange-600 rounded-lg inline-flex justify-start items-center gap-2.5 overflow-hidden">
             <img className="flex-1 self-stretch" src={logoSrc} alt="" />
           </div>
           <div className="self-stretch flex flex-col justify-start items-start gap-1">
-            <h1 className={`self-stretch justify-start text-black dark:text-stone-50 text-xl font-bold ${SU} leading-7`}>로그인</h1>
-            <p className={`self-stretch justify-start text-stone-500 dark:text-stone-400 text-xs font-medium ${PW} leading-5`}>
+            <h1 className={`self-stretch justify-start text-black dark:text-greyscale-50 text-xl font-bold ${SU} leading-7`}>로그인</h1>
+            <p className={`self-stretch justify-start text-stone-500 dark:text-greyscale-400 text-xs font-medium ${PW} leading-5`}>
               로그인 후 인증 단계가 존재합니다.
             </p>
           </div>
           {notice && (
-            <p role="status" className={`self-stretch justify-start text-stone-500 dark:text-stone-400 text-xs font-medium ${PW} leading-5`}>
+            <p role="status" className={`self-stretch justify-start text-stone-500 dark:text-greyscale-400 text-xs font-medium ${PW} leading-5`}>
               {notice}
             </p>
           )}

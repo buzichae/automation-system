@@ -23,9 +23,9 @@ type Draft = { name: string; role: Role; scope: ScopeKind; value: string; reason
 
 // 시안: 입력 칸은 줄 위에서 13px (버튼은 12px) → 1px 내린다
 const control =
-  'relative top-px h-9 rounded-sm bg-stone-200 dark:bg-zinc-700 px-2 text-lg font-medium leading-7 text-zinc-900 dark:text-stone-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'relative top-px h-9 rounded-sm bg-stone-200 px-2 text-lg font-medium leading-7 text-zinc-900 focus-visible:outline-2 focus-visible:outline-orange-600';
 const rejectButton =
-  'rounded-lg bg-slate-50 dark:bg-zinc-800 px-3 py-1 text-lg font-bold leading-7 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-neutral-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'rounded-lg bg-slate-50 dark:bg-greyscale-800 px-3 py-1 text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-neutral-500 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
@@ -110,7 +110,7 @@ export function LeaderApprovalPage() {
       key: 'email',
       header: '이메일',
       className: 'w-[16%] pl-[43px] pr-2',
-      cell: (u) => <span className="break-all font-medium text-zinc-900 dark:text-stone-50">{u.email}</span>,
+      cell: (u) => <span className="break-all font-medium text-zinc-900 dark:text-greyscale-50">{u.email}</span>,
     },
     {
       key: 'name',
@@ -238,16 +238,16 @@ export function LeaderApprovalPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">가입 승인</h1>
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">가입 승인</h1>
       {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         {canApprove
             ? '담당자·리더 역할까지, 자기 조직 단위 소속으로만 승인할 수 있습니다.'
             : '영역 리더는 가입을 승인할 수 없습니다. 관리자나 조직 단위 리더에게 요청해 주세요.'}
       </p>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}

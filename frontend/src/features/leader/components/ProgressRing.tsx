@@ -19,7 +19,7 @@ export function ProgressRing({ value, label }: ProgressRingProps) {
     <div className="flex w-40 shrink-0 flex-col items-center gap-2">
       <div className="relative size-40">
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="size-40 -rotate-90" role="img" aria-label={`${label} 진행률 ${percent}%`}>
-          <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-slate-50 dark:stroke-zinc-700" />
+          <circle cx={SIZE / 2} cy={SIZE / 2} r={RADIUS} fill="none" strokeWidth={STROKE} className="stroke-slate-50 dark:stroke-greyscale-50" />
           <circle
             cx={SIZE / 2}
             cy={SIZE / 2}
@@ -32,11 +32,11 @@ export function ProgressRing({ value, label }: ProgressRingProps) {
             className="stroke-orange-600"
           />
         </svg>
-        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-lg font-bold leading-7 text-black dark:text-stone-50">
+        <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center text-lg font-bold leading-7 text-black dark:text-greyscale-50">
           {percent}%
         </span>
       </div>
-      <span className="text-center text-lg font-bold leading-7 text-black dark:text-stone-50">{label}</span>
+      <span className="text-center text-lg font-bold leading-7 text-black dark:text-greyscale-50">{label}</span>
     </div>
   );
 }

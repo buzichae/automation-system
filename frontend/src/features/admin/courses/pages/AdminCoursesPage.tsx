@@ -20,10 +20,10 @@ const PAGE_SIZE = 100;
 const LENGTH_LABEL: Record<LengthType, string> = { LONG: '장기', SHORT: '단기' };
 const STATUS_LABEL: Record<CourseStatus, string> = { UPCOMING: '예정', ONGOING: '진행', ENDED: '종료' };
 
-const cellText = 'font-medium text-neutral-700 dark:text-stone-300';
+const cellText = 'font-medium text-neutral-700 dark:text-greyscale-300';
 const button = 'rounded-lg px-3 py-1 text-lg font-bold leading-7 whitespace-nowrap cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 const darkButton = `${button} bg-zinc-600 text-white`;
-const outlineButton = `${button} h-9 bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-neutral-400`;
+const outlineButton = `${button} h-9 bg-zinc-100 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-neutral-400`;
 
 /**
  * 과정 · 담당 배정 (관리자, 시안 기준). 진행 중/보관됨은 주소 쿼리 `?tab=archived`.
@@ -53,8 +53,8 @@ export function AdminCoursesPage() {
   }
 
   const columns: DataTableColumn<Course>[] = [
-    { key: 'key', header: '외부 키', className: 'w-[12.2%] pl-[43px]', cell: (c) => <span className="font-bold text-zinc-900 dark:text-stone-50">{c.externalKey}</span> },
-    { key: 'name', header: '과정명', className: 'w-[14.9%] pl-0', cell: (c) => <span className="font-bold text-zinc-900 dark:text-stone-50">{c.name}</span> },
+    { key: 'key', header: '외부 키', className: 'w-[12.2%] pl-[43px]', cell: (c) => <span className="font-bold text-zinc-900 dark:text-greyscale-50">{c.externalKey}</span> },
+    { key: 'name', header: '과정명', className: 'w-[14.9%] pl-0', cell: (c) => <span className="font-bold text-zinc-900 dark:text-greyscale-50">{c.name}</span> },
     { key: 'period', header: '기간', className: 'w-[20.9%] pl-0', cell: (c) => <span className={cellText}>{c.startDate} ~ {c.endDate}</span> },
     { key: 'length', header: '길이', className: 'w-[8.7%] pl-0', cell: (c) => <span className={cellText}>{LENGTH_LABEL[c.lengthType]}</span> },
     { key: 'org', header: '조직 단위', className: 'w-[11.8%] pl-0', cell: (c) => <span className={cellText}>{c.orgUnit}</span> },
@@ -89,9 +89,9 @@ export function AdminCoursesPage() {
 
   return (
     <div className="flex flex-col">
-      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-stone-50">과정</h1>
+      <h1 className="text-2xl font-semibold leading-10 text-black dark:text-greyscale-50">과정</h1>
       {/* 시안: 설명 줄은 위에서 86px (제목과 2px 겹침) */}
-      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-stone-300">
+      <p className="-mt-0.5 text-xs font-medium leading-4 text-neutral-700 dark:text-greyscale-300">
         과정을 등록하면 템플릿대로 할 일이 자동 생성돼요. 장기/단기는 시작~종료일 일수(180일 이상 장기)로 자동 정해져요.
       </p>
 
@@ -130,7 +130,7 @@ export function AdminCoursesPage() {
       </div>
 
       {notice && (
-        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-stone-400">
+        <p role="status" className="mt-4 text-base font-medium text-zinc-600 dark:text-greyscale-400">
           {notice}
         </p>
       )}

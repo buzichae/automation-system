@@ -21,7 +21,7 @@ export function JobStatusNotice({ jobId, pendingText, doneText, className }: Job
   const status = job.data?.status;
   const failed = status === 'error' || job.isError;
   return (
-    <p role="status" className={cn('text-base font-medium', failed ? 'text-red-800 dark:text-red-300' : 'text-zinc-600 dark:text-stone-400', className)}>
+    <p role="status" className={cn('text-base font-medium', failed ? 'text-red-800 dark:text-red-300' : 'text-zinc-600 dark:text-greyscale-400', className)}>
       {status === 'done' ? doneText : failed ? `반영하지 못했어요. ${job.data?.error?.message ?? ''}` : pendingText}
     </p>
   );

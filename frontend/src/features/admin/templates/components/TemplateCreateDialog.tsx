@@ -9,13 +9,15 @@ import { BASE_LABEL } from '../labels';
 type TemplateCreateDialogProps = {
   /** 등록할 사업. null이면 닫힘 */
   business: string | null;
+  /** 단계 칸의 고르기 목록. 이 사업 템플릿에 이미 있는 단계(서버 데이터)이고, 목록에 없는 새 단계도 입력할 수 있다 */
+  stageOptions: string[];
   onDone: (template: Template) => void;
   onClose: () => void;
 };
 
-const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-stone-400';
+const label = 'text-xs font-semibold leading-5 text-zinc-600 dark:text-greyscale-400';
 const field =
-  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-stone-200 outline outline-1 -outline-offset-1 outline-gray-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 w-full rounded-sm bg-transparent px-2 text-xs font-medium leading-5 text-neutral-700 dark:text-greyscale-200 outline outline-1 -outline-offset-1 outline-gray-400 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600';
 const button = 'h-8 rounded-lg px-3 py-1 text-xs font-semibold leading-5 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600';
 
 function Field({ id, title, children, className }: { id: string; title: string; children: ReactNode; className?: string }) {
@@ -35,14 +37,12 @@ function parseOffset(value: string): number | null | undefined {
   return /^-?\d+$/.test(value.trim()) ? Number(value) : undefined;
 }
 
-/** 빈 값은 보내지 않는다 (서버가 null로 저장) */
-const optional = (value: string) => value.trim() || undefined;
-
 /**
- * 템플릿 항목 등록 팝업 (시안 없음 — 수정 팝업 모양으로 임시 구현).
+ * 할 일 등록 팝업 (시안 11/22): 이름 / 키·단계 / 영역·기준일 / 오프셋 기본·장기·단기 / 리더 확인 필요.
  * 사업은 상단에서 고른 사업으로 고정이다. 등록하면 그 사업의 끝나지 않은 과정에 할 일이 생긴다(서버 임시안).
+ * 시안에 없는 선택 값(태그·처리자 표기·처리 시스템)은 보내지 않는다.
  */
-export function TemplateCreateDialog({ business, onDone, onClose }: TemplateCreateDialogProps) {
+export function TemplateCreateDialog({ business, stageOptions, onDone, onClose }: TemplateCreateDialogProps) {
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -60,20 +60,21 @@ export function TemplateCreateDialog({ business, onDone, onClose }: TemplateCrea
         e.preventDefault();
         onClose();
       }}
-      className="m-auto max-h-[calc(100vh-2rem)] w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-zinc-900 text-black dark:text-stone-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
+      className="m-auto max-h-[calc(100vh-2rem)] w-[489px] max-w-[calc(100vw-2rem)] rounded-lg bg-slate-50 dark:bg-brand-dark-card text-black dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-black/20"
     >
-      {business && <CreateForm key={business} business={business} onDone={onDone} onClose={onClose} />}
+      {business && <CreateForm key={business} business={business} stageOptions={stageOptions} onDone={onDone} onClose={onClose} />}
     </dialog>
   );
 }
 
-function CreateForm({ business, onDone, onClose }: { business: string } & Omit<TemplateCreateDialogProps, 'business'>) {
+function CreateForm({ business, stageOptions, onDone, onClose }: { business: string } & Omit<TemplateCreateDialogProps, 'business'>) {
   const create = useCreateTemplate();
   const areas = useAreas();
   const areaOptions = (areas.data?.items ?? []).filter((a) => a.active).sort((a, b) => a.order - b.order).map((a) => a.name);
 
   const [templateKey, setTemplateKey] = useState('');
   const [name, setName] = useState('');
+  // 비워 두어야 datalist가 모든 단계를 보여 준다(값이 있으면 그 글자로 걸러짐)
   const [stage, setStage] = useState('');
   const [area, setArea] = useState('');
   const [baseDate, setBaseDate] = useState<BaseDateType>('START_DATE');
@@ -81,9 +82,6 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
   const [long, setLong] = useState('');
   const [short, setShort] = useState('');
   const [needsReview, setNeedsReview] = useState(false);
-  const [tags, setTags] = useState('');
-  const [performer, setPerformer] = useState('');
-  const [system, setSystem] = useState('');
   const [localError, setLocalError] = useState<string | null>(null);
 
   const always = baseDate === 'ALWAYS';
@@ -92,14 +90,13 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setLocalError(null);
-    if (!templateKey.trim() || !name.trim() || !stage.trim()) return setLocalError('템플릿 키, 할 일 이름, 단계를 입력해 주세요.');
+    if (!name.trim() || !templateKey.trim() || !stage.trim()) return setLocalError('이름, 키, 단계를 입력해 주세요.');
     if (!chosenArea) return setLocalError('영역을 골라 주세요.');
     const offsets = always ? {} : { default: parseOffset(base), long: parseOffset(long), short: parseOffset(short) };
     if (Object.values(offsets).some((v) => v === undefined)) return setLocalError('오프셋은 정수(일)로 입력해 주세요.');
     if (!always && offsets.default == null && (offsets.long == null || offsets.short == null)) {
       return setLocalError('기본 오프셋을 입력하거나, 장기·단기를 모두 입력해 주세요.');
     }
-    const tagList = tags.split(',').map((t) => t.trim()).filter(Boolean);
     create.mutate(
       {
         business,
@@ -111,9 +108,6 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
         offsets: offsets as { default: number | null; long: number | null; short: number | null },
         // 상시 업무는 리더 확인 대상이 아니다
         needsReview: always ? false : needsReview,
-        tags: tagList.length > 0 ? tagList : undefined,
-        performer: optional(performer),
-        system: optional(system),
       },
       { onSuccess: onDone },
     );
@@ -124,22 +118,28 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col px-[34px] pb-[30px] pt-[27px]">
       <h2 id="template-create-title" className="text-lg font-bold leading-7">
-        템플릿 항목 등록, {business}
+        할 일 등록
       </h2>
-      <p className="text-xs font-medium leading-4 text-zinc-600 dark:text-stone-400">등록하면 이 사업의 끝나지 않은 과정에 할 일이 생겨요.</p>
 
-      <div className="mt-[11px] flex gap-3">
-        <Field id="tpl-new-key" title="템플릿 키" className="w-52 min-w-0 shrink">
+      {/* 시안: 이름은 한 줄 전체, 두 칸 줄은 208px씩(간격 12px), 오프셋 세 칸은 나눠 쓴다. 줄 사이는 약 73px(스크린샷에서 잰 값) */}
+      <Field id="tpl-new-name" title="이름" className="mt-[25px] w-full">
+        <input id="tpl-new-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={field} />
+      </Field>
+      <div className="mt-[17px] flex gap-3">
+        <Field id="tpl-new-key" title="키" className="w-52 min-w-0 shrink">
           <input id="tpl-new-key" value={templateKey} onChange={(e) => setTemplateKey(e.target.value)} maxLength={30} className={field} />
         </Field>
         <Field id="tpl-new-stage" title="단계" className="w-52 min-w-0 shrink">
-          <input id="tpl-new-stage" value={stage} onChange={(e) => setStage(e.target.value)} maxLength={20} className={field} />
+          {/* 기존 단계를 고르거나 새 단계를 직접 입력한다. 고르기 목록은 칸 모양을 바꾸지 않는 datalist로 붙인다 */}
+          <input id="tpl-new-stage" list="tpl-new-stage-options" value={stage} onChange={(e) => setStage(e.target.value)} maxLength={20} className={field} />
+          <datalist id="tpl-new-stage-options">
+            {stageOptions.map((st) => (
+              <option key={st} value={st} />
+            ))}
+          </datalist>
         </Field>
       </div>
-      <Field id="tpl-new-name" title="할 일 이름" className="mt-2.5 w-full">
-        <input id="tpl-new-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} className={field} />
-      </Field>
-      <div className="mt-2.5 flex gap-3">
+      <div className="mt-[17px] flex gap-3">
         <Field id="tpl-new-area" title="영역" className="w-52 min-w-0 shrink">
           <select id="tpl-new-area" value={chosenArea} onChange={(e) => setArea(e.target.value)} className={cn(field, 'cursor-pointer')}>
             {areaOptions.map((a) => (
@@ -160,8 +160,8 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
         </Field>
       </div>
 
-      <div className="mt-2.5 flex gap-3">
-        <Field id="tpl-new-default" title="기본 오프셋" className="min-w-0 flex-1">
+      <div className="mt-[17px] flex gap-3">
+        <Field id="tpl-new-default" title="오프셋 - 기본" className="min-w-0 flex-1">
           <input id="tpl-new-default" inputMode="numeric" value={base} onChange={(e) => setBase(e.target.value)} disabled={always} className={field} />
         </Field>
         <Field id="tpl-new-long" title="장기" className="min-w-0 flex-1">
@@ -171,26 +171,11 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
           <input id="tpl-new-short" inputMode="numeric" value={short} onChange={(e) => setShort(e.target.value)} disabled={always} className={field} />
         </Field>
       </div>
-      <p className="mt-1 text-[10px] font-medium leading-3 text-zinc-600 dark:text-stone-400">
-        {always ? '상시 업무는 마감이 없어 오프셋을 쓰지 않아요.' : '달력일 기준, 음수는 기준일 전. 장기·단기를 비우면 기본값을 써요.'}
-      </p>
 
-      <label className="mt-2 inline-flex items-center gap-[3px] self-start text-[10px] font-medium leading-3 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50">
+      <label className="mt-1 inline-flex items-center gap-[3px] self-start text-[10px] font-medium leading-3 cursor-pointer has-disabled:cursor-not-allowed has-disabled:opacity-50">
         <input type="checkbox" checked={!always && needsReview} onChange={(e) => setNeedsReview(e.target.checked)} disabled={always} className="size-3 accent-gray-400 cursor-pointer" />
         리더 확인 필요{always && ' (상시 업무는 쓸 수 없어요)'}
       </label>
-
-      <Field id="tpl-new-tags" title="태그 (선택, 쉼표로 구분)" className="mt-2.5 w-full">
-        <input id="tpl-new-tags" value={tags} onChange={(e) => setTags(e.target.value)} className={field} />
-      </Field>
-      <div className="mt-2.5 flex gap-3">
-        <Field id="tpl-new-performer" title="처리자 표기 (선택)" className="w-52 min-w-0 shrink">
-          <input id="tpl-new-performer" value={performer} onChange={(e) => setPerformer(e.target.value)} className={field} />
-        </Field>
-        <Field id="tpl-new-system" title="처리 시스템 (선택)" className="w-52 min-w-0 shrink">
-          <input id="tpl-new-system" value={system} onChange={(e) => setSystem(e.target.value)} className={field} />
-        </Field>
-      </div>
 
       {error && (
         <p role="alert" className="mt-3 text-xs font-medium text-red-800 dark:text-red-300">
@@ -198,11 +183,11 @@ function CreateForm({ business, onDone, onClose }: { business: string } & Omit<T
         </p>
       )}
       <div className="mt-[22px] mr-0.5 flex justify-end gap-[9px]">
-        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-zinc-800 text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600')}>
+        <button type="button" onClick={onClose} className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600')}>
           취소
         </button>
         <button type="submit" disabled={create.isPending || areas.isPending} className={cn(button, 'bg-orange-600 text-white')}>
-          등록
+          저장
         </button>
       </div>
     </form>
