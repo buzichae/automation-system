@@ -53,11 +53,11 @@ export function SideNav() {
   }
 
   return (
-    <aside className="flex flex-col bg-white dark:bg-zinc-900 shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] lg:mt-[3px] lg:w-56 lg:shrink-0 relative z-10">
+    <aside className="flex flex-col bg-white dark:bg-orange-600 shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] lg:mt-[3px] lg:w-56 lg:shrink-0 relative z-10">
       <nav aria-label="주 메뉴" className="flex flex-wrap gap-5 px-4 py-3 lg:flex-col lg:gap-0.5 lg:px-0 lg:pb-0 lg:pt-[26px]">
         {groups.map((items, i) => (
           <div key={items[0].to} className="contents lg:flex lg:flex-col lg:gap-2.5">
-            {i > 0 && <div className="hidden lg:block mx-6 h-px bg-gray-400" />}
+            {i > 0 && <div className="hidden lg:block mx-6 h-px bg-gray-400 dark:bg-greyscale-50" />}
             <div className="contents lg:flex lg:flex-col lg:gap-5 lg:px-8">
               {items.map((item) => (
                 <NavLink
@@ -67,8 +67,8 @@ export function SideNav() {
                     cn(
                       linkClass,
                       isActive
-                        ? 'bg-orange-100 dark:bg-orange-600/20 text-orange-600'
-                        : 'text-zinc-900 dark:text-stone-50 hover:bg-stone-100 dark:hover:bg-zinc-800',
+                        ? 'bg-orange-100 text-orange-600'
+                        : 'text-zinc-900 dark:text-greyscale-50 hover:bg-stone-100 dark:hover:bg-white/15',
                     )
                   }
                 >
@@ -79,13 +79,13 @@ export function SideNav() {
           </div>
         ))}
       </nav>
-      {groups.length === 1 && <div className="hidden lg:block mx-6 mt-0.5 h-px bg-gray-400" />}
+      {groups.length === 1 && <div className="hidden lg:block mx-6 mt-0.5 h-px bg-gray-400 dark:bg-greyscale-50" />}
       <div className="px-4 py-3 lg:mt-auto lg:px-8 lg:pt-0 lg:pb-[30px]">
         <button
           type="button"
           onClick={() => void handleLogout()}
           disabled={logout.isPending}
-          className={cn(linkClass, 'flex w-full items-center gap-2.5 text-left text-zinc-900 dark:text-stone-50 cursor-pointer hover:bg-stone-100 dark:hover:bg-zinc-800')}
+          className={cn(linkClass, 'flex w-full items-center gap-2.5 text-left text-zinc-900 dark:text-greyscale-50 cursor-pointer hover:bg-stone-100 dark:hover:bg-white/15')}
         >
           로그아웃
           <LogOut aria-hidden="true" className="size-4" />

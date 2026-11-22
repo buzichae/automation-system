@@ -12,7 +12,7 @@ type PaginationProps = Omit<ComponentProps<'nav'>, 'onChange'> & {
 };
 
 const button =
-  'h-8 rounded-lg bg-white dark:bg-zinc-800 px-3 text-sm font-semibold text-zinc-900 dark:text-stone-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-zinc-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-orange-600';
+  'h-8 rounded-lg bg-white dark:bg-greyscale-800 px-3 text-sm font-semibold text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-gray-300 dark:outline-greyscale-600 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-orange-600';
 
 /** 이전 · 현재/전체 · 다음. 한 쪽뿐이면 그리지 않는다 */
 export function Pagination({ page, size, total, onChange, label, className, ...props }: PaginationProps) {
@@ -23,7 +23,7 @@ export function Pagination({ page, size, total, onChange, label, className, ...p
       <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)} className={button}>
         이전
       </button>
-      <span aria-current="page" className="font-medium text-zinc-600 dark:text-stone-300">
+      <span aria-current="page" className="font-medium text-zinc-600 dark:text-greyscale-300">
         {page} / {last}
       </span>
       <button type="button" disabled={page >= last} onClick={() => onChange(page + 1)} className={button}>

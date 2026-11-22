@@ -15,12 +15,12 @@ export function AppLayout() {
   const isLeader = (me?.user.roles ?? []).some((r) => r.role === 'LEADER' || r.role === 'ADMIN');
 
   return (
-    <div className="min-h-screen w-full flex flex-col bg-zinc-100 dark:bg-neutral-900 text-zinc-900 dark:text-stone-50 lg:h-screen lg:overflow-hidden">
+    <div className="min-h-screen w-full flex flex-col bg-zinc-100 dark:bg-brand-bg-dark text-zinc-900 dark:text-greyscale-50 lg:h-screen lg:overflow-hidden">
       <TopBar />
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         <SideNav />
         <main className="flex flex-1 flex-col min-w-0 p-4 lg:overflow-y-auto lg:pl-[52px] lg:pr-[59px] lg:pt-[37px] lg:pb-0">
-          <div className="flex-1 bg-white dark:bg-zinc-900 rounded-sm shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] p-4 lg:p-[62px] lg:pt-12">
+          <div className="flex-1 bg-white dark:bg-brand-dark-card rounded-sm shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] p-4 lg:p-[62px] lg:pt-12">
             <Outlet />
           </div>
         </main>

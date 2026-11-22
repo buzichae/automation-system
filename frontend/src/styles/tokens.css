@@ -126,24 +126,25 @@
   --sidebar-ring: oklch(0.708 0 0);
 }
 
+/* 다크 모드: 스타일 가이드 값(11/22). 화면은 대부분 dark: 클래스로 칠하고, 이 값은 shadcn 컴포넌트·body 바탕에 쓰인다 */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
+  --background: #18191C;   /* Dark Mode BackGround */
+  --foreground: #F7F9FD;   /* GreyScale/50 */
+  --card: #3E4146;   /* DARK CARD */
+  --card-foreground: #F7F9FD;
+  --popover: #3E4146;
+  --popover-foreground: #F7F9FD;
   --primary: #FF6000;
   --primary-foreground: #FAFAF9;
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
+  --secondary: #3A3C3F;   /* GreyScale/800 */
+  --secondary-foreground: #F7F9FD;
+  --muted: #3A3C3F;
+  --muted-foreground: #B4B6BA;   /* GreyScale/400 */
+  --accent: #3A3C3F;
+  --accent-foreground: #F7F9FD;
   --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
+  --border: #595B5E;   /* GreyScale/700 */
+  --input: #595B5E;
   --ring: #FF6000;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);

@@ -33,9 +33,9 @@ export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassNam
       <table className={cn('w-full min-w-[960px] border-collapse text-left', className)} {...props}>
         <caption className="sr-only">{caption}</caption>
         <thead>
-          <tr className={cn('h-16 bg-gray-200 dark:bg-zinc-700', headerClassName)}>
+          <tr className={cn('h-16 bg-gray-200 dark:bg-greyscale-600', headerClassName)}>
             {columns.map((c) => (
-              <th key={c.key} scope="col" className={cn('px-4 pb-1 text-lg font-semibold leading-7 text-zinc-600 dark:text-stone-200', c.className)}>
+              <th key={c.key} scope="col" className={cn('px-4 pb-1 text-lg font-semibold leading-7 text-zinc-600 dark:text-greyscale-50', c.className)}>
                 {c.header}
               </th>
             ))}
@@ -43,7 +43,7 @@ export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassNam
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={getRowKey(row)} className={cn('h-16 bg-white dark:bg-zinc-900', getRowClassName?.(row))}>
+            <tr key={getRowKey(row)} className={cn('h-16 bg-white dark:bg-greyscale-800 dark:border-b dark:border-greyscale-700 dark:last:border-b-0', getRowClassName?.(row))}>
               {columns.map((c) => (
                 <td key={c.key} className={cn('px-4 pb-1 text-lg leading-7', c.className, c.cellClassName)}>
                   {c.cell(row)}

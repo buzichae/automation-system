@@ -10,7 +10,7 @@ const countVariants = cva('text-3xl font-bold leading-9', {
       danger: 'text-red-500',
       warning: 'text-amber-700',
       info: 'text-blue-700',
-      neutral: 'text-zinc-900 dark:text-stone-50',
+      neutral: 'text-zinc-900',
     },
   },
 });
@@ -29,11 +29,11 @@ type SummaryCardProps = Omit<ComponentProps<'section'>, 'children'> &
 export function SummaryCard({ label, count, unit, badgeStatus, badgeLabel, tone, className, ...props }: SummaryCardProps) {
   return (
     <section
-      className={cn('rounded-xl bg-white dark:bg-zinc-800 px-6 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] flex flex-col gap-2.5', className)}
+      className={cn('rounded-xl bg-white dark:bg-greyscale-400 px-6 py-4 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] flex flex-col gap-2.5', className)}
       {...props}
     >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold leading-7 text-zinc-600 dark:text-stone-300">{label}</h2>
+        <h2 className="text-lg font-bold leading-7 text-zinc-600 dark:text-greyscale-900">{label}</h2>
         <StatusBadge status={badgeStatus} label={badgeLabel} />
       </div>
       <p className={cn('flex items-end justify-end', countVariants({ tone }))}>

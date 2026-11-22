@@ -29,7 +29,7 @@ function errorText(error: unknown) {
 const bubble = 'max-w-[85%] rounded-[32px] px-4 py-1.5 text-base font-medium leading-6 whitespace-pre-line break-words';
 
 /**
- * 오른쪽 아래 챗봇 버튼 + 열면 뜨는 챗봇 패널 (시안 기준). 열림 상태는 주소 쿼리 `?ask=open`.
+ * 오른쪽 아래 챗봇 버튼 + 열면 뜨는 챗봇 패널 (시안 기준). 다크 모드 시안에서도 챗봇은 라이트와 같은 색이라 dark: 클래스를 두지 않는다. 열림 상태는 주소 쿼리 `?ask=open`.
  * 대화 내용은 화면 상태라 이 컴포넌트가 들고 있고, 레이아웃에 늘 붙어 있어 화면을 옮겨도 남는다.
  */
 export function ChatWidget() {
@@ -122,13 +122,13 @@ export function ChatWidget() {
     <section
       role="dialog"
       aria-label="챗봇"
-      className="fixed bottom-[29px] right-[44px] z-30 flex h-[590px] max-h-[calc(100vh-2rem)] w-[463px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl bg-slate-100 dark:bg-zinc-800 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
+      className="fixed bottom-[29px] right-[44px] z-30 flex h-[590px] max-h-[calc(100vh-2rem)] w-[463px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl bg-slate-100 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
     >
       <button
         type="button"
         onClick={() => setAsk(null)}
         aria-label="챗봇 닫기"
-        className="absolute right-[11px] top-[11px] flex size-6 items-center justify-center rounded-sm text-zinc-900 dark:text-stone-50 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+        className="absolute right-[11px] top-[11px] flex size-6 items-center justify-center rounded-sm text-zinc-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
       >
         <X aria-hidden="true" className="size-4" />
       </button>
@@ -136,7 +136,7 @@ export function ChatWidget() {
       {/* 시안(11/22): 인사말과 말풍선은 아래(입력 칸 쪽)부터 쌓이고, 인사말 아래 25px부터 말풍선, 말풍선 사이 20px,
           내 말풍선 오른쪽 끝은 패널 끝에서 35px. 스크롤바 자리를 늘 비워 두어(scrollbar-gutter) 말풍선이 늘어도 위치가 바뀌지 않게 한다 */}
       <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable] pb-4 pl-[15px] pr-[18px] pt-[105px]">
-        <div className="mt-auto pl-[18px] text-zinc-900 dark:text-stone-50">
+        <div className="mt-auto pl-[18px] text-zinc-900">
           <p className="text-3xl font-bold leading-10">
             안녕하세요.
             <br />
@@ -152,7 +152,7 @@ export function ChatWidget() {
                     type="button"
                     disabled={!business || pending}
                     onClick={() => send(ex.question)}
-                    className="block rounded-sm border border-greyscale-400 dark:border-greyscale-600 bg-greyscale-200 dark:bg-greyscale-700 px-1 py-px text-body-medium-2 text-brand-black dark:text-greyscale-50 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
+                    className="block rounded-sm border border-greyscale-400 bg-greyscale-200 px-1 py-px text-body-medium-2 text-brand-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
                   >
                     {ex.label}
                   </button>
@@ -169,11 +169,11 @@ export function ChatWidget() {
                 {m.text}
               </p>
             ) : m.role === 'note' ? (
-              <p key={m.id} className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>
+              <p key={m.id} className={`${bubble} self-start bg-gray-300 text-zinc-900`}>
                 {m.text}
               </p>
             ) : m.role === 'error' ? (
-              <p key={m.id} role="alert" className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-red-800 dark:text-red-300`}>
+              <p key={m.id} role="alert" className={`${bubble} self-start bg-gray-300 text-red-800`}>
                 {m.text}
               </p>
             ) : (
@@ -189,12 +189,12 @@ export function ChatWidget() {
             ),
           )}
 
-          {pending && <p className={`${bubble} self-start bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>작성 중...</p>}
+          {pending && <p className={`${bubble} self-start bg-gray-300 text-zinc-900`}>작성 중...</p>}
         </div>
       </div>
 
       {/* 시안: 입력 칸 384px, 보내기 버튼은 오른쪽 끝에서 9px */}
-      <form onSubmit={handleSubmit} className="flex h-[74px] shrink-0 items-center gap-[11px] border-t border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 pl-[15px] pr-[9px]">
+      <form onSubmit={handleSubmit} className="flex h-[74px] shrink-0 items-center gap-[11px] border-t border-gray-200 bg-white pl-[15px] pr-[9px]">
         <label htmlFor="chat-question" className="sr-only">
           질문
         </label>
@@ -207,7 +207,7 @@ export function ChatWidget() {
           disabled={!business}
           placeholder={business ? undefined : '위에서 사업을 고르면 질문할 수 있어요.'}
           autoComplete="off"
-          className="h-12 min-w-0 flex-1 rounded-[32px] bg-gray-200 dark:bg-zinc-700 px-5 text-base font-medium leading-6 text-black dark:text-stone-50 placeholder:text-stone-500 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-orange-600"
+          className="h-12 min-w-0 flex-1 rounded-[32px] bg-gray-200 px-5 text-base font-medium leading-6 text-black placeholder:text-stone-500 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-orange-600"
         />
         <button
           type="submit"
@@ -239,7 +239,7 @@ function BotAnswer({ result, business, disabled, onSelect, report, onReport }: B
 
   return (
     <div className="flex max-w-[85%] flex-col items-start gap-1.5 self-start">
-      <p className={`${bubble} max-w-full bg-gray-300 dark:bg-zinc-600 text-zinc-900 dark:text-stone-50`}>{text}</p>
+      <p className={`${bubble} max-w-full bg-gray-300 text-zinc-900`}>{text}</p>
 
       {result.kind === 'answer' && result.answer.sources.length > 0 && (
         <ul className="flex flex-col gap-0.5 pl-4">
@@ -261,7 +261,7 @@ function BotAnswer({ result, business, disabled, onSelect, report, onReport }: B
               type="button"
               disabled={disabled}
               onClick={() => onSelect(result.log_id as number, c.label, c.intent_key, c.qa_key)}
-              className="rounded-[32px] border border-orange-600 bg-white dark:bg-zinc-900 px-3 py-1 text-sm font-medium leading-5 text-orange-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
+              className="rounded-[32px] border border-orange-600 bg-white px-3 py-1 text-sm font-medium leading-5 text-orange-600 cursor-pointer disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
             >
               {c.label}
             </button>
