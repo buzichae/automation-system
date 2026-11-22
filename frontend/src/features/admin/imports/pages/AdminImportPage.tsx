@@ -2,8 +2,10 @@ import { useRef, useState, type ChangeEvent } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ApiError } from '@/lib/api/errors';
+import { saveFile } from '@/lib/download';
+import { cn } from '@/lib/utils';
 import type { ImportRow, ImportRowKind } from '../api';
-import { useApplyImport, usePreviewCourseImport } from '../hooks';
+import { useApplyImport, useDownloadImportTemplate, usePreviewCourseImport } from '../hooks';
 
 /** 서버 상한과 같다(5MB). 넘으면 올리기 전에 막는다 */
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
@@ -30,6 +32,7 @@ function rowDetail(row: ImportRow) {
 /**
  * 과정 가져오기 (관리자, 시안 기준). 파일을 올리면 내용을 보여 주고 서버가 검증한 미리보기 표를 그린다.
  * 오류 줄이 하나라도 있으면 적용할 수 없다(서버도 422로 거부).
+ * [양식 받기]는 시안에 없어 [파일 업로드] 옆에 임시로 더했다. 서버가 사용 중인 영역 기준으로 머리글 한 줄짜리 CSV를 준다.
  */
 export function AdminImportPage() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -38,6 +41,7 @@ export function AdminImportPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const preview = usePreviewCourseImport();
   const apply = useApplyImport();
+  const template = useDownloadImportTemplate();
 
   const result = preview.data;
   const hasErrors = !!result && result.summary.error > 0;
@@ -49,12 +53,17 @@ export function AdminImportPage() {
     setNotice(null);
     setFileError(null);
     apply.reset();
+    template.reset();
     if (file.size > MAX_FILE_BYTES) {
       setFileError('파일이 너무 커요. 5MB 이하만 올릴 수 있어요.');
       return;
     }
     setFileText(await file.text());
     preview.mutate(file);
+  }
+
+  function handleTemplate() {
+    template.mutate(undefined, { onSuccess: ({ blob, fileName }) => saveFile(blob, fileName ?? 'course_import_template.csv') });
   }
 
   function handleApply() {
@@ -95,10 +104,18 @@ export function AdminImportPage() {
         파일을 읽어 미리보고 적용해요. 오류가 있으면 적용되지 않아요. 모두 고쳐서 다시 올려 주세요.
       </p>
 
-      <div className="mt-[29px]">
+      <div className="mt-[29px] flex flex-wrap gap-[9px]">
         <input ref={inputRef} type="file" accept=".csv,text/csv" onChange={(e) => void handleFile(e)} className="sr-only" aria-label="CSV 파일 선택" tabIndex={-1} />
         <button type="button" onClick={() => inputRef.current?.click()} disabled={preview.isPending} className={`${button} bg-orange-600`}>
           파일 업로드
+        </button>
+        <button
+          type="button"
+          onClick={handleTemplate}
+          disabled={template.isPending}
+          className={cn(button, 'bg-slate-50 dark:bg-greyscale-800 text-zinc-900 dark:text-greyscale-50 outline outline-1 -outline-offset-1 outline-neutral-500')}
+        >
+          양식 받기
         </button>
       </div>
 
@@ -112,9 +129,9 @@ export function AdminImportPage() {
         </pre>
       </div>
 
-      {(fileError || preview.isError || apply.isError) && (
+      {(fileError || preview.isError || apply.isError || template.isError) && (
         <p role="alert" className="mt-4 text-base font-medium text-red-800 dark:text-red-300">
-          {fileError ?? errorText(preview.error ?? apply.error)}
+          {fileError ?? errorText(preview.error ?? apply.error ?? template.error)}
         </p>
       )}
       {notice && (

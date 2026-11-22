@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { env } from '@/config/env';
 import type { ImportPreview, ImportRow } from '@/features/admin/imports';
-import { currentUser } from '../data/db';
+import { areas, currentUser } from '../data/db';
 import { courses } from '../data/tasks';
 import { fail } from './errors';
 
@@ -36,6 +36,16 @@ function checkRow(cells: Record<string, string>, line: number): ImportRow {
 }
 
 export const importHandlers = [
+  // 양식: 머리글 한 줄(UTF-8 BOM, CRLF). 담당자 열은 사용 중인 영역 수만큼
+  http.get(`${API}/admin/courses/import/template.csv`, () => {
+    if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+    const areaColumns = areas.filter((a) => a.active).map((_, i) => `assignee_area${i + 1}`);
+    const header = ['external_key', 'business', 'name', 'start_date', 'end_date', 'capacity', 'org_unit', ...areaColumns].join(',');
+    return new HttpResponse(`\uFEFF${header}\r\n`, {
+      headers: { 'Content-Type': 'text/csv; charset=UTF-8', 'Content-Disposition': 'attachment; filename="course_import_template.csv"' },
+    });
+  }),
+
   http.post(`${API}/admin/courses/import`, async ({ request }) => {
     if (!currentUser()) return fail(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
     const file = (await request.formData()).get('file');

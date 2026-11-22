@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { DataTable, type DataTableColumn } from '@/components/common/DataTable';
 import { useApplyImport } from '@/features/admin/imports';
 import { ApiError } from '@/lib/api/errors';
+import { saveFile } from '@/lib/download';
 import type { SettingsImportRow, TransferKind } from '../api';
 import { useExportSettings, usePreviewSettingsImport } from '../hooks';
 import { IMPORT_TARGET_LABEL, TRANSFER_KIND_LABEL } from '../labels';
@@ -13,16 +14,6 @@ const ROW_KIND_LABEL = { ADD: '추가', CHANGE: '변경', SAME: '그대로', MIS
 
 function errorText(e: unknown) {
   return e instanceof ApiError ? e.message : '처리하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
-}
-
-/** 받은 파일을 브라우저에서 내려받게 한다 */
-function saveFile(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  a.click();
-  URL.revokeObjectURL(url);
 }
 
 /**
