@@ -6,6 +6,29 @@ umask 077
 PROJECT_DIR=$(cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$PROJECT_DIR"
 
+if [[ $# -eq 1 && ( $1 == --help || $1 == -h ) ]]; then
+    printf '%s\n' \
+        'Usage: bash infra/scripts/backup-spring-portal.sh [COMPOSE_GLOBAL_OPTIONS...]' \
+        'No options: use the existing three-file Spring development project.' \
+        'Production: --env-file .env.production -f infra/compose.production.yaml' \
+        'Add -p PROJECT_NAME when the running project uses a custom name.' \
+        'Required environment: BACKUP_DIR, BACKUP_GPG_RECIPIENT.'
+    exit 0
+fi
+
+# Pass the same selection to every database and NLP operation. Arrays preserve
+# spaces in environment-file paths and avoid evaluating shell command strings.
+if [[ $# -gt 0 ]]; then
+    compose_args=("$@")
+else
+    compose_args=(
+        --env-file "${SPRING_LOCAL_ENV_FILE:-.env.spring-local}"
+        -f infra/compose.spring-local.yaml
+        -f infra/compose.spring-proxy.yaml
+        -f infra/compose.spring-nlp.yaml
+    )
+fi
+
 : "${BACKUP_DIR:?Set BACKUP_DIR to the local test or synced backup folder}"
 : "${BACKUP_GPG_RECIPIENT:?Set BACKUP_GPG_RECIPIENT to the approved public key fingerprint}"
 RETENTION_DAYS=${BACKUP_RETENTION_DAYS:-14}
@@ -19,6 +42,7 @@ if [[ ! $RETENTION_DAYS =~ ^[1-9][0-9]{0,3}$ ]]; then
 fi
 
 gpg --no-options --batch --list-keys "$BACKUP_GPG_RECIPIENT" > /dev/null
+docker compose "${compose_args[@]}" config --quiet
 mkdir -p -- "$BACKUP_DIR"
 BACKUP_DIR=$(cd -- "$BACKUP_DIR" && pwd)
 STAGE=$(mktemp -d "${TMPDIR:-/tmp}/spring-portal-backup-XXXXXX")
@@ -31,12 +55,6 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-compose_args=(
-    --env-file "${SPRING_LOCAL_ENV_FILE:-.env.spring-local}"
-    -f infra/compose.spring-local.yaml
-    -f infra/compose.spring-proxy.yaml
-    -f infra/compose.spring-nlp.yaml
-)
 sh infra/scripts/backup-db.sh "$STAGE" "${compose_args[@]}" > /dev/null
 mv -- "$STAGE"/postgres-*.dump "$STAGE/postgres.dump"
 docker compose "${compose_args[@]}" exec -T nlp python - < infra/scripts/snapshot-nlp-state.py > "$STAGE/nlp-state.tar.gz"

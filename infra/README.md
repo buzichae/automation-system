@@ -1,6 +1,7 @@
 # 실행·배포·백업 설정
 
 - [Spring 통합 운영 Compose](PRODUCTION_GUIDE.md): 호스트 데이터 폴더, 전체 서비스 재기동·메모리·네트워크·환경변수와 한 명령 실행.
+- [운영 Compose 암호화 백업·복구](BACKUP_RESTORE_GUIDE.md): 백업 대상 선택과 별도 빈 환경 복원 절차.
 - [보안 점검 결과와 후속 검수표](SECURITY_REVIEW.md): 2026-11-03 운영 기반 1차 점검. 전체 서비스 보안 통과를 의미하지 않습니다.
 - [장비 이전 절차서](MIGRATION_GUIDE.md): 현재 DB 기준 초안, 전체 서비스/운영 Mac 이전은 미검증.
 - [데이터 보존 업데이트 절차](UPGRADE_GUIDE.md): 백업·적용·확인·실패 시 복귀 순서, 실제 운영 업데이트는 미실행.
@@ -138,7 +139,7 @@ docker compose --env-file .env.spring-local -f infra/compose.spring-local.yaml -
 
 ### Spring·NLP 암호화 백업과 복구
 
-세 Compose 파일로 띄운 Spring·NLP 구성에서 실행합니다. Bash, Docker Compose, GnuPG(`gpg`)가 필요합니다. Windows에서는 Git Bash를 사용합니다. `pg_dump`와 SQLite 온라인 백업으로 각각 스냅샷을 만들고, SQLite에 등록된 PDF를 함께 담습니다. 원본 서비스는 실행 상태를 유지합니다. 두 DB의 스냅샷 시점은 서로 다를 수 있습니다.
+기본 실행은 세 Compose 파일로 띄운 Spring·NLP 개발 구성을 대상으로 합니다. 운영용은 [운영 백업·복구 안내](BACKUP_RESTORE_GUIDE.md)에 따라 `--env-file .env.production -f infra/compose.production.yaml`을 백업 명령에 전달합니다. 사용자 지정 `-p`도 동일하게 전달하며 개발·운영의 백업 폴더는 분리합니다. Bash, Docker Compose, GnuPG(`gpg`)가 필요합니다. Windows에서는 Git Bash를 사용합니다. `pg_dump`와 SQLite 온라인 백업으로 각각 스냅샷을 만들고, SQLite에 등록된 PDF를 함께 담습니다. 원본 서비스는 실행 상태를 유지합니다. 두 DB의 스냅샷 시점은 서로 다를 수 있습니다.
 
 | 환경변수 | 용도 | 기본값 | 필수 여부 |
 | --- | --- | --- | --- |

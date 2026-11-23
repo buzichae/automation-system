@@ -86,3 +86,5 @@ jobs:
           python-version: '3.13'
       - name: Test Unix disk alerts without network calls
         run: python -B -m unittest discover -s infra/tests -p 'test_unix_*.py' -v
+      - name: Test backup target selection and failed archive publication
+        run: python -B -m unittest discover -s infra/tests -p 'test_portal_backup.py' -v
