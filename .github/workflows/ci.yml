@@ -90,3 +90,5 @@ jobs:
         run: python -B -m unittest discover -s infra/tests -p 'test_portal_backup.py' -v
       - name: Check HTTPS diagnostic CLI loads without contacting services
         run: python -B infra/scripts/check-https-portal.py --help
+      - name: Test service log archives, replay and fourteen-day retention offline
+        run: python -B -m unittest discover -s infra/tests -p 'test_portal_logs.py' -v

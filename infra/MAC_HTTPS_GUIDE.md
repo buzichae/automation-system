@@ -107,3 +107,7 @@ Windows Docker Desktop에서 기존 개발 프로젝트와 분리된 Linux 컨�
 | 서비스 | HTTPS override로 DB·Spring·NLP·프론트 모두 healthy |
 
 이 기록은 실제 Mac ARM64 빌드·폴더 권한·Colima 부팅 복구·운영 인증서 갱신·외부 도메인 연결의 완료 기록이 아니다. 해당 결과는 배정된 장비와 실제 프록시에서 추가한다.
+
+## 서비스 로그 보관
+
+도메인 연결 후 [로그 보관 안내](LOG_RETENTION_GUIDE.md)에 따라 같은 Docker context·프로젝트·HTTPS Compose 옵션으로 호스트 수집기를 실행한다. Docker 용량 회전과 별도로 날짜별 파일을 최소 14일 유지한다. Mac의 사용자 에이전트 생성·등록·최근 성공 시각 확인과 컨테이너 교체 전 마지막 수집 절차도 해당 안내를 따른다. 실제 Mac 등록 및 로그아웃/장비 재시작 시 운영 방식은 현장에서 확인한다.
