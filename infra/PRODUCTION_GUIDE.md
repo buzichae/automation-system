@@ -7,6 +7,7 @@ Spring·Nginx 프론트·NLP·PostgreSQL을 한 프로젝트에서 실행하는 
 - 실행 파일: `infra/compose.production.yaml`
 - 네트워크: `infra/compose.production.networks.yaml`을 Compose `include`로 읽는다. Docker Compose 2.24.4 이상을 사용한다. [Docker include 문서](https://docs.docker.com/reference/compose-file/include/)
 - 프록시: `infra/nginx/portal.conf.template`, 프론트 이미지에 반영한다.
+- 운영 TLS 프록시 뒤의 HTTPS 연결은 [Mac·HTTPS 안내](MAC_HTTPS_GUIDE.md)에 따라 `infra/compose.production.https.yaml`을 추가한다.
 - 장비 폴더: `${PORTAL_DATA_DIR}/postgres`에 PostgreSQL, `${PORTAL_DATA_DIR}/nlp/state`에 SQLite와 업로드 PDF, 같은 `nlp` 아래에 모델·벡터 캐시를 둔다. 데이터에 named volume을 사용하지 않는다.
 - 포트: 프론트의 `127.0.0.1:${PORTAL_HTTP_PORT}`만 호스트에 바인딩한다. DB·Spring·NLP 포트는 Docker 네트워크에서만 사용한다.
 - 네 서비스 모두 `restart: unless-stopped`, 헬스체크, 설정 가능한 메모리 상한을 사용한다. Docker/Colima 자체의 장비 부팅 시 기동은 운영 장비에서 별도 설정·검증한다. 수동으로 정지한 컨테이너의 재시작은 이 정책이 보장하지 않는다. [Docker 재시작 정책 문서](https://docs.docker.com/engine/containers/start-containers-automatically/)
@@ -126,7 +127,7 @@ Windows Docker Desktop의 Linux 컨테이너에서 기존 개발 프로젝트와
 
 ## 다음 운영 검증
 
-- 사내 도메인·HTTPS 프록시, 전달 헤더와 Secure 쿠키의 실제 동작.
+- HTTPS 전용 override와 로컬 TLS 점검은 [Mac·HTTPS 안내](MAC_HTTPS_GUIDE.md)를 따른다. 실제 사내 도메인·인증서·운영 프록시 연결은 현장에서 검증한다.
 - 운영 Mac의 부팅 후 Colima·서비스 자동 복구, 성능·메모리·폴더 권한.
 - 운영 구성의 백업 대상 선택과 별도 빈 폴더 복원은 [운영 백업·복구 안내](BACKUP_RESTORE_GUIDE.md)를 따른다. 일일 실행·장비 밖 복사·전체 빈 장비 복구 시간은 운영 장비에서 추가 검증한다.
 - 전체 로그 14일 보관과 실제 Mac Slack 디스크 경고.

@@ -46,6 +46,7 @@ Docker 로 프론트·Spring·DB 를 함께 띄우는 방법은 [infra/README.md
 | `SESSION_TIMEOUT` | 선택 | `4h` | 마지막 사용 뒤 이 시간이 지나면 로그아웃 (질의응답 41번) |
 | `SESSION_MAX_AGE` | 선택 | `12h` | 계속 사용해도 로그인 뒤 이 시간이 지나면 다시 로그인 (질의응답 41번) |
 | `SESSION_COOKIE_SECURE` | 선택 | `false` | HTTPS(프록시 뒤 포함)로 운영하면 `true` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | 선택 | 일반 실행 `none` | Spring Boot 4.1의 전달 헤더 처리. 신뢰할 프록시 뒤의 HTTPS 운영 override는 `framework`로 지정하며 프록시가 외부 입력 헤더를 교체·제거해야 함 |
 
 ### 알림·공휴일
 

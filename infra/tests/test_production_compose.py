@@ -10,15 +10,17 @@ ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProductionComposeTests(unittest.TestCase):
-    def config(self, **overrides):
+    def config(self, https=False, **overrides):
         env = os.environ.copy()
         for line in (ROOT / "infra/production.env.example").read_text(encoding="utf-8").splitlines():
             if line and not line.startswith("#") and "=" in line:
                 env.pop(line.split("=", 1)[0], None)
         env.update(DB_PASSWORD="ci-config-only-not-for-running", NLP_SERVICE_TOKEN="ci-config-only-not-for-running")
         env.update(overrides)
-        return subprocess.run(["docker", "compose", "--env-file", "infra/production.env.example", "-f",
-                               "infra/compose.production.yaml", "config", "--format", "json"],
+        command = ["docker", "compose", "--env-file", "infra/production.env.example", "-f", "infra/compose.production.yaml"]
+        if https:
+            command.extend(["-f", "infra/compose.production.https.yaml"])
+        return subprocess.run([*command, "config", "--format", "json"],
                               cwd=ROOT, env=env, text=True, encoding="utf-8", capture_output=True)
 
     def resolved(self, **overrides):
@@ -57,6 +59,26 @@ class ProductionComposeTests(unittest.TestCase):
                 result = self.config(**{key: ""})
                 self.assertNotEqual(result.returncode, 0)
                 self.assertIn(key, result.stderr)
+
+    def test_https_override_requires_an_explicit_external_hostname(self):
+        result = self.config(https=True, PORTAL_PUBLIC_HOST="")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("PORTAL_PUBLIC_HOST", result.stderr)
+
+    def test_https_override_secures_cookies_without_publishing_backend_ports(self):
+        services = self.resolved(https=True, PORTAL_PUBLIC_HOST="portal.example.test", PORTAL_HTTPS_PORT="8443")["services"]
+        self.assertEqual(set(services), {"db", "spring", "nlp", "frontend"})
+        environment = services["spring"]["environment"]
+        self.assertEqual(environment["SESSION_COOKIE_SECURE"], "true")
+        self.assertEqual(environment["SERVER_FORWARD_HEADERS_STRATEGY"], "framework")
+        frontend = services["frontend"]
+        self.assertEqual(frontend["environment"]["PORTAL_PUBLIC_HOST"], "portal.example.test")
+        self.assertEqual(frontend["environment"]["PORTAL_HTTPS_PORT"], "8443")
+        self.assertEqual(frontend["ports"][0]["host_ip"], "127.0.0.1")
+        mount = next(row for row in frontend["volumes"] if row["target"] == "/etc/nginx/templates/default.conf.template")
+        self.assertTrue(mount["read_only"])
+        for name in ("db", "spring", "nlp"):
+            self.assertEqual(services[name].get("ports", []), [])
 
     def test_path_port_and_resource_overrides_reach_the_resolved_services(self):
         data = str(ROOT / "local-data" / "운영 경로 검사")
