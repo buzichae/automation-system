@@ -1,0 +1,18 @@
+# Use only behind the operator's trusted HTTPS proxy. Does not terminate TLS.
+services:
+  spring:
+    environment:
+      SESSION_COOKIE_SECURE: 'true'
+      SERVER_FORWARD_HEADERS_STRATEGY: framework
+  frontend:
+    environment:
+      PORTAL_PUBLIC_HOST: ${PORTAL_PUBLIC_HOST:?Set the HTTPS hostname without scheme or port}
+      PORTAL_HTTPS_PORT: ${PORTAL_HTTPS_PORT:-443}
+      NGINX_ENVSUBST_FILTER: '^(BASE_PATH|PORTAL_PUBLIC_HOST|PORTAL_HTTPS_PORT)$$'
+    volumes:
+      - type: bind
+        source: ./nginx/portal.https.conf.template
+        target: /etc/nginx/templates/default.conf.template
+        read_only: true
+        bind:
+          create_host_path: false
