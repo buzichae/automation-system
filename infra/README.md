@@ -1,6 +1,6 @@
 # 실행·배포·백업 설정
 
-- 담당자: 미정
+- 담당자: 이동제
 - 기술 스택: Docker Compose, PostgreSQL 16 + pgvector
 - 담당 범위: 실행·배포·백업 설정
 
