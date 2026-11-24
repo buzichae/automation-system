@@ -12,6 +12,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import java.util.List;
 
@@ -19,6 +20,7 @@ import java.util.List;
  * 컨트롤러에서 나온 예외를 명세서 공통 오류 형식({@link ErrorResponse})으로 바꾼다.
  * 인증·인가 실패(401·403)는 컨트롤러 전에 Security 필터에서 같은 형식으로 응답한다 → security/JsonErrorWriter
  * 500 응답에는 스택 트레이스·SQL 을 내보내지 않는다 (로그에만 남김).
+ * 브라우저가 먼저 연결을 끊은 경우(새로고침·페이지 이동 중 응답 쓰기 실패)는 오류가 아니라 DEBUG 한 줄만 남긴다.
  */
 @Slf4j
 @RestControllerAdvice
@@ -80,6 +82,11 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnexpected(Exception e) {
+        if (DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            // 받을 사람이 없어 응답을 쓰지 않는다 (예: ClientAbortException, AsyncRequestNotUsableException)
+            log.debug("클라이언트가 연결을 끊음: {}", e.getClass().getSimpleName());
+            return null;
+        }
         log.error("처리하지 못한 오류", e);
         return respond(ErrorCode.INTERNAL_ERROR);
     }
