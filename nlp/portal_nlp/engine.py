@@ -12,6 +12,7 @@ import os
 from pathlib import Path
 import threading
 import time
+import unicodedata
 from urllib.parse import quote, urlsplit
 import uuid
 
@@ -159,6 +160,11 @@ class SemanticRuntime:
 def _visible(row, business):
     scope = split_values(row.get("business", ""))
     return row.get("active", True) is True and (not scope or business in scope)
+
+
+def _example_question_key(value):
+    normalized = unicodedata.normalize("NFKC", value).casefold()
+    return "".join(character for character in normalized if not character.isspace()).rstrip("?!.。")
 
 
 def _internal_path(value):
@@ -500,6 +506,50 @@ class PortalEngine:
         trace = trace + [self._step("등록 질문 재확인", "분류 예시·등록 질문·허용 근거 페이지가 함께 맞는 후보만 제시했습니다.")]
         return self._result("candidates", question, trace, started,
             "확실히 답하기 어려워 관련 등록 질문을 제시합니다. 맞는 질문을 선택해 주세요.", candidates=candidates)
+
+    def _example_faqs(self, business, allowed_doc_ids, allowed_intent_keys):
+        """Build the public quick-pick list from this authorized snapshot, not classifier examples."""
+        docs, intents = self._scope(business, allowed_doc_ids, allowed_intent_keys)
+        keys = {key for intent in self._intents.values() if intent["intent_key"] in intents
+                and intent["target_type"] == "QA" for key in self._route_qas(intent, business, docs, allowed_doc_ids)}
+        identities = {}
+        for key in self._qa_keys:
+            if key in keys:
+                identity = _example_question_key(self._qa[key]["question"])
+                identities.setdefault(identity, []).append(key)
+        result = []
+        for key in self._qa_keys:
+            if key not in keys:
+                continue
+            qa = self._qa[key]
+            question = qa["question"].strip()
+            identity = _example_question_key(question)
+            if (not identity or len(identities[identity]) != 1 or detect_privacy(question)
+                    or not qa.get("source_doc_id")):
+                continue
+            # Bound to the same business, knowledge revision and canonical FAQ.
+            # The ID is a selector, not an authorization token.
+            binding = json.dumps([self.revision, business, key, question], ensure_ascii=False, separators=(",", ":"))
+            selector = hashlib.sha256(binding.encode("utf-8")).hexdigest()[:32]
+            result.append((selector, question, key))
+            if len(result) == 4:
+                break
+        return result
+
+    def faq_examples(self, business, allowed_doc_ids=None, allowed_intent_keys=None):
+        return [{"example_id": selector, "label": question, "question": question}
+                for selector, question, _ in self._example_faqs(business, allowed_doc_ids, allowed_intent_keys)]
+
+    def answer_example(self, example_id, question, business, allowed_doc_ids=None, allowed_intent_keys=None):
+        started = time.perf_counter()
+        guarded = self._guard(question, started)
+        if guarded:
+            return guarded
+        for selector, registered, key in self._example_faqs(business, allowed_doc_ids, allowed_intent_keys):
+            if selector == example_id and registered == question.strip():
+                trace = [self._step("예시 질문 확인", "현재 사업에서 열람할 수 있는 등록 질문과 근거를 다시 확인했습니다.")]
+                return self._qa_answer(registered, key, trace, started)
+        return None
 
     def ask(self, question: str, business: str, mode="auto", allowed_doc_ids=None, allowed_intent_keys=None):
         started = time.perf_counter()
