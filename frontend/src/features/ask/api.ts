@@ -12,6 +12,7 @@ import { toQueryString } from '@/lib/api/query-string';
 export type AskMode = 'auto' | 'documents';
 
 export type AskInput = {
+  example_id?: string;
   /** 2000자 이하 */
   question: string;
   business: string;
@@ -81,7 +82,7 @@ export type SelectCandidateInput = {
   qa_key?: string | null;
 };
 
-export type AskExample = { label: string; question: string };
+export type AskExample = { label: string; question: string; example_id?: string };
 
 export function askQuestion(input: AskInput) {
   return api<AskResult>('/ask', { method: 'POST', body: JSON.stringify(input) });
