@@ -681,22 +681,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.respond(200, self._me(user))
         if route == "/api/examples":
             business = self.app.business(user, query.get("business"))
-            if self.app.auth_mode == "demo":
-                try:
-                    rows = _json((self.app.seed_dir / "demo_questions.json").read_text(encoding="utf-8-sig")) if self.app.seed_dir else []
-                except (OSError, ValueError):
-                    rows = []
-                if isinstance(rows, dict):
-                    rows = rows.get(business, rows.get("examples", []))
-                examples = [{key: row[key] for key in ("label", "question", "mode") if key in row}
-                            for row in rows if isinstance(row, dict) and isinstance(row.get("question"), str)
-                            and (not row.get("business") or business in _businesses(row["business"]))]
-            else:
-                scope_user = dict(user, businesses=[business])
-                snapshot = self.app.visible_snapshot(scope_user)
-                examples = [{"label": row["example"][:60], "question": row["example"]}
-                            for row in snapshot["examples"] if not detect_privacy(row["example"])]
-            return self.respond(200, {"examples": examples[:100]})
+            engine = self.app.engine
+            examples = engine.faq_examples(business, **self.app.engine_scope(user))
+            return self.respond(200, {"examples": examples})
         if route == "/api/documents":
             business = self.app.business(user, query.get("business"))
             documents = self.app.engine.allowed_documents(business, allowed_doc_ids=self.app.engine_scope(user)["allowed_doc_ids"])
@@ -773,7 +760,16 @@ class Handler(BaseHTTPRequestHandler):
             engine = self.app.engine
             if detect_privacy(question):
                 return self.respond(200, _privacy_result(engine.revision))
-            result = engine.ask(question, business, mode=mode, **self.app.engine_scope(user))
+            scope = self.app.engine_scope(user)
+            if "example_id" in body:
+                example_id = body["example_id"]
+                if mode != "auto" or not isinstance(example_id, str) or not re.fullmatch(r"[a-f0-9]{32}", example_id):
+                    raise APIError()
+                result = engine.answer_example(example_id, question, business, **scope)
+                if result is None:
+                    raise APIError(404, "not_found", "예시 질문을 다시 불러와 선택해 주세요.")
+            else:
+                result = engine.ask(question, business, mode=mode, **scope)
             if result.get("kind") == "privacy_warning":
                 return self.respond(200, _privacy_result(engine.revision))
             result = deepcopy(result)

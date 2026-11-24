@@ -80,16 +80,17 @@
   async function loadExamples() {
     const epoch = state.epoch; replace('examples', el('p', '예시 질문을 가져오고 있어요.', 'loading'));
     try { const data = await request('/api/examples' + businessQuery()); if (!current(epoch)) return; replace('examples'); const examples = Array.isArray(data.examples) ? data.examples : []; if (!examples.length) { replace('examples', el('p', '아직 등록된 예시가 없어요. 위에 질문을 직접 적어주세요.', 'hint')); return; }
-      examples.forEach(example => { const button = el('button', example.label || example.question); button.type = 'button'; button.addEventListener('click', () => { $('question').value = example.question; $('search-mode').value = example.mode === 'documents' ? 'documents' : 'auto'; $('ask-form').requestSubmit(); }); $('examples').append(button); }); activeChanged();
+      examples.forEach(example => { const button = el('button', example.label || example.question); button.type = 'button'; button.addEventListener('click', () => { $('question').value = example.question; $('search-mode').value = 'auto'; submitQuestion(example.example_id); }); $('examples').append(button); }); activeChanged();
     } catch (error) { if (!current(epoch) || isAbort(error)) return; const retry = el('button', '예시 다시 불러오기', 'quiet'); retry.type = 'button'; retry.addEventListener('click', loadExamples); replace('examples', el('p', errorText(error), 'hint'), retry); }
   }
-  $('ask-form').addEventListener('submit', async event => {
-    event.preventDefault(); if (state.asking || !state.me) return; const question = $('question').value.trim(); if (!question) { $('question').focus(); return; }
+  async function submitQuestion(exampleId) {
+    if (state.asking || !state.me) return; const question = $('question').value.trim(); if (!question) { $('question').focus(); return; }
     const epoch = state.epoch; const seq = ++state.askSeq; state.asking = true; state.logId = null; state.result = null; activeChanged(); $('result').setAttribute('aria-busy', 'true'); replace('result', heading('등록된 지식에서 찾고 있어요.'), el('p', '답변과 문서의 근거를 확인하고 있어요.', 'loading'));
-    try { const data = await request('/api/ask', {method: 'POST', body: {question, business: state.business, mode: $('search-mode').value}}); if (!current(epoch) || seq !== state.askSeq) return; renderResult(data); }
+    try { const data = await request('/api/ask', {method: 'POST', body: {question, business: state.business, mode: $('search-mode').value, ...(exampleId ? {example_id: exampleId} : {})}}); if (!current(epoch) || seq !== state.askSeq) return; renderResult(data); }
     catch (error) { if (current(epoch) && seq === state.askSeq && !isAbort(error)) replace('result', heading('검색을 마치지 못했어요.'), el('p', errorText(error), 'notice')); }
     finally { if (current(epoch) && seq === state.askSeq) { state.asking = false; $('result').removeAttribute('aria-busy'); activeChanged(); } }
-  });
+  }
+  $('ask-form').addEventListener('submit', event => { event.preventDefault(); void submitQuestion(); });
   function safeInternal(value) { if (typeof value !== 'string' || !value.trim()) return null; try { const url = new URL(value, location.href); return url.origin === location.origin && (url.protocol === 'http:' || url.protocol === 'https:') ? url : null; } catch (_) { return null; } }
   function sourceURL(source) { const expected = '/api/documents/' + encodeURIComponent(source.document_id) + '/file'; const url = safeInternal(source.url || expected); if (!url || url.pathname !== expected) return null; url.searchParams.set('business', state.business); url.hash = 'page=' + Math.max(1, Number(source.page) || 1); return url.href; }
   function renderResult(data) {

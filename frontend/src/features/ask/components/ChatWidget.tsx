@@ -65,12 +65,12 @@ export function ChatWidget() {
     if (open) inputRef.current?.focus();
   }, [open]);
 
-  function send(question: string) {
+  function send(question: string, exampleId?: string) {
     if (!question || !business || pending) return;
     push({ role: 'user', text: question });
     setDraft('');
     askQuestion.mutate(
-      { question, business },
+      { question, business, ...(exampleId ? { example_id: exampleId } : {}) },
       {
         onSuccess: (result) => push({ role: 'bot', result }),
         onError: (error) => push({ role: 'error', text: errorText(error) }),
@@ -151,7 +151,7 @@ export function ChatWidget() {
                   <button
                     type="button"
                     disabled={!business || pending}
-                    onClick={() => send(ex.question)}
+                    onClick={() => send(ex.question, ex.example_id)}
                     className="block rounded-sm border border-greyscale-400 bg-greyscale-200 px-1 py-px text-body-medium-2 text-brand-black cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-orange-600"
                   >
                     {ex.label}
