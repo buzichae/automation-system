@@ -284,15 +284,51 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.call("POST", route, {"intent_key": "a", "qa_key": "qa-a"})[0], 403)
         self.assertEqual(self.call("POST", f"/api/ask/{log_id}/no-answer", user=dict(self.user, id="other"))[0], 404)
 
+    def _registered_faq_engine(self):
+        from portal_nlp.engine import PortalEngine
+        from tests.test_engine import FakeRuntime
+
+        data = self.store.snapshot()
+        for qa in data["qa"]:
+            qa["source_page"] = 1
+        self.app.engine = PortalEngine(FakeRuntime(), data)
+        return self.app.engine
+
     def test_documents_and_examples_respect_allowlists(self):
+        self._registered_faq_engine()
         restricted = dict(self.user, allowed_doc_ids=[], allowed_intent_keys=[])
         self.assertEqual(self.call("GET", "/api/documents?business=A", user=restricted)[1]["documents"], [])
         self.assertEqual(self.call("GET", "/api/documents/da/pages/1?business=A", user=restricted)[0], 404)
         self.assertEqual(self.call("GET", "/api/documents/da/pages/1?business=A")[1]["text"], "A page")
         examples = self.call("GET", "/api/examples?business=A")[1]["examples"]
-        self.assertEqual([row["question"] for row in examples], ["A example"])
+        self.assertEqual([row["question"] for row in examples], ["A"])
+        self.assertRegex(examples[0]["example_id"], r"^[a-f0-9]{32}$")
         self.assertEqual(self.call("GET", "/api/examples?business=A", user=restricted)[1]["examples"], [])
         self.assertEqual(self.call("GET", "/api/examples?business=A", user=dict(self.user, allowed_doc_ids=[]))[1]["examples"], [])
+
+    def test_registered_example_returns_answer_on_first_request_and_rechecks_access(self):
+        engine = self._registered_faq_engine()
+        example = self.call("GET", "/api/examples?business=A")[1]["examples"][0]
+        body = {"business": "A", "question": example["question"], "example_id": example["example_id"]}
+        for denied in (dict(self.user, allowed_doc_ids=[]), dict(self.user, allowed_intent_keys=[])):
+            self.assertEqual(404, self.call("POST", "/api/ask", body, user=denied)[0])
+        self.assertEqual(404, self.call("POST", "/api/ask", dict(body, question="other"))[0])
+        self.assertEqual(404, self.call("POST", "/api/ask", dict(body, example_id="f" * 32))[0])
+        self.assertEqual(404, self.call("POST", "/api/ask", dict(body, business="B"),
+                                        user=dict(self.user, businesses=["A", "B"]))[0])
+        self.assertEqual(400, self.call("POST", "/api/ask", dict(body, mode="documents"))[0])
+        self.assertEqual({}, self.store.logs)
+        status, result, _ = self.call("POST", "/api/ask", dict(body, qa_key="qa-b"))
+        self.assertEqual(200, status)
+        self.assertEqual("answer", result["kind"])
+        self.assertFalse(result["answer_generated"])
+        self.assertEqual("qa-a", result["answer"]["qa_key"])
+        self.assertEqual("A answer", result["answer"]["text"])
+        self.assertEqual("da", result["answer"]["sources"][0]["document_id"])
+        self.assertEqual([], engine.runtime.query_calls)
+        self.assertEqual(1, result["log_id"])
+        self.app.engine = type(engine)(engine.runtime, dict(engine.data, revision=2))
+        self.assertEqual(404, self.call("POST", "/api/ask", body)[0])
 
     def test_admin_snapshot_cannot_expose_unrelated_business_or_registry_path(self):
         admin = dict(self.user, role="admin")
