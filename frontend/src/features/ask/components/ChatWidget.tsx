@@ -113,8 +113,10 @@ export function ChatWidget() {
         onClick={() => setAsk('open')}
         aria-label="챗봇 열기"
         aria-expanded={false}
-        className="fixed bottom-4 right-4 md:bottom-[33px] md:right-[48px] z-30 size-14 rounded-3xl bg-gradient-to-b from-orange-600 to-orange-400 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
-      />
+        className="fixed bottom-4 right-4 md:bottom-[33px] md:right-[48px] z-30 flex size-14 items-center justify-center rounded-3xl bg-gradient-to-b from-orange-600 to-orange-400 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+      >
+        <img src={`${import.meta.env.BASE_URL}chatbot.svg`} alt="" className="size-[38px]" />
+      </button>
     );
   }
 
