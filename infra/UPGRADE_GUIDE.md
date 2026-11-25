@@ -2,7 +2,7 @@
 
 갱신일: 2026-11-25. 명세 「클라우드 → 복구와 이전」의 버전 올리기 절차다. PostgreSQL·Spring·NLP·Nginx 프론트를 대상으로 11월 4일 DB 전용 초안을 대체한다. 실제 운영 업데이트/복귀 증적은 별도 기록한다.
 
-명령은 저장소 루트의 **Bash** 기준이다. Windows는 Git Bash를 사용한다. 운영 파일·환경·프로젝트·Docker context를 명시하고 루트의 기존 FastAPI Compose와 혼동하지 않는다.
+명령은 저장소 루트의 **Bash** 기준이다. Windows는 Git Bash를 사용한다. 루트 기본 Compose도 Spring 운영 구성이지만, 업데이트 대상이 바뀌지 않도록 운영 파일·환경·프로젝트·Docker context를 명시한다. 기존 FastAPI는 `compose.fastapi.yaml`로 분리했다.
 
 ## 적용 조건
 

@@ -89,9 +89,25 @@ services:
 
   nlp:
     <<: *runtime
-    extends:
-      file: ../nlp/compose.service.yaml
-      service: nlp
+    # Keep this service explicit: Compose 2.24.4 misresolves extends paths
+    # when the production model is included by the root entry point.
+    build:
+      context: ../nlp
+      dockerfile: Dockerfile.service
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+    environment:
+      NLP_SERVICE_TOKEN: ${NLP_SERVICE_TOKEN:?Set NLP_SERVICE_TOKEN in .env.production}
+      NLP_ALLOWED_HOSTS: nlp,127.0.0.1,localhost
+      NLP_PORT: 8765
+      HF_HOME: /data/model-cache
+      TORCH_HOME: /data/torch-cache
+      HOME: /data
+    healthcheck:
+      test: ["CMD", "python", "-m", "portal_nlp.healthcheck"]
+      interval: 15s
+      timeout: 5s
+      start_period: 600s
+      retries: 10
     mem_limit: ${NLP_MEMORY_LIMIT:-3g}
     command:
       - --host

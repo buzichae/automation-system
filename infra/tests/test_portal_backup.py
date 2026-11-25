@@ -41,6 +41,9 @@ elif "nlp" in args:
     if failure == "nlp":
         sys.exit(2)
     sys.stdout.buffer.write(b"test-nlp-state")
+elif any("current_logfiles" in arg for arg in args):
+    # Record the selected project only; never execute the cleanup body.
+    sys.exit(0)
 else:
     assert any("pg_dump" in arg for arg in args)
     if failure == "dump":
@@ -93,6 +96,27 @@ class PortalBackupTests(unittest.TestCase):
     def docker_calls(self):
         return [row for row in map(json.loads, self.calls.read_text(encoding="utf-8").splitlines())
                 if row[0] == "docker"]
+
+    def run_db_script(self, script, *args):
+        command = ('if command -v cygpath >/dev/null; then BACKUP_TEST_BIN=$(cygpath -u "$BACKUP_TEST_BIN"); fi; '
+                   'export PATH="$BACKUP_TEST_BIN:$PATH"; exec sh "$@"')
+        return subprocess.run([BASH, "-c", command, "db-script-test", script, *args],
+                              cwd=ROOT, env=self.env, capture_output=True, text=True, encoding="utf-8")
+
+    def test_old_database_backup_task_cannot_follow_new_root_production_default(self):
+        result = self.run_db_script("infra/scripts/backup-db.sh", str(self.destination))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.docker_calls()
+        self.assertEqual(len(calls), 2)
+        for call in calls:
+            self.assertEqual(call[:6], ["docker", "compose", "--env-file", ".env", "-f", "compose.fastapi.yaml"])
+
+    def test_old_database_log_task_stays_on_legacy_project(self):
+        result = self.run_db_script("infra/scripts/cleanup-db-logs.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        calls = self.docker_calls()
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][:6], ["docker", "compose", "--env-file", ".env", "-f", "compose.fastapi.yaml"])
 
     def assert_routing(self, expected):
         calls = self.docker_calls()

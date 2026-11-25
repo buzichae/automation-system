@@ -8,8 +8,10 @@ cd "$PROJECT_DIR"
 
 # Optional destination is resolved relative to the repository root.
 BACKUP_DIR=${1:-"$PROJECT_DIR/local-data/backups"}
-# Optional remaining arguments select the Compose project (default: root Compose).
+# Optional remaining arguments select the Compose project. Preserve the original
+# development DB when no selection is passed; root Compose now runs production.
 if [ "$#" -gt 0 ]; then shift; fi
+if [ "$#" -eq 0 ]; then set -- --env-file .env -f compose.fastapi.yaml; fi
 mkdir -p "$BACKUP_DIR"
 BACKUP_DIR=$(CDPATH= cd -- "$BACKUP_DIR" && pwd)
 STAMP=$(date -u +%Y%m%dT%H%M%SZ)

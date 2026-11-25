@@ -39,7 +39,8 @@ ax-portal-team2/
 ├── frontend/         # React + TypeScript + Tailwind (프론트 담당)
 ├── nlp/              # 물어보기·문서 추출 Python 서비스 (NLP 담당)
 ├── infra/, scripts/  # 백업·디스크 알림 등 운영 스크립트 (클라우드 담당)
-├── compose.yaml      # db(pgvector) + nlp + portal
+├── compose.yaml      # Spring 운영 구성 include: db + spring + nlp + frontend
+├── compose.fastapi.yaml # 기존 FastAPI: db(pgvector) + nlp + portal (명시 선택)
 └── .github/workflows # CI (현재 frontend·nlp·compose만, backend 잡 없음)
 ```
 
@@ -261,10 +262,10 @@ src/main/resources/
 # backend 폴더에서
 ./gradlew build          # 빌드
 ./gradlew test           # 전체 테스트
-./gradlew bootRun        # 로컬 실행 (DB는 루트에서 docker compose up db)
+./gradlew bootRun        # 로컬 실행 (호스트 연결용 DB는 아래 명시 선택)
 
 # 저장소 루트에서
-docker compose up -d db  # PostgreSQL + pgvector만
+docker compose --env-file .env -f compose.fastapi.yaml up -d db  # 기존 호스트 개발용 DB만
 
 # backend 폴더에서 — 예시 데이터
 ./gradlew seed           # 넣기
@@ -325,7 +326,7 @@ docker compose up -d db  # PostgreSQL + pgvector만
   - 조직 단위가 다른 경우는 **관리자만** 처리 (12번의 「상위 역할」 = 관리자. 리더 위는 관리자이고 **전체 범위 리더는 없음**). 범위 밖 요청은 `403 OUT_OF_SCOPE`
   - 리더 역할의 범위는 조직 단위(`ORG_UNIT`)·영역(`AREA`)만. `ALL` 범위는 관리자 역할에만 씀
   - API: `POST /api/admin/users/{id}/approve`(승인), `PUT /api/admin/users/{id}/roles`(역할 교체). 명세서는 역할 교체를 관리자 전용으로 적었지만 **12번이 우선**해 조직 단위 리더도 자기 조직 소속 사용자에게 사용. 리더는 관리자 역할·다른 조직 리더 역할을 주지도 빼지도 못함(`403 ROLE_NOT_ALLOWED` / `OUT_OF_SCOPE`). 승인·역할 변경은 `audit_log`(`USER_APPROVE`, `USER_ROLES_CHANGE`)에 남김
-- **포털 백엔드는 Spring**: 로그인·세션·사용자 승인과 업무 API를 모두 Spring이 맡는다. 운영 실행 진입점은 `infra/compose.production.yaml`(db·spring·nlp·frontend Nginx, `infra/PRODUCTION_GUIDE.md`, 루트 `README.md`). 기존 FastAPI BFF(#25, `backend/portal_backend/`, 루트 `compose.yaml`의 `portal`)는 남아 있지만 요청 없이 수정·삭제하지 않는다(주의사항 9번)
+- **포털 백엔드는 Spring**: 로그인·세션·사용자 승인과 업무 API를 모두 Spring이 맡는다. 루트 `compose.yaml`이 운영 진입점 `infra/compose.production.yaml`을 include한다(db·spring·nlp·frontend Nginx, `infra/PRODUCTION_GUIDE.md`, 루트 `README.md`). 기존 FastAPI BFF(#25, `backend/portal_backend/`, `compose.fastapi.yaml`의 `portal`)는 남아 있지만 요청 없이 수정·삭제하지 않는다(주의사항 9번)
 - **물어보기·문서 (11/12 결정, 명세서 v4, 아래 임시안 표 「NLP 프록시」로 구현)**: 지식(분류·예시·Q&A·PDF)과 질문 기록의 원본은 NLP 서비스. Spring은 로그인·권한 확인 뒤 같은 경로로 NLP에 넘기는 프록시만 맡는다(`Authorization: Bearer` 서비스 토큰 + `X-Portal-Context`, `ask/`). PostgreSQL의 `intent`·`qa`·`question_log` 등은 쓰지 않고, `document` 표는 템플릿 「연결 문서」(`document_id`)를 보여 주는 데만 읽는다(파일 저장·추출은 NLP). 응답은 NLP 그대로(snake_case). 연결 값은 환경변수 `AI_SERVER_URL`·`NLP_SERVICE_TOKEN`·`NLP_TIMEOUT`
 - **API 명세서 v4 기준으로 진행.** (v3에서 v4로 바뀌며 물어보기·문서는 NLP 원본 + Spring 프록시로 정리됨) 아래 미정 사항은 **지금 임시안대로 구현하고 추후 다시 논의**합니다.
 
@@ -414,4 +415,4 @@ docker compose up -d db  # PostgreSQL + pgvector만
 | 설정 내보내기·가져오기 `GET /api/admin/export`, `POST /api/admin/import` (명세서 제안, F26) | 관리자 전용. `kind`는 `templates`·`lists`(사업·조직 단위·영역)·`settings`(v4: intents·qa 는 NLP 원본이라 없음). 파일은 JSON `{format: "portal-config", version: 1, kind, exportedAt, ...}`, 서버마다 다른 ID 없이 템플릿 = 사업 이름 + 템플릿 키, 사업·조직 단위 = 이름, 영역 = code 로 찾음. 사용 안 함 항목 포함, 비밀값·읽기 전용 설정·템플릿 연결 문서(`documentId`)·화면 순서(`sort_order`)는 안 옮김. 가져오기는 과정 CSV 와 같이 `dryRun=true` 미리보기만 받고(`import_job` `TEMPLATE`·`LIST`·`SETTING`) 적용은 `POST /api/admin/imports/{jobId}/apply`. 내용으로 형식 확인(JSON·format·version 아니면 `UNSUPPORTED_FILE_TYPE`), 파일 kind 와 다르면 400, 5MB. **파일에 없는 항목은 `MISSING`으로 알리기만 하고 그대로 둠**(끄지 않음). **템플릿이 쓰는 사업·영역이 지금 서버에 없으면 그 줄 오류**(`UNKNOWN_BUSINESS`·`UNKNOWN_AREA`, 「목록(lists)을 먼저 가져오세요」) → 적용 422. 그 밖의 줄 오류 `VALUE_REQUIRED` `INVALID_VALUE` `DUPLICATED_IN_FILE` `NAME_DUPLICATED`(영역 이름이 다른 code 와 겹침). 목록·설정은 파일에 값이 없으면(null·키 없음) 비교하지 않음. 적용은 저장한 원래 값으로 다시 판정한 뒤 관리 API 와 같은 서비스로 바꿈(템플릿 오프셋 등이 바뀌면 템플릿 수정과 같게 미완료 할 일 재계산 → `recalculatedTasks`, 새 템플릿은 등록 후 파일이 사용 안 함이면 끔), 목록은 사업 → 조직 단위 → 영역 순서. 관리 API 검사에 걸리면 전체를 되돌리고 422. 감사 로그는 `CONFIG_IMPORT`(대상 `IMPORT_JOB`) + 항목마다 `TEMPLATE_*`·`MASTER_*`·`SETTING_UPDATE` |
 
 ### 아직 논의 중
-- **루트 `compose.yaml` 정리 (클라우드 담당과 논의)**: 루트 `compose.yaml`은 아직 기존 FastAPI 구성(db·nlp·`portal`)이라, 저장소 루트에서 `docker compose up`만 하면 Spring 통합 구성이 뜨지 않는다. 운영 측 기준 「`docker compose up` 한 번으로 실행」을 Spring 구성으로 맞출지 정하는 중
+- **루트 `compose.yaml` 정리**: 루트 기본 실행은 Spring 통합 운영 구성이다. 최초 환경 파일·데이터 폴더 준비는 루트 `README.md`를 따른다. 기존 FastAPI는 `-f compose.fastapi.yaml`로 명시 선택한다. 운영 DB에는 호스트 포트가 없으므로 IntelliJ/호스트 bootRun의 개발 DB와 구분한다(`docs/SPRING_BACKEND.md`).

@@ -3,9 +3,9 @@ name: Portal integration tests
 on:
   push:
     branches: [main, dev]
-    paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.yaml", ".github/workflows/portal-integration.yml"]
+    paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.fastapi.yaml", ".github/workflows/portal-integration.yml"]
   pull_request:
-    paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.yaml", ".github/workflows/portal-integration.yml"]
+    paths: ["backend/**", "scripts/**", "Dockerfile.portal", "compose.fastapi.yaml", ".github/workflows/portal-integration.yml"]
   workflow_dispatch:
 
 concurrency:
@@ -43,7 +43,7 @@ jobs:
       - run: python -B scripts/run_portal_tests.py
       - run: python -m compileall -q backend/portal_backend scripts
       - name: Verify Compose configuration without exposing values
-        run: docker compose --env-file .env.example config --quiet
+        run: docker compose --env-file .env.example -f compose.fastapi.yaml config --quiet
 
 # Google/provider doubles and a disposable PostgreSQL database are used.
 # This does not verify real company SSO or local-model answer accuracy.

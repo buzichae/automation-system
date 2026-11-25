@@ -1,5 +1,7 @@
 # 팀 포털 물어보기 연결 실행법
 
+이 문서는 기존 FastAPI 구성용이다. 기본 루트 Compose는 Spring을 실행하므로, 아래처럼 `-f compose.fastapi.yaml`을 명시한다. Spring 통합 실행은 [루트 안내](../README.md)를 따른다.
+
 ## 이번에 연결한 범위
 
 React의 실제 포털 화면이 FastAPI 백엔드의 로그인 세션을 사용하고, 백엔드가 사용자 권한을 검사해 로컬 NLP 서비스를 호출합니다. 별도 NLP HTML을 iframe으로 넣은 구조가 아닙니다. PDF 파일만 문서 뷰어 iframe으로 엽니다. 과정·할 일·안드로이드 앱 전체 구현을 뜻하지 않습니다.
@@ -16,7 +18,7 @@ React의 실제 포털 화면이 FastAPI 백엔드의 로그인 세션을 사용
 
 ```console
 python scripts/init_portal.py
-docker compose up --build
+docker compose --env-file .env -f compose.fastapi.yaml up --build
 ```
 
 포털 주소는 기본 `http://localhost:8080`입니다. 최초 빌드/모델 다운로드는 시간이 걸립니다. NLP는 내부 네트워크에서만 열고, DB는 기존 loopback 공개 설정을 유지합니다. 실제 Docker/Mac 실행 검증과 설정 검증은 구분합니다.

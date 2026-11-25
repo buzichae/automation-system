@@ -2,7 +2,7 @@
 
 갱신일: 2026-11-25. 명세 「클라우드 → 복구와 이전」의 장비 이전 절차서다. PostgreSQL 업무 DB와 NLP SQLite·PDF를 함께 옮긴다. 11월 4일 DB 전용 초안을 대체하며, **문서 갱신은 실제 빈 Mac 복구 리허설 완료 기록이 아니다.**
 
-명령은 해당 장비의 저장소 루트에서 **Bash**로 실행한다. Windows는 Git Bash를 사용한다. 루트 `compose.yaml`은 기존 FastAPI 구성이다. 아래처럼 운영 파일을 명시하고 개발 DB/NLP 폴더를 대상에 재사용하지 않는다.
+명령은 해당 장비의 저장소 루트에서 **Bash**로 실행한다. Windows는 Git Bash를 사용한다. 루트 `compose.yaml`도 Spring 운영 구성을 불러오지만, 아래에서는 환경·대상을 고정하도록 운영 파일을 명시한다. 기존 FastAPI는 `compose.fastapi.yaml`로 분리했다. 개발 DB/NLP 폴더를 대상에 재사용하지 않는다.
 
 ## 1. 이전 대상과 준비물
 

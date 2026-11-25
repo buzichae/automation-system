@@ -2,8 +2,10 @@
 set -eu
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
 cd "$PROJECT_DIR"
+# This collector belongs to the legacy DB with logging_collector enabled.
+# Never follow the new production default when an old scheduled task runs.
 # Run find inside Linux so retention behavior is identical on Windows and Mac.
-docker compose exec -T db sh -eu -c '
+docker compose --env-file .env -f compose.fastapi.yaml exec -T db sh -eu -c '
   current=$(awk '\''$1 == "stderr" { print $2 }'\'' /var/lib/postgresql/data/current_logfiles)
   test -n "$current"
   case "$current" in

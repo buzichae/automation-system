@@ -15,21 +15,21 @@
 
 ## 실행 및 사용 방법
 
-기본 Compose에서 DB만 별도로 실행하려면 아래 순서를 따릅니다.
+기본 루트 Compose는 Spring 통합 운영 구성입니다. 전체 실행은 [루트 안내](../README.md)를 따릅니다. 아래는 기존 호스트 개발용 DB(`local-data/postgres`)만 따로 실행하는 절차이며 FastAPI 구성 파일을 명시합니다.
 
 1. 저장소 최상위에서 `.env.example`을 `.env`로 복사합니다.
 2. `.env`의 `DB_PASSWORD`를 로컬 개발용 비밀번호로 바꿉니다. 실제 값은 저장소에 올리지 않습니다.
 3. 아래 명령으로 설정을 확인하고 DB를 실행합니다.
 
 ```sh
-docker compose config --quiet
-docker compose up -d db
-docker compose ps
+docker compose --env-file .env -f compose.fastapi.yaml config --quiet
+docker compose --env-file .env -f compose.fastapi.yaml up -d db
+docker compose --env-file .env -f compose.fastapi.yaml ps
 ```
 
-`db`가 healthy 상태이면 연결 준비가 된 것입니다. 오류는 `docker compose logs --tail 100 db`로 확인합니다.
+`db`가 healthy 상태이면 연결 준비가 된 것입니다. 오류는 `docker compose --env-file .env -f compose.fastapi.yaml logs --tail 100 db`로 확인합니다.
 
-DB 파일은 호스트의 `local-data/postgres/`에 저장되며 Git에서 제외됩니다. `docker compose down`으로 서비스를 종료해도 이 폴더는 유지됩니다. 이 폴더를 삭제하면 데이터가 사라집니다.
+DB 파일은 호스트의 `local-data/postgres/`에 저장되며 Git에서 제외됩니다. `docker compose --env-file .env -f compose.fastapi.yaml down`으로 종료해도 이 폴더는 유지됩니다. 이 폴더를 삭제하면 데이터가 사라집니다.
 
 | 환경변수 | 용도 | 예시/기본값 | 필수 여부 |
 | --- | --- | --- | --- |
@@ -205,7 +205,7 @@ CI가 배포하거나 병합 버튼을 자동으로 잠그지는 않습니다. �
 
 ## DB 수동 백업
 
-DB가 실행 중인 상태에서 저장소 루트에서 실행합니다. macOS/Linux는 터미널, Windows는 Git Bash를 사용합니다.
+기존 개발 DB가 실행 중인 상태에서 저장소 루트에서 실행합니다. 이 DB 전용 스크립트의 기본 대상은 `.env` + `compose.fastapi.yaml`로 고정되어 있습니다. Spring 운영 백업은 [통합 백업 안내](BACKUP_RESTORE_GUIDE.md)를 따릅니다. macOS/Linux는 터미널, Windows는 Git Bash를 사용합니다.
 
 ```sh
 sh infra/scripts/backup-db.sh
@@ -240,7 +240,7 @@ sh infra/scripts/check-db-restore.sh local-data/backups/<backup-file>.dump
 
 ## PostgreSQL 로그 보관
 
-PostgreSQL 로그를 `local-data/postgres-logs/`에 저장하고 하루 또는 10MB마다 새 파일로 전환합니다. 시간대는 KST입니다. SQL 전체 로깅과 오류 SQL 문장 출력을 끄지만 오류 메시지에도 데이터가 포함될 수 있으므로 로그를 공개하지 않습니다.
+기존 개발 DB는 PostgreSQL 로그를 `local-data/postgres-logs/`에 저장하고 하루 또는 10MB마다 새 파일로 전환합니다. 정리 스크립트는 기존 `.env` + `compose.fastapi.yaml`만 선택하므로 예전 예약 작업이 새 기본 운영 DB에 적용되지 않습니다. Spring 운영 로그는 [전체 서비스 로그 안내](LOG_RETENTION_GUIDE.md)를 따릅니다. 시간대는 KST입니다. SQL 전체 로깅과 오류 SQL 문장 출력을 끄지만 오류 메시지에도 데이터가 포함될 수 있으므로 로그를 공개하지 않습니다.
 
 ```sh
 sh infra/scripts/cleanup-db-logs.sh

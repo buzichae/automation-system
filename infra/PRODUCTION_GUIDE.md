@@ -1,6 +1,6 @@
 # Spring 통합 운영 Compose
 
-Spring·Nginx 프론트·NLP·PostgreSQL을 한 프로젝트에서 실행하는 구성이다. 기존 `compose.spring-*` 개발 환경과 루트의 FastAPI Compose는 별도 프로젝트로 유지한다. 이 문서의 명령은 저장소 루트에서 실행한다.
+Spring·Nginx 프론트·NLP·PostgreSQL을 한 프로젝트에서 실행하는 구성이다. 루트 `compose.yaml`도 이 파일을 include하여 같은 프로젝트로 실행한다. 기존 `compose.spring-*` 개발 환경과 `compose.fastapi.yaml`의 FastAPI 구성은 별도 프로젝트로 유지한다. 이 문서의 명령은 저장소 루트에서 실행한다.
 
 ## 구성과 데이터
 
@@ -46,6 +46,10 @@ New-Item -ItemType Directory -Force local-data/production/postgres, local-data/p
 ## 실행·정지
 
 설정 검사에는 비밀값을 출력하지 않는 `--quiet`를 사용한다.
+
+아래 명령은 기존 운영 절차와 HTTPS·백업 도구의 파일 선택을 유지한다. 기본 루트 실행은 `.env`를 읽으며, `.env.production`은 자동 선택하지 않는다. 이미 `.env.production`을 준비했다면 `docker compose --env-file .env.production up -d --build --wait --wait-timeout 650`으로도 같은 구성이 실행된다. 최초 `.env` 준비 후 기본 실행은 루트 [README](../README.md)를 따른다. include는 각 파일의 상대 경로를 유지하므로 루트 진입점에서도 `PORTAL_DATA_DIR`는 `infra/` 기준이다.
+
+HTTPS override는 아래 운영 파일에 병합한다. 루트의 include 위에 `-f infra/compose.production.https.yaml`을 직접 추가하는 방식은 사용하지 않는다.
 
 ```sh
 docker compose --env-file .env.production -f infra/compose.production.yaml config --quiet

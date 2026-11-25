@@ -57,8 +57,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
-      - name: Validate portal Compose with example values
+      - name: Validate default Spring Compose with example values
         run: docker compose --env-file .env.example config --quiet
+      - name: Validate explicitly selected legacy FastAPI Compose
+        run: docker compose --env-file .env.example -f compose.fastapi.yaml config --quiet
       - name: Validate NLP evaluation Compose
         run: docker compose -f nlp/compose.yaml config --quiet
       - uses: actions/setup-python@v5

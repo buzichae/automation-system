@@ -9,8 +9,8 @@
 ## 실행
 
 ```bash
-# 저장소 루트에서: DB 만
-docker compose up -d db
+# 저장소 루트에서: 호스트 bootRun이 연결할 기존 개발 DB만 (127.0.0.1:5432)
+docker compose --env-file .env -f compose.fastapi.yaml up -d db
 
 # backend 폴더에서
 ./gradlew bootRun        # 실행 (시작할 때 Flyway 가 스키마 적용)
@@ -20,6 +20,8 @@ docker compose up -d db
 ```
 
 Docker 로 프론트·Spring·DB 를 함께 띄우는 방법은 [infra/README.md](../infra/README.md) 의 「Spring 로컬 포털 검증」을 봅니다.
+
+루트 기본 `docker compose up`은 Spring 통합 운영 구성입니다. 그 DB는 호스트 포트를 열지 않으므로 IntelliJ/호스트의 `bootRun`용 DB와 구분합니다. 위 개발 DB를 쓸 때 호스트 실행 환경의 `DB_HOST=localhost`, `DB_PORT=5432`와 `.env`의 DB 이름·사용자·비밀번호를 맞춥니다.
 
 ## 환경변수
 
