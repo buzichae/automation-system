@@ -1,5 +1,6 @@
 # 실행·배포·백업 설정
 
+- [운영 배포와 검증 인계](OPERATOR_HANDOFF.md): 운영 측 입력값, 적용 순서, 가이드 연결과 남은 검증 결과 기록표.
 - [Spring 통합 운영 Compose](PRODUCTION_GUIDE.md): 호스트 데이터 폴더, 전체 서비스 재기동·메모리·네트워크·환경변수와 한 명령 실행.
 - [운영 Mac·HTTPS 연결](MAC_HTTPS_GUIDE.md): TLS 프록시 연결용 override와 Secure 쿠키·전달 헤더 점검.
 - [운영 Compose 암호화 백업·복구](BACKUP_RESTORE_GUIDE.md): 백업 대상 선택과 별도 빈 환경 복원 절차.
