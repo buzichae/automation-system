@@ -69,7 +69,7 @@ export function CourseFormPanel({ mode, course, defaultBusiness, onDone, onClose
         onClose();
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="my-auto ml-auto mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-brand-dark-card text-zinc-900 dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
+      className="my-auto ml-auto mr-4 md:mr-[44px] h-[995px] max-h-[calc(100vh-2rem)] w-[502px] max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl bg-white dark:bg-brand-dark-card text-zinc-900 dark:text-greyscale-50 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)] backdrop:bg-transparent backdrop:backdrop-blur-[2px]"
     >
       {mode && (
         <FormBody key={`${mode}-${course?.id ?? 'new'}`} mode={mode} course={course} defaultBusiness={defaultBusiness} onDone={onDone} onClose={onClose} />

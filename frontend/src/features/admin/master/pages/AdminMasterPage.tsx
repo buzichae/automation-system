@@ -23,10 +23,11 @@ function today() {
 function MasterRow({ title, items, last }: { title: string; items: { key: number; name: string; active: boolean }[] | undefined; last?: boolean }) {
   return (
     <div className={cn('flex min-h-16 items-center bg-white dark:bg-brand-dark-card', !last && 'border-b border-black dark:border-greyscale-500')}>
-      <div className="w-[254px] shrink-0 pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">{title}</div>
-      <ul className="flex flex-1 flex-wrap py-4">
+      {/* 모바일 시안 없음(임시): lg 미만에서는 제목 칸을 좁히고 값은 글자 폭만큼 줄 바꿈한다 */}
+      <div className="w-24 shrink-0 pl-4 lg:w-[254px] lg:pl-[44px] text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">{title}</div>
+      <ul className="flex min-w-0 flex-1 flex-wrap gap-x-4 gap-y-1 py-4 pr-4 lg:gap-0 lg:pr-0">
         {(items ?? []).map((i) => (
-          <li key={i.key} className={cn('w-[251px] text-center text-lg font-medium leading-7 text-zinc-900 dark:text-greyscale-50', !i.active && 'line-through text-stone-500')}>
+          <li key={i.key} className={cn('lg:w-[251px] text-center text-lg font-medium leading-7 text-zinc-900 dark:text-greyscale-50', !i.active && 'line-through text-stone-500')}>
             {i.name}
             {!i.active && <span className="sr-only"> (사용 안 함)</span>}
           </li>
@@ -147,7 +148,7 @@ export function AdminMasterPage() {
               setNotice(null);
               setAdding(true);
             }}
-            className="w-32 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+            className="w-32 shrink-0 rounded-lg bg-orange-600 px-3 py-1 text-lg font-bold leading-7 text-white cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
           >
             휴무일에 추가
           </button>

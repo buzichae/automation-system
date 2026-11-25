@@ -113,29 +113,30 @@ export function ChatWidget() {
         onClick={() => setAsk('open')}
         aria-label="챗봇 열기"
         aria-expanded={false}
-        className="fixed bottom-[33px] right-[48px] z-30 size-14 rounded-3xl bg-gradient-to-b from-orange-600 to-orange-400 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
+        className="fixed bottom-4 right-4 md:bottom-[33px] md:right-[48px] z-30 size-14 rounded-3xl bg-gradient-to-b from-orange-600 to-orange-400 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-600"
       />
     );
   }
 
+  // 모바일 시안 없음(임시): md 미만에서는 떠 있는 창이 본문을 반쯤 가려서 전체 화면으로 연다(✕로 닫음). md 이상은 시안 그대로
   return (
     <section
       role="dialog"
       aria-label="챗봇"
-      className="fixed bottom-[29px] right-[44px] z-30 flex h-[590px] max-h-[calc(100vh-2rem)] w-[463px] max-w-[calc(100vw-2rem)] flex-col overflow-hidden rounded-xl bg-slate-100 shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
+      className="fixed inset-0 z-30 flex h-dvh w-full flex-col overflow-hidden bg-slate-100 md:inset-auto md:bottom-[29px] md:right-[44px] md:h-[590px] md:max-h-[calc(100vh-2rem)] md:w-[463px] md:max-w-[calc(100vw-2rem)] md:rounded-xl md:shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]"
     >
       <button
         type="button"
         onClick={() => setAsk(null)}
         aria-label="챗봇 닫기"
-        className="absolute right-[11px] top-[11px] flex size-6 items-center justify-center rounded-sm text-zinc-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600"
+        className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-sm text-zinc-900 cursor-pointer focus-visible:outline-2 focus-visible:outline-orange-600 md:right-[11px] md:top-[11px] md:size-6"
       >
-        <X aria-hidden="true" className="size-4" />
+        <X aria-hidden="true" className="size-5 md:size-4" />
       </button>
 
       {/* 시안(11/22): 인사말과 말풍선은 아래(입력 칸 쪽)부터 쌓이고, 인사말 아래 25px부터 말풍선, 말풍선 사이 20px,
           내 말풍선 오른쪽 끝은 패널 끝에서 35px. 스크롤바 자리를 늘 비워 두어(scrollbar-gutter) 말풍선이 늘어도 위치가 바뀌지 않게 한다 */}
-      <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable] pb-4 pl-[15px] pr-[18px] pt-[105px]">
+      <div ref={listRef} aria-live="polite" className="flex flex-1 flex-col overflow-y-auto [scrollbar-gutter:stable] pb-4 pl-[15px] pr-[18px] pt-14 md:pt-[105px]">
         <div className="mt-auto pl-[18px] text-zinc-900">
           <p className="text-3xl font-bold leading-10">
             안녕하세요.

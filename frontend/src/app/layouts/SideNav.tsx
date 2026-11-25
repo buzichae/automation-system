@@ -53,8 +53,10 @@ export function SideNav() {
   }
 
   return (
-    <aside className="flex flex-col bg-white dark:bg-orange-600 shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] lg:mt-[3px] lg:w-56 lg:shrink-0 relative z-10">
-      <nav aria-label="주 메뉴" className="flex flex-wrap gap-5 px-4 py-3 lg:flex-col lg:gap-0.5 lg:px-0 lg:pb-0 lg:pt-[26px]">
+    <aside className="flex items-center bg-white lg:flex-col lg:items-stretch dark:bg-orange-600 shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] lg:mt-[3px] lg:w-56 lg:shrink-0 relative z-10">
+      {/* 모바일 시안 없음(임시): lg 미만에서는 메뉴를 한 줄로 두고 가로로 넘긴다(관리자는 메뉴가 15개라 여러 줄이 되면 화면을 가린다).
+          스크롤 막대는 숨기고(손가락·휠로 넘김), 로그아웃은 같은 줄 오른쪽 끝에 둔다 */}
+      <nav aria-label="주 메뉴" className="flex min-w-0 flex-1 gap-5 overflow-x-auto whitespace-nowrap px-4 py-3 [scrollbar-width:none] lg:flex-none lg:flex-col lg:gap-0.5 lg:overflow-visible lg:whitespace-normal lg:px-0 lg:pb-0 lg:pt-[26px]">
         {groups.map((items, i) => (
           <div key={items[0].to} className="contents lg:flex lg:flex-col lg:gap-2.5">
             {i > 0 && <div className="hidden lg:block mx-6 h-px bg-gray-400 dark:bg-greyscale-50" />}
@@ -80,7 +82,7 @@ export function SideNav() {
         ))}
       </nav>
       {groups.length === 1 && <div className="hidden lg:block mx-6 mt-0.5 h-px bg-gray-400 dark:bg-greyscale-50" />}
-      <div className="px-4 py-3 lg:mt-auto lg:px-8 lg:pt-0 lg:pb-[30px]">
+      <div className="shrink-0 whitespace-nowrap px-4 py-3 lg:mt-auto lg:px-8 lg:pt-0 lg:pb-[30px]">
         <button
           type="button"
           onClick={() => void handleLogout()}

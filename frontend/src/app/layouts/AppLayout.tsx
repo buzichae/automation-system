@@ -19,13 +19,15 @@ export function AppLayout() {
       <TopBar />
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
         <SideNav />
-        <main className="flex flex-1 flex-col min-w-0 p-4 lg:overflow-y-auto lg:pl-[52px] lg:pr-[59px] lg:pt-[37px] lg:pb-0">
+        {/* 모바일 시안 없음(임시): lg 미만에서는 아래 여백을 두어 오른쪽 아래 챗봇 버튼이 마지막 줄을 가리지 않게 한다 */}
+        <main className="flex flex-1 flex-col min-w-0 p-4 pb-24 lg:overflow-y-auto lg:pl-[52px] lg:pr-[59px] lg:pt-[37px] lg:pb-0">
+          {/* 처리 기록 서랍: md 이상은 fixed, md 미만은 본문 위 「처리 기록 보기」 버튼이라 본문 카드 바로 위에 둔다 */}
+          {isLeader && <FeedDrawer />}
           <div className="flex-1 bg-white dark:bg-brand-dark-card rounded-sm shadow-[0px_0px_6px_0px_rgba(0,0,0,0.25)] p-4 lg:p-[62px] lg:pt-12">
             <Outlet />
           </div>
         </main>
       </div>
-      {isLeader && <FeedDrawer />}
       <TaskDetailPanel />
       <ChatWidget />
     </div>

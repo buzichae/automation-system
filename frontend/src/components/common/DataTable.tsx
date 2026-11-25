@@ -25,11 +25,12 @@ type DataTableProps<T> = Omit<ComponentProps<'table'>, 'children'> & {
 
 /**
  * 시안의 표: 회색 머리글 줄 + 흰 본문 줄. 데이터는 props로만 받는다. 좁은 화면에서는 가로로 스크롤.
+ * 스크롤 상자에 relative: 화면에서 숨긴 caption(sr-only, absolute)이 상자 밖 기준으로 잡혀 페이지 전체를 넓히지 않게 한다.
  * 시안은 64px 줄에서 글자를 위 16px(버튼은 12px)에 두어 가운데보다 2px 위에 있다 → 칸 아래 여백 4px(pb-1)로 맞춘다.
  */
 export function DataTable<T>({ columns, rows, getRowKey, caption, headerClassName, getRowClassName, className, ...props }: DataTableProps<T>) {
   return (
-    <div className="w-full overflow-x-auto rounded-t-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
+    <div className="relative w-full overflow-x-auto rounded-t-lg shadow-[0px_0px_4px_0px_rgba(0,0,0,0.25)]">
       <table className={cn('w-full min-w-[960px] border-collapse text-left', className)} {...props}>
         <caption className="sr-only">{caption}</caption>
         <thead>
