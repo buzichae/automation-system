@@ -5,7 +5,7 @@
 - [운영 Compose 암호화 백업·복구](BACKUP_RESTORE_GUIDE.md): 백업 대상 선택과 별도 빈 환경 복원 절차.
 - [전체 서비스 로그 14일 보관](LOG_RETENTION_GUIDE.md): 호스트 로그 수집·조회·보관 정리와 Mac 자동 실행 등록 절차. 실제 Mac 설치는 별도 확인.
 - [Spring·NLP 의존성 취약점 검사](DEPENDENCY_AUDIT_GUIDE.md): 운영 의존성 해석, OSV 검사, 실패 판정과 수동 실행.
-- [보안 점검 결과와 후속 검수표](SECURITY_REVIEW.md): 2026-11-03 운영 기반 1차 점검. 전체 서비스 보안 통과를 의미하지 않습니다.
+- [통합 서비스 보안 점검 결과](SECURITY_REVIEW.md): 2026-11-25 Spring·NLP·운영 구성의 코드/테스트 점검과 남은 운영 Mac 검증.
 - [장비 이전 절차서](MIGRATION_GUIDE.md): Spring DB·NLP SQLite/PDF 통합 이전, 검증·접속 전환과 시간 기록. 실제 빈 Mac 리허설은 별도 검증.
 - [데이터 보존 업데이트 절차](UPGRADE_GUIDE.md): 통합 백업·구 이미지 보존·마이그레이션·검증·복귀 조건. 실제 운영 업데이트는 미실행.
 
