@@ -1,100 +1,161 @@
-# 데이터 보존 업데이트 절차 — DB 기준 초안
+# 데이터 보존 업데이트 절차 — Spring 통합 운영 구성
 
-작성일: 2026-11-04. 명세 「클라우드 → 복구와 이전」의 버전 올리기 절차(데이터 보존)를 위한 초안이다. 실제 운영 업데이트를 수행한 기록이 아니다.
+갱신일: 2026-11-25. 명세 「클라우드 → 복구와 이전」의 버전 올리기 절차다. PostgreSQL·Spring·NLP·Nginx 프론트를 대상으로 11월 4일 DB 전용 초안을 대체한다. 실제 운영 업데이트/복귀 증적은 별도 기록한다.
 
-운영 Compose의 컨테이너 교체/삭제 전에는 [로그 보관 안내의 마지막 수집 절차](LOG_RETENTION_GUIDE.md#계획된-컨테이너-교체삭제-전)도 적용한다. 먼저 `stop`으로 멈추고 정지한 컨테이너의 로그를 수집한 뒤 교체한다. 아래 DB 기준 초안을 전체 운영 서비스의 업데이트 검증 완료로 해석하지 않는다.
+명령은 저장소 루트의 **Bash** 기준이다. Windows는 Git Bash를 사용한다. 운영 파일·환경·프로젝트·Docker context를 명시하고 루트의 기존 FastAPI Compose와 혼동하지 않는다.
 
-## 적용 범위와 중단 조건
+## 적용 조건
 
-현재 Compose DB와 추후 통합될 서비스의 업데이트 준비 절차를 기술한다. 백엔드·NLP 서비스 실행/중지/마이그레이션 명령과 실제 Mac 검증은 아직 미확정이다. 아래 순서를 읽고 필요한 값·검증을 채운 뒤 작업한다.
+이 절차는 PostgreSQL 16과 기존 호스트 폴더를 유지하는 승인된 앱 업데이트를 다룬다. DB 메이저 버전, pgvector/모델/벡터 차원·파일 형식 변경은 담당자의 호환성·변환·복구 계획을 먼저 확정한다. 새 DB 메이저 이미지에 기존 PostgreSQL 폴더를 연결하지 않는다.
 
-PostgreSQL 16에서 다른 메이저 버전으로 변경하는 작업은 이 일반 업데이트 절차로 수행하지 않는다. pg_upgrade 또는 논리 백업/복원을 포함한 별도 전환 계획이 필요하다. 새 버전 이미지에 기존 데이터 폴더를 바로 연결하지 않는다.
+CI·팀원 리뷰, 구 이미지 보존, DB·SQLite·PDF 통합 백업과 복구 확인이 준비돼 있어야 한다. Git 커밋 복귀만으로 데이터 마이그레이션이 되돌아간다고 판단하지 않는다.
 
-## 1. 현재 버전과 변경 범위 기록
+## 1. 현재 대상·구 버전 보존
 
-```sh
-git status --short
-git rev-parse HEAD
-docker compose images
-docker compose exec -T db postgres --version
+```bash
+set -euo pipefail
+umask 077
+read -r -p '운영 Docker context: ' DOCKER_CONTEXT
+export DOCKER_CONTEXT
+production=(--env-file "$PWD/.env.production" -p ax-portal-production \
+  -f "$PWD/infra/compose.production.yaml" -f "$PWD/infra/compose.production.https.yaml")
+
+test -z "$(git status --porcelain)" || { printf 'Working tree is not clean.\n' >&2; exit 1; }
+old_commit=$(git rev-parse HEAD)
+release_id=$(date -u +%Y%m%dT%H%M%SZ)
+run_dir="$PWD/local-data/upgrades/$release_id"
+mkdir -m 700 -p "$run_dir"
+printf '%s\n' "$old_commit" > "$run_dir/previous-commit.txt"
+docker compose "${production[@]}" config --quiet
+docker compose "${production[@]}" ps --all
+docker compose "${production[@]}" images
+
+# 다음 빌드에서 기본 태그가 바뀌어도 구 이미지를 찾도록 별도 태그로 보존한다.
+for service in db spring nlp frontend; do
+  container_id=$(docker compose "${production[@]}" ps --all --quiet "$service")
+  test -n "$container_id" || { printf 'Missing container: %s\n' "$service" >&2; exit 1; }
+  image_id=$(docker inspect --format '{{.Image}}' "$container_id")
+  docker image tag "$image_id" "ax-portal-rollback:$release_id-$service"
+done
+
+cat > "$run_dir/rollback-images.yaml" <<YAML
+services:
+  db:
+    image: ax-portal-rollback:$release_id-db
+  spring:
+    image: ax-portal-rollback:$release_id-spring
+  nlp:
+    image: ax-portal-rollback:$release_id-nlp
+  frontend:
+    image: ax-portal-rollback:$release_id-frontend
+YAML
 ```
 
-미커밋 수정이 있으면 덮어쓰지 않고 원인을 정리한다. 이전/신규 코드 커밋, 실제 이미지 ID/RepoDigest, PostgreSQL·확장·모델 버전을 기록한다. `pg16` 같은 변경 가능한 태그만으로 구 버전 복귀가 보장되지는 않으므로 구 이미지를 유지하고 승인된 이미지 버전을 확인한다.
+프로젝트명·환경 파일·추가 파일은 실제 운영에 맞춘다. 태그는 이미지 레이어를 복제하지 않는다. 업데이트/복구 확인 전에 구 이미지/태그를 prune하지 않는다. CPU가 다른 장비로 이 태그만 옮기는 방법은 아니다.
 
-변경사항과 CI·리뷰 결과를 검토한다. 스키마 변경·데이터 변환·파일 형식·모델/벡터 차원 변경이 있으면 해당 담당자가 데이터 보존과 역호환 여부를 설명해야 한다. 자동으로 되돌릴 수 없는 변경이 있으면 복구 시간을 포함해 계획을 다시 잡는다.
+현재 `PORTAL_DATA_DIR` 절대 경로·postgres/nlp의 실제 mount, BASE_PATH, DB/pgvector/모델 버전·예약 설정을 기록한다. 이전 비밀 설정은 승인된 비밀 관리 방식으로 별도 보관하고 일반 작업 기록·Git에 넣지 않는다. 환경 파일을 예시로 덮어쓰지 않는다.
 
-## 2. 변경 전 백업과 복구 준비
+## 2. 변경 검토·쓰기 중지·백업
 
-사용자 쓰기와 가져오기·알림·색인·예약 작업을 일시 중지한다. 현재 DB만으로는 업무 서비스 중지 명령을 확정할 수 없으므로 통합 시 보완한다. DB와 업로드 파일을 같은 정지 시점 기준으로 백업한다.
+새 커밋의 Flyway·SQLite·파일 형식·환경변수 변경을 검토하고 기대 결과를 정한다. 예: 완료/확인 이력 유지, 의도한 마감 재계산, 기존 PDF 내용 유지. 적용된 Flyway 파일을 수정해 통과시키지 않는다. 격리 환경에서 빌드·마이그레이션·복구 시간과 호환성을 먼저 확인한다.
 
-```sh
-sh infra/scripts/backup-db.sh
-# 생성된 신뢰할 수 있는 백업의 격리 DB 복구 확인
-sh infra/scripts/check-db-restore.sh '<backup-file>'
+운영 프록시를 점검 상태로 전환하고 자동 백업 중복 실행과 관리자/연동 클라이언트 쓰기를 중지한다.
+
+```bash
+# 업무 알림·공휴일 갱신도 멈춘다. DB/NLP는 백업에 사용한다.
+docker compose "${production[@]}" stop frontend spring
 ```
 
-백업 파일과 해시, 기존 데이터 건수·주요 식별자, 파일 목록을 기록하고 장비 밖 저장소의 복사본을 확보한다. 역할/권한과 업로드 파일은 현재 DB 백업에 포함되지 않는다. 새 장비 복구 방법은 [장비 이전 절차서](MIGRATION_GUIDE.md)를 참조한다.
+NLP 추출/색인 완료와 직접 쓰기 중지를 확인한다. [백업 안내](BACKUP_RESTORE_GUIDE.md)에 따라 공개키 지문과 대상 전용 백업 폴더를 설정한 뒤 실행한다.
 
-구 이미지/코드/환경 설정과 복구본이 준비되지 않으면 운영 업데이트를 시작하지 않는다. 예시 데이터로 staging/별도 폴더에서 동일한 변경을 먼저 검증한다. 실데이터를 GitHub·일반 문서·AI 입력에 넣지 않는다.
+```bash
+read -r -p '운영 전용 백업 폴더 절대 경로: ' BACKUP_DIR
+read -r -p '승인된 GPG 공개키 전체 지문: ' BACKUP_GPG_RECIPIENT
+export BACKUP_DIR BACKUP_GPG_RECIPIENT
+bash infra/scripts/backup-spring-portal.sh "${production[@]}"
+```
 
-## 3. 승인한 코드·이미지 준비
+이번 파일명·SHA-256·장비 밖 복사를 확인하고 DB 주요 건수/기록, NLP 지식·문서·PDF 수/해시를 기준으로 남긴다. [이전 절차](MIGRATION_GUIDE.md#2-원본-선택사전-기록)의 조회 명령을 사용할 수 있다. 백업/확인 실패 시 다음 단계로 넘어가지 않는다.
 
-팀에서 승인한 커밋을 지정한다. 아래 `<approved-commit>`은 실제 승인된 커밋으로 바꾼다.
+백업 후 DB/NLP를 멈추고 [로그 마지막 수집](LOG_RETENTION_GUIDE.md#계획된-컨테이너-교체삭제-전)을 적용한다. 수집기가 실행 중이면 먼저 중지해야 `--once` 잠금을 얻는다. 기존 컨테이너가 모두 남은 상태에서 실행한다.
 
-```sh
+```bash
+docker compose "${production[@]}" stop db nlp
+# 등록된 로그 수집기를 운영 방식에 맞게 중지한 뒤 실행
+python3 -B infra/scripts/collect-portal-logs.py --docker-context "$DOCKER_CONTEXT" \
+  --output "$PWD/local-data/service-logs" --once -- "${production[@]}"
+```
+
+로그 폴더는 기존 수집 경로를 사용한다. 기존 데이터·백업·로그·구 이미지를 보존한다. 폴더 삭제, `down -v`, 시드 초기화, 전체 볼륨 정리는 업데이트에 포함하지 않는다.
+
+## 3. 승인 코드 적용·최초 기동
+
+```bash
+read -r -p '승인된 새 커밋 SHA: ' new_commit
 git fetch origin
-git switch --detach <approved-commit>
-docker compose config --quiet
-docker compose pull db
+git rev-parse --verify "${new_commit}^{commit}"
+git switch --detach "$new_commit"
+docker compose "${production[@]}" config --quiet
+
+# 최초 검증 중 외부 알림/공휴일 갱신을 실행하지 않는다.
+ALERT_SCHEDULER_ENABLED=false HOLIDAY_SYNC_ENABLED=false \
+  docker compose "${production[@]}" up -d --build --wait --wait-timeout 650
+docker compose "${production[@]}" ps
 ```
 
-위의 pull은 현재 태그에 연결된 이미지를 받는다. 사전 검증한 이미지와 일치하는지 확인한 후 적용한다. 새 버전이 변경 가능한 태그에만 의존하면 재현성이 떨어지므로 운영 배포 시 검증한 이미지 식별자를 함께 기록한다.
+신규 코드에서도 기존 절대 데이터 경로·DB 이름/사용자·폴더 소유권·접속 경로가 유지되는지 **기동 전에** 확인한다. 잘못된 경로의 빈 DB로 시작한 것을 데이터 보존 성공으로 보지 않는다. DB 이미지/모델 변경을 승인 없이 가져오지 말고, 준비한 이미지와 실제 ID/버전을 대조한다.
 
-환경변수 새 항목은 표를 보고 별도 적용하며 `.env` 전체를 예시 파일로 덮어쓰지 않는다. 기존 DB 비밀번호/이름을 예시 값으로 바꾸지 않는다. `local-data/postgres`·업로드·백업 경로를 그대로 보존하고 디스크 여유 공간을 확인한다. 저장소 경로를 옮기면 예약 작업도 재등록 대상이다.
+Spring 시작 시 Flyway가 승인된 신규 마이그레이션을 적용한다. NLP도 저장소 형식 변경이 있을 수 있다. 헬스체크/마이그레이션 실패 시 초기화/복원을 반복하지 않고 예약 작업을 끈 상태로 원인과 변경 데이터를 보존한다. 이미지/모델 준비 시간도 기록한다.
 
-## 4. 현재 DB의 변경 적용
+## 4. 검증 후 운영 재개
 
-**DB 메이저 버전이 같은 승인된 이미지 업데이트**에만 다음을 사용한다. DB 재시작 동안 연결이 잠시 끊어질 수 있다.
+1. 네 서비스 healthy·이미지 버전·Flyway 상태를 확인한다.
+2. 새 사용자 쓰기/검색 검증 전에 DB 업무 데이터와 완료/취소/확인 이력·NLP 지식·PDF를 비교한다. 스키마/업무 규칙 변경 때문에 예상되는 차이는 승인한 기대 결과로 판정한다. DB 전체 바이너리 해시 일치를 요구하지 않는다.
+3. 외부 HTTPS·정적 파일·하위 경로·세션·로그아웃 후 차단, 문서/PDF/Range, 검색과 서버 권한 범위를 확인한다. 실제 업무 자료를 임의 처리하지 않고 쓰기 시나리오는 격리 예시 환경에서 확인한다.
+4. 실패 시 점검 상태를 유지한다. 통과한 실제 운영에서만 예약 작업·사용자 요청을 재개한다.
 
-```sh
-docker compose up -d --wait db
-docker compose ps
+위 최초 기동에서는 예약 작업을 일시 비활성화했다. 원래 환경 파일의 승인 값으로 재생성해야 재개된다. 로그 수집기를 아직 재개하지 않은 상태에서 다음을 사용한다.
+
+```bash
+docker compose "${production[@]}" stop spring
+python3 -B infra/scripts/collect-portal-logs.py --docker-context "$DOCKER_CONTEXT" \
+  --output "$PWD/local-data/service-logs" --once -- "${production[@]}"
+docker compose "${production[@]}" up -d --no-deps --wait --wait-timeout 120 spring
 ```
 
-컨테이너를 재생성해도 호스트 DB 폴더는 유지한다. 이 과정에서 데이터 폴더 삭제, 운영 DB 초기화, 예시 시드 자동 삽입을 하지 않는다. `docker compose down -v`, 전체 볼륨/이미지 정리나 강제 초기화 명령을 업데이트 단계에 포함하지 않는다.
+실제 운영에서는 알림/갱신을 담당하는 Spring이 한 곳뿐인지 확인한다. 승인된 환경 파일 값이 false이면 계속 꺼져 있는 것이 맞다. 셸에서 export한 값은 환경 파일보다 우선하므로 함께 확인한다. 리허설에서는 계속 false를 유지한다.
 
-백엔드 통합 후에는 백업 → 승인된 마이그레이션 → 서비스 시작 순서를 담당자와 확정한다. DB 스키마는 명세대로 Flyway 등 마이그레이션 도구로 변경한다. 현재는 코드가 없으므로 명령을 임의로 만들지 않는다. NLP 모델 변경이 벡터 차원/색인 형식을 바꾸면 색인 재구축과 구 버전 복귀 방법도 먼저 확정한다.
+로그 수집기·일일 백업·장비 밖 복사·디스크 Slack 경고를 기존 등록 경로로 재개하고 성공 시각을 확인한다. 사용자 접속과 실제 중단 시간을 기록한다. 저장소 경로를 옮겼다면 Mac plist/Windows 예약 작업도 새 절대 경로로 다시 생성·검토한다.
 
-## 5. 데이터 보존·서비스 검사
+## 5. 실패 시 복귀
 
-- DB healthy, DB/확장 버전과 연결을 확인한다.
-- 변경 전후 테이블별 건수, 완료/취소/확인 이력, 주요 식별자를 비교한다.
-- 업로드 파일 수·해시와 인증된 문서 열람을 확인한다.
-- 통합 후 로그인/권한/웹·앱 처리/검색/알림과 하위 경로 접속을 확인한다.
-- 예시 데이터가 운영에 자동 삽입되지 않았는지 확인한다.
-- 백업·로그 정리·디스크 경고 작업을 재개하고 결과를 기록한다.
+실패 시각·적용 마이그레이션·새 업무 기록 유무를 기록하고 쓰기/예약 작업을 막는다. 실패 상태 DB/파일도 보존한다.
 
-지금은 DB만 실행되므로 기능 검사를 통과했다고 기록할 수 없다. 검사 실패 시 쓰기와 예약 작업을 재개하지 않는다.
+**형식/스키마 변경이 없거나 구 버전 역호환성이 검증된 경우:** 구 커밋·보존한 구 이미지·승인된 이전 환경 설정으로 복귀할 수 있다. 먼저 서비스를 멈추고 마지막 로그를 수집한다. `old_commit`, `run_dir`는 작업 시작 때 기록한 정확한 값이다.
 
-## 6. 실패 시 복귀
+```bash
+git switch --detach "$old_commit"
+rollback=("${production[@]}" -f "$run_dir/rollback-images.yaml")
+docker compose "${rollback[@]}" config --quiet
+ALERT_SCHEDULER_ENABLED=false HOLIDAY_SYNC_ENABLED=false \
+  docker compose "${rollback[@]}" up -d --no-build --pull never --wait --wait-timeout 650
+docker compose "${rollback[@]}" ps
+```
 
-1. 실패 시각·변경 범위를 기록하고 신규 쓰기를 멈춘다. 실패 상태의 DB/파일도 별도 보존한다.
-2. 스키마/데이터 형식이 바뀌지 않았고 구 이미지와의 호환성이 검증된 경우에만 구 코드·이미지로 복귀한다. Git 커밋 복귀만으로 DB 변경은 되돌아가지 않는다.
-3. 스키마/형식이 바뀌었거나 DB 바이너리 다운그레이드 호환성이 불명확하면 구 버전용 별도 빈 환경을 만들고 변경 전 백업을 복원한다. 현재 폴더를 지우거나 구 이미지에 그대로 붙이지 않는다.
-4. 백업 이후 새로 쌓인 데이터가 있으면 복귀에 따른 유실 범위와 보존/재처리 방법을 합의한 뒤 전환한다. 완료한 업무를 몰래 되돌리지 않는다.
-5. 재검사 후 도메인·프록시 전환과 예약 작업 재개를 수행하고 복귀 시간을 기록한다.
+`--no-build --pull never`로 보존한 로컬 이미지만 사용한다. 기존 태그가 바뀌었다고 구 이미지를 임의 재빌드하지 않는다. 이후 확인/예약 재개에도 **rollback 배열**을 써야 이미지를 유지한다.
 
-## 검증 기록 양식
+**역호환성이 없거나 불명확한 경우:** 기존 폴더에 구 이미지를 붙이지 않는다. [이전 절차](MIGRATION_GUIDE.md)에 따라 구 버전용 **별도 빈 경로·프로젝트**에 변경 전 암호화 백업을 복구한다. 백업 이후 새 기록은 보존·대조하고 유실/재처리 범위를 합의한 뒤 프록시를 전환한다. Git 복귀는 DB/SQLite 변경을 취소하지 않는다.
+
+## 검증·인계 기록
 
 | 항목 | 실제 수행 후 작성 |
 | --- | --- |
-| 작업일·실행자 | 미실행 |
-| 기존/신규 커밋·이미지·DB/모델 버전 | 미실행 |
-| 백업 파일·해시·외부 복사 위치 | 미확정 |
-| 스키마 변경·역호환 근거 | 백엔드 연결 후 작성 |
-| 변경 전후 DB/파일 비교 | 미검증 |
-| 서비스 기능·예약 작업 결과 | 미검증 |
-| 시작/종료·중단/복구 시간 | 미측정 |
-| 성공/실패·복귀/후속 조치 | 미검증 |
+| 작업일·실행자·구/신 커밋·이미지 | 실제 운영 업데이트 미실행 |
+| DB·pgvector·모델/형식·역호환 근거 | 해당 릴리스 담당자 확인 필요 |
+| 백업 파일·해시·장비 밖 복사 | 운영 대상에서 확인 필요 |
+| DB·SQLite·PDF 보존·기대 변경 | 운영 대상에서 확인 필요 |
+| HTTPS·권한·웹/앱·검색·예약 | 운영 대상에서 확인 필요 |
+| 시작/종료·중단/복귀 시간 | 미측정 |
+| 성공/실패·복귀 방식·남은 조치 | 실제 수행 후 작성 |
 
-참고: [PostgreSQL 복구](https://www.postgresql.org/docs/16/app-pgrestore.html), [PostgreSQL 업그레이드](https://www.postgresql.org/docs/16/upgrading.html).
+문서 명령 검토와 실제 운영 업데이트/복귀 리허설은 구분한다. Mac 자동 기동·시간 측정도 별도 검증 대상이다. [Compose 기동](https://docs.docker.com/reference/cli/docker/compose/up/), [컨테이너를 보존하는 정지](https://docs.docker.com/reference/cli/docker/compose/stop/), [PostgreSQL 업그레이드](https://www.postgresql.org/docs/16/upgrading.html)를 참고한다.

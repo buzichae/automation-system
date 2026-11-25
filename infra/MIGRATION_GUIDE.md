@@ -1,96 +1,150 @@
-# 장비 이전 절차서 — DB 기준 초안
+# 장비 이전 절차서 — Spring 통합 운영 구성
 
-작성일: 2026-11-04. 현재 Compose는 DB만 실행한다. 아래는 기존 백업 스크립트와 PostgreSQL 16/pgvector 구성에 맞춘 절차이며, 빈 운영 Mac으로 전체 서비스를 이전한 검증 기록은 아니다.
+갱신일: 2026-11-25. 명세 「클라우드 → 복구와 이전」의 장비 이전 절차서다. PostgreSQL 업무 DB와 NLP SQLite·PDF를 함께 옮긴다. 11월 4일 DB 전용 초안을 대체하며, **문서 갱신은 실제 빈 Mac 복구 리허설 완료 기록이 아니다.**
 
-명세 근거: 「직무별 추가 미션 → 클라우드 → 복구와 이전」의 장비 이전 절차서와 빈 장비 복구 리허설. DB 계정 분리 같은 추가 설계는 이 절차에 포함하지 않는다.
+명령은 해당 장비의 저장소 루트에서 **Bash**로 실행한다. Windows는 Git Bash를 사용한다. 루트 `compose.yaml`은 기존 FastAPI 구성이다. 아래처럼 운영 파일을 명시하고 개발 DB/NLP 폴더를 대상에 재사용하지 않는다.
 
-## 1. 이전 정보와 실행 환경 확인
+## 1. 이전 대상과 준비물
 
-| 항목 | 이전 전에 기록할 내용 |
+| 항목 | 이전 전 확인·기록 |
 | --- | --- |
-| 코드 버전 | 기존 장비의 `git rev-parse HEAD`, 새 장비에서 실행할 동일 커밋 |
-| DB 이미지 | 이미지 태그와 이미지 ID/RepoDigest, PostgreSQL/pgvector 실제 버전 |
-| 데이터 | 업무 테이블별 건수, 확인할 주요 식별자, 업로드 파일 목록/해시(구현 후) |
-| 환경 | 기존/대상 OS·CPU, Docker/Compose 및 Mac 무료 런타임 버전 |
-| 접속 | DB 이름·사용자 이름·포트, 서비스 URL/하위 경로(구현 후). 비밀번호는 기록지에 적지 않음 |
-| 백업 | 파일명·크기·SHA-256·생성 시각, 장비 밖 복사 위치, 복구 확인 여부 |
+| 코드·이미지 | 출발 커밋, 이미지 ID/RepoDigest, PostgreSQL 16·pgvector 버전, 대상 CPU 지원 |
+| 장비 | 출발/대상 OS·CPU·메모리, Mac Colima 프로필, Docker context, Compose 2.24.4 이상 |
+| 접속 | 외부 HTTPS 주소·BASE_PATH·프록시 업스트림·루프백 포트 |
+| 데이터 | 서로 다른 원본/대상의 절대 경로, DB 업무 건수·기록, NLP 지식·PDF 수와 해시 |
+| 백업 | 암호화 파일명·SHA-256, 실제 장비 밖 복사본, 승인된 복호화 환경 |
+| 별도 준비 | 비밀 환경 설정, 모델 ID/revision·준비 방법, 예약 작업 이름·등록 경로 |
 
-코드는 운영 측 비공개 팀 저장소에서 받는다. 새 Mac은 Apple Silicon 지원 이미지와 Colima 등 무료 런타임을 준비하고 실제 실행을 확인한다. CPU가 다를 수 있으므로 현재 장비의 `local-data/postgres` 폴더를 그대로 복사하는 방식 대신 논리 백업 `.dump`를 사용한다.
+통합 백업은 `postgres.dump`와 `nlp-state.tar.gz`다. 뒤의 묶음에는 `knowledge.sqlite3`와 등록 PDF의 `uploads/`가 있다. 환경 파일·비밀번호·서버 토큰·GPG 키·모델/벡터 캐시·서비스 로그는 포함하지 않는다. 범위는 [백업 안내](BACKUP_RESTORE_GUIDE.md)를 따른다.
 
-현재 이미지 태그 `pgvector/pgvector:pg16`은 변경될 수 있다. 출발 장비의 실제 이미지와 대상 이미지 버전을 비교하고 승인한 버전으로 맞춘다. 이미지 다운로드/사전 준비 시간과 실제 복구 시간을 따로 기록한다.
+개인키는 운영 측이 장비 밖에서 관리한다. 승인된 복구 환경에서 복호화하고 키를 앱 폴더/저장소에 복사하지 않는다. 별도 장비에서 복호화했다면 평문 복구 자료 전달·임시 보관에도 승인된 경로를 사용한다.
 
-## 2. 쓰기와 예약 작업 일시 중지
+AMD64 이미지를 ARM64 Mac에 그대로 적재하거나 PostgreSQL 데이터 디렉터리를 OS/CPU 사이에 직접 복사하지 않는다. 대상에 맞는 코드·이미지를 준비하고 논리 덤프를 복원한다. [PostgreSQL 16 복원 문서](https://www.postgresql.org/docs/16/app-pgrestore.html)
 
-실제 이전 시 사용자 쓰기와 과정 가져오기, 알림/색인 등 DB·파일을 변경하는 작업을 멈춘다. 현재는 백엔드가 없어 해당 서비스 중지 명령은 미확정이다.
+## 2. 원본 선택·사전 기록
 
-기존 장비의 Windows 백업(09:30), 로그 정리(09:35), 디스크 경고(매시간) 작업도 이전 시간 동안 일시 중지하고 대상 목록을 기록한다. Mac의 launchd 설정은 새 Mac 경로에서 다시 생성·검토·등록해야 한다. 구 장비와 신 장비에서 업무 알림이 동시에 실행되지 않도록 전환 시점을 정한다.
+원본 장비의 실제 운영 엔진과 프로젝트를 확인한다. Docker context는 확인한 이름을 입력한다. 기존 프로젝트명·환경 파일·추가 Compose 파일이 다르면 배열을 맞춘다. HTTP 격리 검증일 때만 HTTPS 파일을 뺀다.
 
-원본 DB는 백업을 위해 실행 상태로 유지한다. 업로드 파일이 구현되면 쓰기 정지 상태에서 DB와 파일을 같은 시점의 복구 묶음으로 만든다.
-
-## 3. 원본 백업과 장비 밖 복사
-
-저장소 루트에서 Mac/Linux 터미널 또는 Windows Git Bash로 실행한다.
-
-```sh
-sh infra/scripts/backup-db.sh
+```bash
+set -euo pipefail
+umask 077
+read -r -p '원본 운영 Docker context: ' DOCKER_CONTEXT
+export DOCKER_CONTEXT
+production=(--env-file "$PWD/.env.production" -p ax-portal-production \
+  -f "$PWD/infra/compose.production.yaml" -f "$PWD/infra/compose.production.https.yaml")
+git status --short
+git rev-parse HEAD
+docker context show
+docker compose "${production[@]}" config --quiet
+docker compose "${production[@]}" ps --all
+docker compose "${production[@]}" images
+docker compose "${production[@]}" exec -T db postgres --version
 ```
 
-출력된 `.dump` 파일명과 크기·SHA-256을 기록한다. Windows PowerShell은 `Get-FileHash -Algorithm SHA256 -LiteralPath '<backup-file>'`, Mac은 `shasum -a 256 '<backup-file>'`, Linux는 `sha256sum '<backup-file>'`로 확인한다. 경로 예시는 실제 파일 경로로 바꾼다.
+`config` 전체 출력에는 비밀값이 있으므로 공유하지 않는다. 미정리 수정이 있으면 강제로 체크아웃하지 않는다. 비교용 업무 건수는 다음처럼 읽는다. 건수만으로 내용 동일성을 증명할 수 없으므로 중요한 기록·지식 내용과 파일도 승인된 로컬 비교 방법으로 확인한다.
 
-신뢰할 수 있는 팀 백업만 사용하고, 운영 측이 허용한 장비 밖 저장소로 복사한다. 원본과 대상의 파일 해시가 같은지 확인한다. 외부 저장소는 현재 보류 상태라 이전 시작 전 저장 위치·접근 권한을 정해야 한다. GitHub에 백업이나 비밀값을 올리지 않는다.
-
-`.env`, Slack Webhook 등 비밀값은 코드/일반 기록지와 분리해 승인된 방식으로 전달하고 대상 장비에서 입력한다. 백업 스크립트는 DB 역할·권한·`.env`·업로드 파일·모델을 포함하지 않는다. 현재 DB는 기존 초기화 계정 구조를 사용한다. 별도 역할/소유권을 도입하면 복구 절차도 먼저 갱신해야 한다.
-
-## 4. 새 장비에 빈 DB 준비
-
-새 장비의 별도 작업 폴더에 같은 커밋을 준비한다. `.env.example`을 `.env`로 복사하고 DB_NAME/DB_USER와 비밀값을 설정한다. 기존 DB를 덮어쓰지 않도록 `local-data/postgres`가 새 대상 폴더인지 확인한다. 기존 대상 데이터가 있으면 여기서 멈추고 보존 계획을 다시 정한다.
-
-```sh
-docker compose config --quiet
-docker compose up -d --wait db
-docker compose ps
-```
-
-`docker compose config`의 전체 출력에는 비밀값이 들어갈 수 있어 `--quiet`를 사용한다. 포트 충돌 시 DB_PUBLISHED_PORT를 조정한다. 대상 DB 초기화 후 `.env` 값만 수정해도 DB 이름/비밀번호가 바뀌지는 않는다.
-
-## 5. 빈 대상 DB에 복원
-
-다음 명령은 **새 장비의 빈 대상 DB에서만** 실행한다. 업무 테이블이 이미 존재하면 반복 복원하지 않고 중단한다. 백엔드가 먼저 켜져 빈 DB에 마이그레이션을 실행하지 않도록 한다.
-
-```sh
-# 결과가 0인지 확인
-docker compose exec -T db sh -c 'exec psql -X --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" -v ON_ERROR_STOP=1 -At' <<'SQL'
-SELECT count(*) FROM pg_tables
-WHERE schemaname NOT IN ('pg_catalog', 'information_schema');
+```bash
+docker compose "${production[@]}" exec -T db sh -c \
+  'exec psql -X -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -At' <<'SQL'
+SELECT 'users', count(*) FROM app_user;
+SELECT 'courses', count(*) FROM course;
+SELECT 'tasks', count(*) FROM task;
+SELECT 'completion_logs', count(*) FROM completion_log;
 SQL
-
-# <backup-file>을 실제 파일 경로로 바꿔 실행
-docker compose exec -T db sh -c 'exec pg_restore --username="$POSTGRES_USER" --dbname="$POSTGRES_DB" --single-transaction --exit-on-error --no-owner --no-acl' < '<backup-file>'
 ```
 
-복원은 실패 시 단일 트랜잭션을 되돌리며 기존 객체를 지우는 `--clean`을 사용하지 않는다. 현재 백업의 `--no-owner --no-acl` 정책 때문에 복원 객체는 복원 실행 계정이 소유한다. 역할/권한까지 원래대로 재현한 것은 아니다.
+NLP는 SQLite 무결성·지식 내용, 등록 PDF 수·SHA-256을 백업 시점 기준으로 기록한다. WAL 누락을 피하기 위해 실행 중 SQLite 본체 파일을 단순 복사하지 않고 기존 백업의 온라인 스냅샷을 사용한다. 개인정보 본문은 제출 자료에 넣지 않는다.
 
-업로드 파일은 합의한 호스트 경로에 복원하고 해시·파일 수·인증된 열람을 확인한다. 모델은 확정된 모델 ID/revision과 파일 해시로 준비한다. 이 두 단계는 현재 저장/연동 구성이 없어 실행 명령을 확정하지 않았다.
+## 3. 쓰기 중지·통합 백업
 
-## 6. 비교·접속 전환·복귀
+운영 프록시를 점검 상태로 전환하고 관리자·연동 클라이언트의 쓰기도 중지한다. 자동 백업 예약 작업은 이 수동 백업과 겹치지 않게 일시 중지하고 기존 등록 내용을 기록한다. Windows의 기존 09:30 백업 시각은 사용자가 정한 값이며 명세가 고정한 시각은 아니다.
 
-- 원본과 대상의 업무 테이블별 건수 및 주요 기록을 비교한다. 개인정보 본문을 결과 문서에 붙이지 않는다.
-- pgvector 사용 시 확장 버전, 벡터 차원 및 검색 결과를 비교한다. 빈 DB 복원 성공만으로 전체 검증을 통과 처리하지 않는다.
-- 통합 후 로그인·권한·업로드 문서·웹/앱 완료 처리·검색·알림을 확인한다.
-- 사내 도메인/프록시/HTTPS/하위 경로를 대상 장비로 전환한 후 웹·앱에서 확인한다. 장비 포트를 외부에 직접 열지 않는다.
-- 대상 예약 작업을 등록하고 중복 실행을 확인한다. 기존 장비는 즉시 삭제하지 않는다.
-- 실패 시 대상 쓰기를 중지한다. 신 장비에 새 데이터가 생겼다면 그 데이터의 보존/동기화 계획 없이 구 장비로 단순 복귀하지 않는다. 원인과 복귀 시점을 기록한다.
+```bash
+# Spring의 업무 알림·공휴일 갱신도 함께 멈춘다. DB/NLP는 백업에 사용한다.
+docker compose "${production[@]}" stop frontend spring
+```
 
-## 리허설 기록 양식
+이미 시작된 NLP 문서 추출/색인이 끝났는지 확인하고 직접 NLP에 쓰는 다른 클라이언트도 중지한다. 작업이 남아 있으면 두 저장소가 같은 업무 시점이라고 판단하지 않는다. 공개키 지문을 운영 측과 대조한 뒤 백업한다.
 
-| 항목 | 실제 수행 후 작성 |
+```bash
+read -r -p '원본 전용 백업 폴더 절대 경로: ' BACKUP_DIR
+read -r -p '승인된 GPG 공개키 전체 지문: ' BACKUP_GPG_RECIPIENT
+export BACKUP_DIR BACKUP_GPG_RECIPIENT
+export BACKUP_RETENTION_DAYS=14
+bash infra/scripts/backup-spring-portal.sh "${production[@]}"
+```
+
+출력된 **이번 백업의 정확한 파일명**과 SHA-256을 기록한다. 가장 최근 파일이라는 이유만으로 다른 백업을 고르지 않는다. 승인된 장비 밖 저장소로 복사한 뒤 실제 원격 복사본의 크기·해시를 대조한다. 로컬 동기화 폴더에 파일이 생긴 것만으로 완료 처리하지 않는다.
+
+원본 DB/NLP도 멈출 때는 백업 성공 확인 후 `docker compose "${production[@]}" stop db nlp`를 사용한다. [로그 마지막 수집 절차](LOG_RETENTION_GUIDE.md#계획된-컨테이너-교체삭제-전)에 따라 수집기를 중지하고 정지한 네 컨테이너의 로그를 수집한다. 원본 컨테이너·이미지·데이터·백업은 대상 검증이 끝날 때까지 보존한다.
+
+## 4. 대상의 빈 운영 환경 준비
+
+대상 Mac의 Colima·Docker·Compose, 공유 경로와 UID/GID는 [Mac·HTTPS 안내](MAC_HTTPS_GUIDE.md)를 따른다. 출발과 호환되는 승인 커밋으로 준비한다. 같은 context 이름을 써도 장비가 다르면 다른 엔진이므로 대상 장비 자체도 확인한다.
+
+새 환경 파일(예: `.env.restore-rehearsal`)에 다음을 설정한다. 기존 환경 파일을 예시 파일로 덮어쓰지 않는다.
+
+| 값 | 대상 설정 |
 | --- | --- |
-| 실행자·날짜·커밋 | 미실행 |
-| 구/신 장비 사양과 런타임 | 미실행 |
-| 복구 묶음·해시 | 미실행 |
-| 준비 시작/복원 시작/서비스 확인 시각 | 미실행 |
-| 준비 시간/복원 시간/총 중단 시간 | 미측정 |
-| DB·파일·인증·앱·검색·알림 결과 | 미검증 |
-| 실패·수정·복귀 여부 | 미검증 |
+| `PORTAL_DATA_DIR` | 새 절대 경로. postgres와 nlp/state에 기존 내용이 없어야 함 |
+| DB·인증 설정 | 승인한 DB 이름/사용자, 실제 비밀번호, 시험용 로그인 설정을 별도 준비 |
+| `NLP_SERVICE_TOKEN` | 대상 Spring·NLP에 같은 값. 출발 비밀값을 공개하지 않음 |
+| 접속 설정 | 최종 BASE_PATH, 승인된 검증 HTTPS 주소, 루프백 포트 |
+| `LOCAL_UID`, `LOCAL_GID` | 대상 NLP 데이터 폴더 소유자 |
+| `ALERT_SCHEDULER_ENABLED`, `HOLIDAY_SYNC_ENABLED` | 복구 검증 동안 **false** |
+| Webhook·공휴일 API 키 | 리허설에서는 실제 전송/외부 변경을 막도록 비워 둠 |
 
-이 양식은 현재 미작성 상태다. 기존 격리 DB의 예시 복구 테스트는 `check-db-restore.sh`와 README 기록을 참조하며, 명세의 빈 운영 장비 전체 복구 리허설 완료로 간주하지 않는다.
+```bash
+set -euo pipefail
+umask 077
+read -r -p '대상 Docker context: ' DOCKER_CONTEXT
+export DOCKER_CONTEXT
+restore_compose=(--env-file "$PWD/.env.restore-rehearsal" -p ax-portal-restore-rehearsal \
+  -f "$PWD/infra/compose.production.yaml" -f "$PWD/infra/compose.production.https.yaml")
+docker compose "${restore_compose[@]}" config --quiet
+```
+
+## 5. 빈 대상 복원·시간 측정
+
+[빈 운영 구성 복원](BACKUP_RESTORE_GUIDE.md#빈-운영-구성에-복구)을 수행한다. 그 안내의 `restore_compose`도 **위와 동일한 환경 파일·프로젝트·HTTPS 파일**로 맞춘다. 복호화 키를 쓰는 환경과 실제 Docker 복구 대상을 혼동하지 않는다.
+
+순서는 **빈 DB만 시작 → 업무 테이블 0개 확인 → 덤프 단일 트랜잭션 복원 → 정지된 NLP의 빈 state에 SQLite/PDF 배치 → 전체 기동**이다. Spring이 먼저 Flyway 스키마를 만들었다면 그 대상에 덤프를 반복 복원하지 말고 중단한다. 기존 폴더를 지우지 않고 새 빈 대상을 준비한다.
+
+명세의 시간 기록은 아래 경계로 남긴다. DB 복원 시간만 전체 복구 시간으로 제출하지 않는다.
+
+| 측정 | 경계 |
+| --- | --- |
+| 준비 시작 | 빈 장비의 런타임·코드·비밀 설정·이미지/모델 준비 시작 |
+| 복원 시작 | 백업/키 준비 후 복호화·빈 DB/파일 복원 시작 |
+| 서비스 검증 완료 | 네 서비스 정상 + 데이터·권한·PDF·검색·접속 확인 완료 |
+| 복구 소요 시간 | 복원 시작부터 서비스 검증 완료까지 |
+| 준비 포함 전체 시간 | 준비 시작부터 서비스 검증 완료까지 |
+| 실제 중단 시간 | 원본 쓰기 중지부터 대상 사용자 이용 재개까지 |
+
+각 경계에서 `date -u '+%Y-%m-%dT%H:%M:%SZ'`와 `date +%s`를 기록하면 UTC 시각과 초 단위 차이를 남길 수 있다. 장비 간 시계를 동기화하고 표시 시간대를 명시한다. 이미지/모델을 미리 준비했다면 전체 측정에서 제외된 범위도 적는다.
+
+## 6. 검증·전환
+
+- 서비스 healthy·Flyway 상태, DB 주요 건수/처리 이력, SQLite 무결성·지식 내용·등록 PDF 수/해시를 백업 시점과 비교한다.
+- 외부 HTTPS·전체 하위 경로의 화면/정적 파일·세션·로그인/로그아웃, 문서 목록/PDF 200·Range 206, Q&A/문서 구절 검색을 확인한다. [HTTPS 점검 도구](MAC_HTTPS_GUIDE.md#외부-주소-점검)를 사용할 수 있다.
+- 비인증·승인 대기·비활성·일반 사용자·다른 리더 범위의 접근 차단을 확인한다. 자동 예시 시드는 실행하지 않는다.
+- 웹/앱·CSV·서비스 토큰을 포함한 팀 시연 흐름은 예시 데이터 리허설에서 검증한다. 실업무 자료를 임의 완료/취소하며 시험하지 않는다.
+
+통과한 실제 이전에서만 프록시 업스트림을 대상 장비로 전환한다. **원본 Spring이 멈춘 것을 확인하고 대상 한 곳만** 승인된 알림·공휴일 갱신을 활성화한다. 환경 파일 수정만으로 컨테이너 설정이 바뀌지는 않는다. `stop spring` → 마지막 로그 수집 → 같은 배열의 `up -d --no-deps --wait spring` 순서로 재생성한다. 리허설에서는 예약 작업을 활성화하지 않는다.
+
+새 장비 경로에 맞춰 일일 백업·장비 밖 복사, 로그 수집, 디스크 Slack 경고를 등록/검사한다. 이전 장비의 예약 작업이 동시에 돌지 않게 확인한다. 서비스 로그는 백업에 없으므로 기존 장비의 보관 기록도 유지한다.
+
+## 7. 실패·복귀·인계 기록
+
+실패하면 대상 쓰기/예약 작업을 계속 막고 원본을 보존한다. 대상의 신규 업무 데이터가 없고 원본 내용/스키마가 유지된 경우 원본 재가동·프록시 복귀를 수행할 수 있다. 대상에서 새 기록이 생겼으면 먼저 보존·대조·재처리 범위를 합의한다. 복귀하며 새 완료 기록을 잃어버리지 않는다.
+
+| 인계 기록 | 현재 범위 / 실제 수행 후 작성 |
+| --- | --- |
+| 실행자·날짜·두 커밋·장비/이미지 | 실제 운영 Mac 이전 미실행 |
+| 백업 파일·해시·장비 밖 복사 확인 | 실제 운영 대상에서 확인 필요 |
+| 준비·복원·검증·중단 시간 | 빈 장비 전체 시간 미측정 |
+| DB·SQLite·PDF 비교 | 11/23 같은 Windows PC의 격리 복원 기록은 [백업 안내](BACKUP_RESTORE_GUIDE.md) 참조 |
+| 외부 접속·권한·웹/앱·검색·예약 | 실제 운영 대상에서 확인 필요 |
+| 전환/복귀 결과·남은 이슈 | 실제 수행 후 작성 |
+
+문서 명령 확인과 기존 로컬 복구 기록을 **빈 Mac에서 수행한 시간 포함 리허설 증적과 구분**한다. 확인하지 않은 항목을 완료로 표시하지 않는다.

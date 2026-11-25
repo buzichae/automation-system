@@ -50,6 +50,11 @@ bash infra/scripts/backup-spring-portal.sh \
 1. 신뢰할 수 있는 팀 백업, 복호화 키, 해당 백업과 호환되는 코드·이미지를 준비한다. PostgreSQL은 현재와 같은 16 계열을 사용한다.
 2. `.env.restore-rehearsal`에 복구용 비밀번호·토큰·포트와 **새 절대 `PORTAL_DATA_DIR`**를 설정한다. 같은 경로를 셸 변수 `restore_data_dir`에도 입력한다. 기존 환경 파일을 덮어쓰지 않는다.
 3. macOS/Linux에서는 NLP 폴더 소유자와 `LOCAL_UID`·`LOCAL_GID`를 맞추고 Colima 공유 경로를 확인한다.
+4. 복구 검증 동안 `ALERT_SCHEDULER_ENABLED=false`, `HOLIDAY_SYNC_ENABLED=false`로 두고 실제 Webhook·공휴일 API 키를 비워 둔다. 원본과 대상에서 중복 알림/갱신을 실행하지 않는다.
+
+아래 배열은 HTTP 격리 리허설 예시다. 실제 HTTPS 대상이면 `restore_compose`에 `-f infra/compose.production.https.yaml`도 추가하고 승인된 호스트/포트를 설정한다. [장비 이전 절차](MIGRATION_GUIDE.md)에서 시작했다면 그 문서와 같은 context·환경 파일·프로젝트·Compose 파일을 사용한다. 매 명령에서 배열을 임의로 바꾸지 않는다.
+
+개인키는 운영 측이 장비 밖에서 관리한다. 아래 `gpg` 명령은 키 사용이 승인된 복구 환경에서 수행한다. 별도 복구 장비에서 복호화했다면 평문 임시 자료만 승인된 방식으로 전달하고, 키를 앱 데이터 폴더/저장소에 복사하지 않는다.
 
 ```sh
 umask 077
@@ -93,11 +98,14 @@ mkdir "$restore_dir/nlp-state"
 tar -xzf "$restore_dir/nlp-state.tar.gz" -C "$restore_dir/nlp-state"
 cp -R "$restore_dir/nlp-state/." "$restore_data_dir/nlp/state/"
 
-docker compose "${restore_compose[@]}" up -d --build --wait --wait-timeout 650
+ALERT_SCHEDULER_ENABLED=false HOLIDAY_SYNC_ENABLED=false \
+  docker compose "${restore_compose[@]}" up -d --build --wait --wait-timeout 650
 docker compose "${restore_compose[@]}" ps
 ```
 
 자동 예시 시드 명령은 실행하지 않는다. 모델 캐시가 없으면 다운로드·검색 인덱스 준비 시간이 들 수 있다. 다음을 확인하고 결과와 시간을 기록한다.
+
+스케줄러는 검증 중 비활성 상태로 유지한다. 실제 운영 전환에서만 원본 Spring 정지·중복 방지를 확인한 뒤 승인된 환경 설정으로 Spring을 재생성한다. 전환·복귀 순서와 전체 시간 측정은 [장비 이전 절차](MIGRATION_GUIDE.md)를 따른다.
 
 - DB 업무 건수, 가능하면 테이블별 데이터 해시와 원본 백업 시점 비교.
 - SQLite 무결성·지식 내용·등록 PDF의 SHA-256 비교.
