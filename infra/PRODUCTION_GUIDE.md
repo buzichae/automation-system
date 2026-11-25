@@ -11,6 +11,7 @@ Spring·Nginx 프론트·NLP·PostgreSQL을 한 프로젝트에서 실행하는 
 - 장비 폴더: `${PORTAL_DATA_DIR}/postgres`에 PostgreSQL, `${PORTAL_DATA_DIR}/nlp/state`에 SQLite와 업로드 PDF, 같은 `nlp` 아래에 모델·벡터 캐시를 둔다. 데이터에 named volume을 사용하지 않는다.
 - 포트: 프론트의 `127.0.0.1:${PORTAL_HTTP_PORT}`만 호스트에 바인딩한다. DB·Spring·NLP 포트는 Docker 네트워크에서만 사용한다.
 - 네 서비스 모두 `restart: unless-stopped`, 헬스체크, 설정 가능한 메모리 상한을 사용한다. Docker/Colima 자체의 장비 부팅 시 기동은 운영 장비에서 별도 설정·검증한다. 수동으로 정지한 컨테이너의 재시작은 이 정책이 보장하지 않는다. [Docker 재시작 정책 문서](https://docs.docker.com/engine/containers/start-containers-automatically/)
+- 이미 생성된 포털의 로그인 후 복구를 위한 [Mac 시작 에이전트](MAC_STARTUP_GUIDE.md)를 준비했다. 이것은 수동 정지한 기존 컨테이너도 시작하므로 유지보수 전에 해제한다. Colima 기동과 실제 Mac 전체 재부팅 복구의 완료 증거는 아니다.
 - 로컬 로그는 파일당 10MB·3개로 크기를 제한한다. 최소 14일 보관은 [호스트 로그 수집기](LOG_RETENTION_GUIDE.md)를 별도로 실행하며, Docker 크기 제한만으로 충족됐다고 보지 않는다.
 
 기존 `ax-portal-spring-proxy_spring-db-data` 볼륨의 자료가 새 호스트 폴더로 자동 이동하지 않는다. 기존 업무 데이터를 사용할 때는 먼저 백업하고, 별도의 빈 폴더에 복원한 뒤 전환한다. 현재 실행 중인 개발 DB나 NLP 폴더를 검증 프로젝트에 동시에 연결하지 않는다.
