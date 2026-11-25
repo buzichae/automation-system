@@ -145,7 +145,7 @@ bash infra/scripts/backup-spring-portal.sh \
   --env-file .env.production -f infra/compose.production.yaml
 ```
 
-`BACKUP_*`는 **호스트 스크립트의 환경변수**다. `.env.production`에 적는 것만으로 백업 셸이나 예약 작업에 전달되지 않는다. 실제 일일 예약에도 같은 값·작업 경로·Compose 프로젝트 선택을 지정한다. 매일 09:30은 팀의 기존 선택이며 운영 Mac의 시간대·실행 계정을 확인해 별도로 등록한다. Windows 예약을 Mac 등록 완료로 보지 않는다.
+`BACKUP_*`는 **호스트 스크립트의 환경변수**다. `.env.production`에 적는 것만으로 백업 셸이나 예약 작업에 전달되지 않는다. [Mac 일일 예약 설정](MAC_BACKUP_GUIDE.md)은 목적지·공개키 지문·도구 경로·context·Compose 옵션을 명시해 실행기에 전달한다. 매일 09:30은 팀의 기존 선택이며 운영 Mac의 시간대·실행 계정을 확인해 별도로 등록한다. Windows 예약을 Mac 등록 완료로 보지 않는다.
 
 Drive에는 생성된 백업 파일을 저장한다. 실행 중인 PostgreSQL/NLP 원본 폴더를 직접 동기화하는 방식으로 바꾸지 않는다. 로컬 파일 생성과 Drive 동기화 완료를 구분하며, 운영 측 적용 후 동기화 완료·장비 밖에서의 접근·복구를 확인한다. [백업·복구 절차와 기존 로컬 검증 결과](BACKUP_RESTORE_GUIDE.md)를 따른다. 명세 필수 범위는 DB·파일의 일일 백업, 장비 밖 복사와 복구 절차이며 GPG는 현행 구현의 암호화 방식이다.
 

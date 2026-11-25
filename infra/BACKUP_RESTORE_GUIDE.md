@@ -24,6 +24,8 @@ bash infra/scripts/backup-spring-portal.sh \
 
 `BACKUP_*`는 백업을 실행하는 호스트 셸에 전달해야 한다. Compose의 `--env-file`은 이 셸에 변수를 자동으로 내보내지 않으므로 `.env.production`에 적는 것만으로 백업 경로가 설정되지는 않는다. 예약 작업에도 같은 실행 환경을 지정한다.
 
+Mac의 매일 09:30 예약 파일 생성·설정 전달·실행 상태 확인은 [Mac 일일 통합 백업 예약](MAC_BACKUP_GUIDE.md)을 따른다. 설정을 작성하는 것과 실제 Mac에 등록해 동기화까지 확인하는 것은 별도 단계다.
+
 ```sh
 bash infra/scripts/backup-spring-portal.sh \
   --env-file 'local-config/operator env/production.env' \
