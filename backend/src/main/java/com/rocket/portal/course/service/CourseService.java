@@ -365,7 +365,7 @@ public class CourseService {
     // ------------------------------------------------------------------ 도우미
 
     /**
-     * TODO(확인 필요): 보관된 과정의 변경은 명세서에 없다 → 찾을 수 없음으로 처리 (복원 후 변경)
+     * 명세서에 없어 정함: 보관된 과정의 변경은 찾을 수 없음으로 처리 (복원 후 변경)
      */
     private Course findLiveCourse(Long id) {
         return courses.findById(id).filter(c -> !c.isDeleted())

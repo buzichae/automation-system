@@ -16,7 +16,7 @@ public final class ConfigItems {
 
     /**
      * 템플릿 항목. 연결 문서(documentId)는 넣지 않는다 (v4 에서 문서는 NLP 원본이라 서버마다 ID 가 다름).
-     * TODO(추후 논의): 템플릿 화면 순서(sort_order)는 수정 API 에 없어 옮기지 않음. 새로 추가된 항목은 사업의 맨 뒤
+     * 임시안: 템플릿 화면 순서(sort_order)는 수정 API 에 없어 옮기지 않음. 새로 추가된 항목은 사업의 맨 뒤
      */
     public record TemplateItem(String business, String templateKey, String name, String stage, String area,
                                List<String> tags, BaseDateType baseDate, OffsetsDto offsets, Boolean needsReview,

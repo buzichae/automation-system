@@ -27,7 +27,7 @@ public record ErrorResponse(Body error) {
     public record Body(String code, String message, List<FieldError> fields) {
     }
 
-    /** 잘못된 입력 필드 하나. TODO(확인 필요): fields 항목 모양은 명세서에 없어 {field, message} 로 둠 */
+    /** 잘못된 입력 필드 하나. fields 항목 모양은 명세서에 없어 {field, message} 로 정함 */
     public record FieldError(String field, String message) {
     }
 }

@@ -40,13 +40,13 @@ public class AuthService {
     public Long login(String rawEmail, String password) {
         AuthProvider provider = authProvider.getIfAvailable();
         if (provider == null) {
-            // TODO(확인 필요): 시험용 로그인이 꺼진 경우의 응답 코드. 명세서에 없어 403 FORBIDDEN 으로 둠
+            // 명세서에 없어 정함: 시험용 로그인이 꺼진 경우의 응답 코드는 403 FORBIDDEN
             throw new BusinessException(ErrorCode.FORBIDDEN, "시험용 로그인이 꺼져 있습니다. (AUTH_MODE=test 일 때만 사용)");
         }
         String email = normalize(rawEmail);
         AuthProvider.VerifiedIdentity identity = provider.verify(email, password);
 
-        if (!domainPolicy.isAllowed(identity.email())) {
+        if (domainPolicy.isBlocked(identity.email())) {
             throw new BusinessException(ErrorCode.DOMAIN_NOT_ALLOWED);
         }
 

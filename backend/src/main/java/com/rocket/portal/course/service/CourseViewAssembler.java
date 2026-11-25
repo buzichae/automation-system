@@ -41,7 +41,7 @@ import java.util.stream.Collectors;
  * UNKNOWN_USER:이메일    시스템에 없는 이메일 (29번: 가입 승인되면 연결)
  * INACTIVE_USER:이메일   비활성 사용자가 담당자로 남음 (13번: 다른 담당자를 지정해야 함)
  * </pre>
- * TODO(추후 논의): UNASSIGNED_AREA 를 「할 일이 있는 영역」 기준으로, INACTIVE_USER 는 명세서에 없어 추가
+ * 임시안: UNASSIGNED_AREA 를 「할 일이 있는 영역」 기준으로, INACTIVE_USER 는 명세서에 없어 추가
  */
 @Component
 @RequiredArgsConstructor

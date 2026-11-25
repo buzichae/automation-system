@@ -91,7 +91,7 @@ public class AccountStatusFilter extends OncePerRequestFilter {
 
     /**
      * 승인 대기 계정이 부를 수 있는 API (01-auth.md).
-     * TODO(추후 논의): 승인 대기 계정의 /api/me 호출 — 임시안대로 가능
+     * 임시안: 승인 대기 계정도 /api/me 호출 가능
      */
     static boolean allowedWhilePending(HttpServletRequest request) {
         // 접두어(BASE_PATH, 예: /portal)를 뺀 경로

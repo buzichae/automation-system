@@ -103,7 +103,7 @@ public class CourseImportService {
     // ------------------------------------------------------------------ 미리보기
 
     /**
-     * TODO(추후 논의): dryRun=false 동작은 명세서에서 「확인 필요」 → 미리보기(dryRun=true)만 받고,
+     * 임시안: dryRun=false 동작은 명세서에서 「확인 필요」 → 미리보기(dryRun=true)만 받고,
      * 적용은 POST /api/admin/imports/{jobId}/apply 로만 한다 (오류 줄이 있으면 적용 불가라 미리보기를 거치게 함, 27번)
      */
     @Transactional

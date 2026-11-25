@@ -97,7 +97,7 @@ public class TemplateService {
         TaskTemplate template = templates.saveAndFlush(TaskTemplate.create(business.getId(),
                 templates.maxSortOrder(business.getId()) + 1, content, now));
 
-        // TODO(추후 논의): 새 템플릿 항목을 진행 중인 과정에 적용 → 임시안대로 종료되지 않은 과정에 생성
+        // 임시안: 새 템플릿 항목을 진행 중인 과정에 적용 → 종료되지 않은 과정에 생성
         SyncResult result = taskGeneration.syncTemplate(template,
                 courses.findByBusinessIdAndDeletedAtIsNullAndEndDateGreaterThanEqualOrderById(
                         business.getId(), LocalDate.now(clock)));

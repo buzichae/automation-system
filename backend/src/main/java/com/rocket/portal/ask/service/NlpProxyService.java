@@ -124,7 +124,7 @@ public class NlpProxyService {
         try (InputStream body = nlp.body()) {
             if (nlp.statusCode() == HttpServletResponse.SC_UNAUTHORIZED) {
                 // NLP 401 은 사용자 로그인이 아니라 서버 간 토큰·문맥 문제 → 브라우저가 로그인 만료로 오해하지 않게
-                // TODO(추후 논의): 명세서는 NLP 응답을 그대로 넘기라고 하지만 401 만 503 으로 바꿈
+                // 임시안: 명세서는 NLP 응답을 그대로 넘기라고 하지만 401 만 503 으로 바꿈
                 log.warn("NLP 인증 실패: {} {} (NLP_SERVICE_TOKEN 이 NLP 와 같은지 확인)", method, target);
                 throw new BusinessException(ErrorCode.NLP_UNAVAILABLE);
             }

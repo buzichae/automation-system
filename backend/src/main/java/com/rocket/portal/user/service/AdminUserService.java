@@ -187,7 +187,7 @@ public class AdminUserService {
     public ApproveResponse create(CurrentUser admin, UserCreateRequest request) {
         RolePolicy.requireAdmin(admin);
         String email = request.email().strip().toLowerCase(Locale.ROOT);
-        if (!domainPolicy.isAllowed(email)) {
+        if (domainPolicy.isBlocked(email)) {
             throw new BusinessException(ErrorCode.DOMAIN_NOT_ALLOWED);
         }
         users.findByEmail(email).ifPresent(existing -> {

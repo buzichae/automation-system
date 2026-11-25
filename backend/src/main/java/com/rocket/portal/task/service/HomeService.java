@@ -76,7 +76,7 @@ public class HomeService {
      * nextTask                               오늘 이후 마감인 미완료 중 가장 빠른 것 (기한 지남은 counts.overdue 로 따로 보여 줌)
      * week                                   이번 주 월~금. 그날 마감 수(완료 포함), 기한 지난 미완료 여부, 공휴일 이름
      * </pre>
-     * TODO(추후 논의): counts.courses 를 「끝나지 않은 담당 과정」으로 셈 (명세서는 구조만 제안)
+     * 임시안: counts.courses 를 「끝나지 않은 담당 과정」으로 셈 (명세서는 구조만 제안)
      */
     @Transactional(readOnly = true)
     public AssigneeHomeResponse assignee(CurrentUser user, String business) {

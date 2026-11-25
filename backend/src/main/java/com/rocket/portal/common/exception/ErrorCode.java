@@ -6,7 +6,7 @@ import org.springframework.http.HttpStatus;
 /**
  * API 오류 코드 (HTTP 상태 + 코드 + 한글 메시지).
  * 코드·메시지는 명세서 v4 README 공통 에러와 각 문서의 Errors 표를 따른다.
- * 새 코드가 필요하면 명세서에서 먼저 찾고, 없으면 TODO(확인 필요)로 남긴다.
+ * 새 코드가 필요하면 명세서에서 먼저 찾고, 없으면 「명세서에 없어 정함:」 주석으로 이유를 남긴다.
  */
 @Getter
 public enum ErrorCode {
@@ -21,7 +21,7 @@ public enum ErrorCode {
     OUT_OF_SCOPE(HttpStatus.FORBIDDEN, "담당 범위 밖의 요청입니다."),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "서버 오류"),
 
-    // TODO(확인 필요): 명세서에 없는 코드. 없는 경로·지원하지 않는 메서드도 같은 오류 형식으로 내려 주려고 둠
+    // 명세서에 없어 정함: 없는 경로·지원하지 않는 메서드도 같은 오류 형식으로 내려 주려고 둠
     NOT_FOUND(HttpStatus.NOT_FOUND, "요청한 경로를 찾을 수 없습니다."),
     METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "지원하지 않는 요청 방식입니다."),
 
@@ -35,11 +35,11 @@ public enum ErrorCode {
     USER_NOT_PENDING(HttpStatus.CONFLICT, "승인 대기 상태가 아닙니다."),
     LAST_ADMIN(HttpStatus.UNPROCESSABLE_CONTENT, "마지막 관리자는 제거할 수 없습니다."),
     NAME_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 이름입니다."),
-    // TODO(확인 필요): 명세서에 없는 코드. 영역 code 는 등록 후 못 바꾸는 유일 값이라 이름과 따로 알려 준다
+    // 명세서에 없어 정함: 영역 code 는 등록 후 못 바꾸는 유일 값이라 이름과 따로 알려 준다
     CODE_DUPLICATE(HttpStatus.CONFLICT, "이미 있는 코드입니다."),
-    // TODO(확인 필요): 명세서에 없는 코드. 승인 대기 계정은 승인·거절 API 로만 처리한다
+    // 명세서에 없어 정함: 승인 대기 계정은 승인·거절 API 로만 처리한다
     USER_PENDING(HttpStatus.CONFLICT, "승인 대기 사용자는 승인·거절로 처리합니다."),
-    // TODO(추후 논의): 명세서에 없는 코드. 사용자 미리 등록 (운영 측 답변 11/16, API 모양은 백엔드 제안)
+    // 임시안(명세서에 없는 코드): 사용자 미리 등록 (운영 측 답변 11/16, API 모양은 백엔드 제안)
     EMAIL_DUPLICATE(HttpStatus.CONFLICT, "이미 등록된 이메일입니다."),
 
     // 06-admin-users-master.md 휴무일 (메시지·코드는 명세서 제안 그대로)
@@ -53,7 +53,7 @@ public enum ErrorCode {
     TASK_NOT_CONFIRMABLE(HttpStatus.CONFLICT, "확인할 수 없는 할 일입니다."),
     TASK_NOT_CONFIRMED(HttpStatus.CONFLICT, "확인된 할 일이 아닙니다."),
     TASK_NOT_ALWAYS(HttpStatus.CONFLICT, "상시 업무에만 메모를 남길 수 있습니다."),
-    // TODO(추후 논의): 명세서에 없는 코드. 공통 업무 맡기 (운영 측 답변 11/16, API 모양은 백엔드 제안)
+    // 임시안(명세서에 없는 코드): 공통 업무 맡기 (운영 측 답변 11/16, API 모양은 백엔드 제안)
     TASK_NOT_COMMON(HttpStatus.CONFLICT, "영역이 정해진 할 일은 과정 담당 배정으로 맡습니다."),
     TASK_ALREADY_CLAIMED(HttpStatus.CONFLICT, "이미 다른 담당자가 맡은 할 일입니다."),
     OWNER_NOT_ASSIGNEE(HttpStatus.UNPROCESSABLE_CONTENT, "이 과정의 담당자만 맡을 수 있습니다."),

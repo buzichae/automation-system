@@ -11,6 +11,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.io.Serial;
 import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
@@ -67,6 +68,9 @@ public class SpecialDayClient {
 
     /** 실패 이유 (사람이 읽는 문장, 키·주소 없음) */
     public static class SpecialDayException extends RuntimeException {
+        @Serial
+        private static final long serialVersionUID = 1L;
+
         public SpecialDayException(String message) {
             super(message);
         }

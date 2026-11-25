@@ -182,8 +182,8 @@ public class DummyDataSeeder {
                 }
                 fileSize = size(pdf);
             }
-            // TODO(문서 기능): PDF 를 FILE_STORAGE_PATH 로 복사하고 텍스트 추출(NLP)을 요청한 뒤 file_path·page_count·extract_status 갱신.
-            //                  지금은 메타데이터만 넣고, 파일 문서는 추출 전 상태(PROCESSING)로 둔다.
+            // 문서 파일 저장·텍스트 추출은 NLP 가 맡는다 (문서 API 는 NLP 로 넘김, ask/).
+            // 여기서는 템플릿 연결용 메타데이터만 넣고, 파일 문서는 추출 전 상태(PROCESSING)로 둔다.
             Map<String, Object> p = new HashMap<>();
             p.put("title", title);
             p.put("typeId", typeIds.get(r.required("doc_type")));
