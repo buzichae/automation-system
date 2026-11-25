@@ -347,11 +347,15 @@ Slack으로 사용률·기준값·사용 가능한 용량만 전송합니다. �
 
 ### Mac 자동 검사 설정 준비 (실기기 설치 전)
 
+운영 측 안내에 따른 [M1·8GB 인계 설정](PRODUCTION_GUIDE.md#운영-측-인계-설정--m1-imac메모리-8gb)에 백업 목적지·서비스별 메모리 상한·디스크 경고 권장값을 모았습니다.
+
 `build-macos-disk-agent.py`는 launchd 사용자 에이전트 plist만 생성하며 설치/실행하지 않습니다. Python 3.10 이상을 설치한 대상 Mac의 저장소 루트에서 실행해야 Python과 저장소의 절대 경로가 맞습니다.
 
 ```sh
 python3 infra/scripts/build-macos-disk-agent.py
 ```
+
+운영 데이터가 다른 경로에 있거나 기준을 조정할 때는 `--path '/실제/운영 데이터 폴더' --threshold 80 --cooldown-hours 6`을 추가합니다. 세 값은 plist에서 실행 스크립트와 실제 검사기까지 전달됩니다. 기준은 1~100%, 반복 경고 억제 시간은 1~168시간입니다. 기존 plist는 덮어쓰지 않으므로 변경 전 검토·보관하고 새 설정은 대상 Mac에 다시 등록해야 합니다.
 
 기본은 미전송 설정입니다. `local-data/launchd/local.ax-portal-team2.disk-alert.plist`를 생성하고 시작 시 1회 및 매시간 검사를 구성합니다. 같은 파일이 있으면 덮어쓰지 않습니다. 공백/한글 경로는 plist 라이브러리로 처리하며 URL은 plist에 넣지 않습니다.
 

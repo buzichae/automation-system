@@ -1,4 +1,5 @@
 import importlib.util
+import io
 from pathlib import Path
 import plistlib
 import tempfile
@@ -32,6 +33,32 @@ class AgentTests(unittest.TestCase):
         payload = builder.build_plist(Path('/tmp/project'), '/usr/bin/python3', True)
         self.assertIn('--send-slack', payload['ProgramArguments'])
 
+    def test_configured_values_reach_monitor_from_generated_plist(self):
+        target = Path('/tmp/portal data/업무 자료').resolve()
+        payload = builder.build_plist(Path('/tmp/project'), '/usr/bin/python3',
+                                      path=target, threshold=75, cooldown_hours=12)
+        loaded = plistlib.loads(plistlib.dumps(payload))
+        with patch.object(runner.subprocess, 'run', return_value=subprocess.CompletedProcess([], 0)) as child:
+            self.assertEqual(runner.main(loaded['ProgramArguments'][3:]), 0)
+            command = child.call_args.args[0]
+            self.assertEqual(command[command.index('--path') + 1], str(target))
+            self.assertEqual(command[command.index('--threshold') + 1], '75')
+            self.assertEqual(command[command.index('--cooldown-hours') + 1], '12')
+
+    def test_invalid_settings_fail_before_files_or_child_process(self):
+        for entry in (builder, runner):
+            for argv in (['--threshold', '0'], ['--threshold', '101'],
+                         ['--cooldown-hours', '0'], ['--cooldown-hours', '169']):
+                with self.subTest(entry=entry.__name__, argv=argv), \
+                     patch('sys.stderr', new_callable=io.StringIO), \
+                     patch.object(Path, 'mkdir') as mkdir, \
+                     patch.object(runner.subprocess, 'run') as child:
+                    with self.assertRaises(SystemExit) as result:
+                        entry.main(argv)
+                    self.assertEqual(result.exception.code, 2)
+                    mkdir.assert_not_called()
+                    child.assert_not_called()
+
     def test_private_secret_and_broad_permissions_rejected(self):
         with tempfile.TemporaryDirectory() as directory:
             secret = Path(directory) / 'secret.txt'
@@ -47,6 +74,9 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(runner.main([]), 0)
             secret.assert_not_called()
             self.assertNotIn('--send-slack', child.call_args.args[0])
+            command = child.call_args.args[0]
+            self.assertEqual(command[command.index('--threshold') + 1], '80')
+            self.assertEqual(command[command.index('--cooldown-hours') + 1], '6')
 
 
 if __name__ == '__main__':

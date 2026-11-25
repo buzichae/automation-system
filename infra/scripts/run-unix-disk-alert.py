@@ -23,13 +23,18 @@ def load_webhook(secret_file):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--send-slack", action="store_true")
+    parser.add_argument("--path", type=Path, default=ROOT / "local-data")
+    parser.add_argument("--threshold", type=int, default=80, choices=range(1, 101), metavar="1..100")
+    parser.add_argument("--cooldown-hours", type=int, default=6, choices=range(1, 169), metavar="1..168")
     args = parser.parse_args(argv)
     print(datetime.now(timezone.utc).isoformat(), flush=True)
     try:
         environment = os.environ.copy()
         if args.send_slack and not environment.get("DISK_ALERT_SLACK_WEBHOOK_URL"):
             environment["DISK_ALERT_SLACK_WEBHOOK_URL"] = load_webhook(ROOT / "local-data/disk-alert-webhook.txt")
-        command = [sys.executable, "-B", str(ROOT / "infra/scripts/notify-disk-usage.py")]
+        command = [sys.executable, "-B", str(ROOT / "infra/scripts/notify-disk-usage.py"),
+                   "--path", str(args.path), "--threshold", str(args.threshold),
+                   "--cooldown-hours", str(args.cooldown_hours)]
         if args.send_slack:
             command.append("--send-slack")
         result = subprocess.run(command, env=environment, timeout=60, check=False)

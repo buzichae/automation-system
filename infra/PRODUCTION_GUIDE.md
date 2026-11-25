@@ -111,6 +111,61 @@ docker compose --env-file .env.production -f infra/compose.production.yaml run -
 
 메모리 기본 상한 합계는 5.25GiB이며 실제 사용량을 뜻하지 않는다. 운영 Mac에서는 런타임·OS·다른 서비스의 여유를 포함해 측정 후 조정한다. 이 파일에 CPU 아키텍처를 고정하지 않았으며 Apple Silicon에서의 이미지 빌드·실행은 실기기로 확인해야 한다.
 
+## 운영 측 인계 설정 — M1 iMac·메모리 8GB
+
+운영 측 안내에 따라 백업은 운영 Mac에 동기화된 Google Drive 폴더에 저장하고, 개발 단계에서는 일반 로컬 폴더로 시험할 수 있다. 포털과 CI 러너가 같은 8GB 장비를 사용하므로 아래 값은 **적용 후 실측할 시작 권장값**이다. 실제 Mac에서 여유 있게 실행된다는 성능 보증이나 운영 적용 완료 기록은 아니다.
+
+| 설정 위치 | 설정 | 시작 권장값·적용 범위 |
+| --- | --- | --- |
+| `.env.production` | `DB_MEMORY_LIMIT` | `1g` |
+| `.env.production` | `SPRING_MEMORY_LIMIT` | `1g` |
+| `.env.production` | `NLP_MEMORY_LIMIT` | `3g` |
+| `.env.production` | `FRONTEND_MEMORY_LIMIT` | `256m` |
+| `.env.production` | `JAVA_TOOL_OPTIONS` | `-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError` |
+| 백업 실행 호스트 셸·예약 작업 | `BACKUP_DIR` | 운영: Drive 동기화 폴더 안의 백업 전용 하위 폴더 절대 경로. 시험: 별도 로컬 폴더 |
+| 같은 백업 실행 환경 | `BACKUP_RETENTION_DAYS` | `14`. 새 백업 성공 후 이 도구의 기한 지난 백업만 정리 |
+| 같은 백업 실행 환경 | `BACKUP_GPG_RECIPIENT` | 현행 암호화 도구가 사용할 공개키 전체 지문. 시험에는 시험용 키 사용 가능 |
+| Mac 디스크 에이전트 생성 옵션 | `--path` | 실제 `PORTAL_DATA_DIR`와 같은 호스트 경로. 기본 `local-data`와 다른 디스크면 반드시 지정 |
+| 같은 생성 옵션 | `--threshold` | `80`(%). 사용률이 기준 이상이면 경고 |
+| 같은 생성 옵션 | `--cooldown-hours` | `6`. 같은 경로의 전송 성공 후 반복 경고 억제 시간 |
+
+네 서비스의 상한 합계 5.25GiB에는 CI 작업·Docker/Colima VM·macOS 메모리가 포함되지 않는다. 남는 명목상 2.75GiB가 충분하다고 가정하지 않는다. Colima에 장비의 8GB 전체를 배정하지 말고, 포털 단독 실행과 CI 동시 실행을 구분해 측정한다. 운영 측은 무거운 빌드·테스트의 동시 실행을 줄이고 메모리 압력/OOM이 생기면 CI 부하와 서비스 상한을 함께 조정한다. Java 힙 외 메모리도 Spring 상한에 포함된다.
+
+메모리 변경 후 위 실행 명령으로 구성을 다시 적용한다. `docker stats --no-stream`, Mac 메모리 압력·스왑, Colima 사용량을 함께 본다. 최초 NLP 모델 로딩과 실제 문서 처리 중 정상 응답·컨테이너의 `OOMKilled` 여부도 확인한다. VM 메모리/디스크 크기와 CI 러너 상한은 이 Compose 파일의 관리 범위 밖이다.
+
+### 백업 경로 적용
+
+저장소 루트 Bash에서 기존 백업 시험 환경에 준비된 시험용 키로 실행하는 예시다. 운영에서는 목적지를 운영 측의 동기화 폴더로 바꾸고 복구 키 관리도 확인한다.
+
+```sh
+export BACKUP_DIR="$PWD/local-data/operator-backup-test"
+export BACKUP_RETENTION_DAYS=14
+export BACKUP_GPG_RECIPIENT='<준비된 공개키의 전체 지문>'
+bash infra/scripts/backup-spring-portal.sh \
+  --env-file .env.production -f infra/compose.production.yaml
+```
+
+`BACKUP_*`는 **호스트 스크립트의 환경변수**다. `.env.production`에 적는 것만으로 백업 셸이나 예약 작업에 전달되지 않는다. 실제 일일 예약에도 같은 값·작업 경로·Compose 프로젝트 선택을 지정한다. 매일 09:30은 팀의 기존 선택이며 운영 Mac의 시간대·실행 계정을 확인해 별도로 등록한다. Windows 예약을 Mac 등록 완료로 보지 않는다.
+
+Drive에는 생성된 백업 파일을 저장한다. 실행 중인 PostgreSQL/NLP 원본 폴더를 직접 동기화하는 방식으로 바꾸지 않는다. 로컬 파일 생성과 Drive 동기화 완료를 구분하며, 운영 측 적용 후 동기화 완료·장비 밖에서의 접근·복구를 확인한다. [백업·복구 절차와 기존 로컬 검증 결과](BACKUP_RESTORE_GUIDE.md)를 따른다. 명세 필수 범위는 DB·파일의 일일 백업, 장비 밖 복사와 복구 절차이며 GPG는 현행 구현의 암호화 방식이다.
+
+### 디스크 경고 기준 적용
+
+Python 3.10 이상이 설치된 **대상 Mac**에서 실제 운영 데이터의 호스트 경로로 바꿔 생성한다.
+
+```sh
+python3 infra/scripts/build-macos-disk-agent.py \
+  --path '/실제/운영 데이터 폴더' --threshold 80 --cooldown-hours 6
+```
+
+미전송 모드의 plist만 만들며 설치하지 않는다. 시작 시 1회·매시간 검사한다. 실제 Slack 전송은 `--send-slack`을 명시해 생성하고 대상 Mac에 비밀 URL을 별도로 준비해야 한다. [Mac 자동 검사 설정](README.md#mac-자동-검사-설정-준비-실기기-설치-전)의 설치·권한 안내를 따른다. 경로·기준값 변경 시 기존 plist를 검토·보관한 뒤 다시 생성하고 설치된 에이전트도 다시 등록한다. 기존 파일은 자동 덮어쓰지 않는다.
+
+검사는 지정한 호스트 폴더가 속한 파일시스템을 측정한다. Colima VM 내부 디스크/이미지·빌드 캐시의 잔여 공간과 Drive 계정 저장 용량을 대신 검사하지 않는다. CI 캐시는 운영 측이 별도로 관찰하며 데이터 폴더를 자동 삭제하지 않는다.
+
+설정 연결·옵션 전달·실패 경계는 로컬/오프라인 검사로 확인할 수 있다. 실제 M1/ARM64 실행, CI 동시 부하, Mac 부팅 후 복구·일일 예약·Drive 동기화·디스크 알림 수신은 운영 측 적용 후 확인한다. 로컬 시험 허용을 운영 검증의 완료나 면제로 표시하지 않는다.
+
+2026-11-25 인계 설정 검증: Windows에서 Compose 설정 검사 10개와 백업 경로/실패 처리 검사 6개, 네트워크를 차단한 Linux 컨테이너에서 Unix 디스크 검사 11개가 통과했다. 사용자 지정 경로(공백·한글 포함)·경고 75%·중복 억제 12시간이 plist부터 검사기 호출까지 전달됐고, 범위 밖 설정은 실행 전에 거절됐다. 백업 검사의 GPG/Docker는 대역이며 새 실제 백업·Drive 복사나 Mac 설치를 수행한 결과는 아니다. 기존 실제 백업·복구 기록은 별도 가이드를 따른다.
+
 ## 로컬 검증 결과 — 2026-11-20
 
 Windows Docker Desktop의 Linux 컨테이너에서 기존 개발 프로젝트와 분리한 `ax-portal-production-check` 프로젝트로 검증했다. 접속 경로는 기본값 대신 `/itlab/portal`, 호스트 포트는 `54587`, 데이터는 별도의 빈 `local-data/production-compose-check-20261120/data` 폴더를 사용했다. 실제 비밀번호·토큰과 검증 자료는 Git에서 제외했다.

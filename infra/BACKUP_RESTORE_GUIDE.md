@@ -2,6 +2,8 @@
 
 저장소 루트의 Bash에서 실행한다. Windows는 Git Bash를 사용한다. 운영 구성 준비는 [운영 안내](PRODUCTION_GUIDE.md)를 따른다. Docker Compose와 GnuPG가 필요하며 백업 대상의 `db`·`nlp` 서비스가 실행 중이어야 한다.
 
+운영 측은 운영 Mac의 Google Drive 동기화 폴더를 목적지로 사용할 예정이며, 시험은 일반 로컬 폴더로 진행해도 된다고 안내했다. 개발 단계에서 별도 공유 저장소를 만들 필요는 없다. `BACKUP_DIR`로 목적지를 바꾸며 실제 Drive 동기화·운영 일일 예약은 운영 측 적용 후 확인한다. GPG·공개키는 현행 도구의 암호화 방식이며 명세가 특정 도구를 지정한 것은 아니다. [운영 인계 설정](PRODUCTION_GUIDE.md#운영-측-인계-설정--m1-imac메모리-8gb)에 설정 위치와 권장값을 정리했다.
+
 ## 백업 대상 선택
 
 `backup-spring-portal.sh`의 인수는 Docker Compose의 전역 옵션으로 그대로 전달한다. DB 덤프·덤프 목록 검사·NLP 스냅샷에 모두 같은 환경 파일과 프로젝트를 사용한다. 옵션이 없으면 기존 세 파일의 개발 구성을 사용하며 `SPRING_LOCAL_ENV_FILE`도 계속 지원한다.
@@ -19,6 +21,8 @@ bash infra/scripts/backup-spring-portal.sh \
 ```
 
 사용자 지정 프로젝트 이름으로 기동했다면 백업에도 동일한 `-p`를 붙인다. 공백을 포함한 경로는 따옴표로 감싼다.
+
+`BACKUP_*`는 백업을 실행하는 호스트 셸에 전달해야 한다. Compose의 `--env-file`은 이 셸에 변수를 자동으로 내보내지 않으므로 `.env.production`에 적는 것만으로 백업 경로가 설정되지는 않는다. 예약 작업에도 같은 실행 환경을 지정한다.
 
 ```sh
 bash infra/scripts/backup-spring-portal.sh \
