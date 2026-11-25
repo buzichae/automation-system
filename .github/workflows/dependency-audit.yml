@@ -1,0 +1,105 @@
+name: Dependency security audit
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  spring-audit:
+    name: Spring resolved dependency audit
+    runs-on: [self-hosted, linux, itlab-fast]
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set the task-local audit directory
+        run: echo "AUDIT_DIR=$RUNNER_TEMP/ax-portal-spring-audit-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify pinned OSV-Scanner for the runner architecture
+        run: python -B infra/scripts/install-osv-scanner.py --output "$AUDIT_DIR/osv-scanner"
+      - name: Resolve Spring production, compiler and test dependencies
+        run: >-
+          bash backend/gradlew -p backend --no-daemon --console=plain
+          --project-cache-dir "$AUDIT_DIR/gradle-project"
+          -I "$PWD/infra/scripts/export-audit-dependencies.gradle"
+          -PauditOutput="$AUDIT_DIR/spring.osv-scanner.json" exportAuditDependencies
+      - name: Fail on known dependency vulnerabilities or scanner errors
+        run: >-
+          "$AUDIT_DIR/osv-scanner" scan source --format json
+          --output-file "$AUDIT_DIR/spring-audit.json"
+          --all-packages --all-vulns --no-ignore --no-resolve
+          --lockfile "osv-scanner:$AUDIT_DIR/spring.osv-scanner.json"
+      - name: Summarize the audit result
+        if: ${{ always() && !cancelled() && env.AUDIT_DIR != '' }}
+        run: python -B infra/scripts/summarize-dependency-audit.py "$AUDIT_DIR/spring-audit.json"
+      - name: Preserve dependency inventory and audit result
+        if: ${{ always() && env.AUDIT_DIR != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: spring-dependency-audit-${{ github.run_attempt }}
+          path: ${{ env.AUDIT_DIR }}/*.json
+          retention-days: 14
+          if-no-files-found: warn
+
+  nlp-audit:
+    name: NLP service dependency audit (${{ matrix.target }})
+    runs-on: [self-hosted, linux, itlab-fast]
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [aarch64-unknown-linux-gnu, x86_64-unknown-linux-gnu]
+    env:
+      AUDIT_TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@v6
+      - name: Set the task-local audit directory
+        run: echo "AUDIT_DIR=$RUNNER_TEMP/ax-portal-nlp-audit-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${AUDIT_TARGET}" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify pinned OSV-Scanner for the runner architecture
+        run: python -B infra/scripts/install-osv-scanner.py --output "$AUDIT_DIR/osv-scanner"
+      - name: Install the pinned dependency resolver in a task-local environment
+        run: |
+          python -m venv "$AUDIT_DIR/tools"
+          "$AUDIT_DIR/tools/bin/python" -m pip install --disable-pip-version-check uv==0.13.10
+      - name: Resolve the complete NLP service dependency tree without installation
+        run: >-
+          "$AUDIT_DIR/tools/bin/uv" pip compile nlp/requirements-service.txt
+          --python-version 3.13 --python-platform "$AUDIT_TARGET"
+          --no-python-downloads --only-binary=:all: --no-header --no-annotate --upgrade
+          --cache-dir "$AUDIT_DIR/uv-cache" --output-file "$AUDIT_DIR/nlp-requirements.txt"
+      - name: Fail on known dependency vulnerabilities or scanner errors
+        run: >-
+          "$AUDIT_DIR/osv-scanner" scan source --format json
+          --output-file "$AUDIT_DIR/nlp-audit.json"
+          --all-packages --all-vulns --no-ignore --no-resolve
+          --lockfile "requirements.txt:$AUDIT_DIR/nlp-requirements.txt"
+      - name: Summarize the audit result
+        if: ${{ always() && !cancelled() && env.AUDIT_DIR != '' }}
+        run: python -B infra/scripts/summarize-dependency-audit.py "$AUDIT_DIR/nlp-audit.json"
+      - name: Preserve dependency inventory and audit result
+        if: ${{ always() && env.AUDIT_DIR != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: nlp-dependency-audit-${{ matrix.target }}-${{ github.run_attempt }}
+          path: |
+            ${{ env.AUDIT_DIR }}/*.json
+            ${{ env.AUDIT_DIR }}/nlp-requirements.txt
+          retention-days: 14
+          if-no-files-found: warn

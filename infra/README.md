@@ -4,6 +4,7 @@
 - [운영 Mac·HTTPS 연결](MAC_HTTPS_GUIDE.md): TLS 프록시 연결용 override와 Secure 쿠키·전달 헤더 점검.
 - [운영 Compose 암호화 백업·복구](BACKUP_RESTORE_GUIDE.md): 백업 대상 선택과 별도 빈 환경 복원 절차.
 - [전체 서비스 로그 14일 보관](LOG_RETENTION_GUIDE.md): 호스트 로그 수집·조회·보관 정리와 Mac 자동 실행 등록 절차. 실제 Mac 설치는 별도 확인.
+- [Spring·NLP 의존성 취약점 검사](DEPENDENCY_AUDIT_GUIDE.md): 운영 의존성 해석, OSV 검사, 실패 판정과 수동 실행.
 - [보안 점검 결과와 후속 검수표](SECURITY_REVIEW.md): 2026-11-03 운영 기반 1차 점검. 전체 서비스 보안 통과를 의미하지 않습니다.
 - [장비 이전 절차서](MIGRATION_GUIDE.md): 현재 DB 기준 초안, 전체 서비스/운영 Mac 이전은 미검증.
 - [데이터 보존 업데이트 절차](UPGRADE_GUIDE.md): 백업·적용·확인·실패 시 복귀 순서, 실제 운영 업데이트는 미실행.
@@ -196,9 +197,11 @@ NLP가 꺼진 상태에서 풀어낸 `nlp-state`를 비어 있는 NLP 상태 경
 
 `.github/workflows/spring-backend.yml`은 Spring 소스, Gradle 설정, 시드 파일 또는 워크플로가 바뀔 때 Java 21에서 `test bootJar`를 실행합니다. 공통 업무 규칙 테스트를 포함하며, PostgreSQL이 필요한 테스트는 Testcontainers로 별도 pgvector 컨테이너를 띄웁니다. 이 작업은 Docker를 사용할 수 있는 `itlab` 러너에서 실행합니다.
 
-프론트 단위/E2E 테스트와 Java·NLP 선택 의존성의 취약점 검사는 후속 작업입니다.
+`.github/workflows/dependency-audit.yml`은 Spring 운영·컴파일·테스트 의존성과 운영 NLP의 임베딩·PDF 포함 전이 의존성을 검사합니다. NLP는 Linux ARM64·x64를 각각 해석합니다. OSV-Scanner 2.7.1 바이너리 SHA-256을 검증하고, 취약점·해석/조회 오류·빈 결과는 실패로 처리합니다. 결과와 목록은 Actions artifact에 14일 보관합니다. 추가 런타임 의존성이나 Docker 실행은 필요하지 않습니다. 자세한 범위·도구 라이선스·수동 실행은 [의존성 검사 안내](DEPENDENCY_AUDIT_GUIDE.md)를 따릅니다.
 
-이 CI는 배포하거나 main 병합을 자동으로 차단하지 않습니다. 병합 차단은 저장소 관리자가 별도로 필수 검사 규칙을 설정해야 합니다.
+프론트 단위/E2E 테스트는 후속 작업입니다.
+
+CI가 배포하거나 병합 버튼을 자동으로 잠그지는 않습니다. 무료 비공개 조직 저장소의 보호 규칙 제한에 대한 운영 측 답변대로, 팀원 1명 이상 리뷰와 모든 해당 CI 통과를 확인한 뒤 병합합니다. 실패 PR은 병합하지 않습니다.
 
 ## DB 수동 백업
 

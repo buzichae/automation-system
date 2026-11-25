@@ -92,3 +92,5 @@ jobs:
         run: python -B infra/scripts/check-https-portal.py --help
       - name: Test service log archives, replay and fourteen-day retention offline
         run: python -B -m unittest discover -s infra/tests -p 'test_portal_logs.py' -v
+      - name: Test scanner integrity checks and audit failure handling offline
+        run: python -B -m unittest discover -s infra/tests -p 'test_dependency_audit.py' -v

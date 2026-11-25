@@ -18,6 +18,7 @@ docker compose --env-file .env.production -f infra/compose.production.yaml up -d
 - [Spring 백엔드·환경변수·메모리](docs/SPRING_BACKEND.md)
 - [Spring 백엔드 API](docs/SPRING_API.md)
 - [Spring 백엔드 의존성 라이선스](docs/SPRING_DEPENDENCIES.md)
+- [Spring·NLP 의존성 취약점 CI와 수동 검사](infra/DEPENDENCY_AUDIT_GUIDE.md)
 - [NLP 모듈·검색 검증](nlp/README.md)
 
 ## 기존 FastAPI 물어보기 포털
