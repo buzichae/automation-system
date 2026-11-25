@@ -22,8 +22,8 @@ export function DueDate({ dueDate, rawDate, shiftReason, emptyLabel = '-', class
     );
   }
   return (
-    <div className={cn('inline-flex w-36 flex-col items-end gap-0.5', className)} {...props}>
-      <div className="flex items-center gap-2 self-stretch text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">
+    <div className={cn('inline-flex min-w-36 flex-col items-end gap-0.5', className)} {...props}>
+      <div className="flex items-center gap-2 self-stretch whitespace-nowrap text-lg font-bold leading-7 text-zinc-900 dark:text-greyscale-50">
         <span>{dueDate}</span>
         <span>({weekdayLabel(dueDate)})</span>
       </div>
