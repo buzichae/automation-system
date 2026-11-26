@@ -26,6 +26,7 @@ docker compose --env-file .env.production up -d --build --wait --wait-timeout 65
 
 새 저장소에는 스키마와 빈 NLP 지식만 만들고 업무 예시는 자동 입력하지 않습니다. 기존 개발 데이터의 이전은 별도 백업·복원으로 진행합니다. HTTPS, 운영 측 인증 연계, 실제 Mac·부팅 복구 검증은 배포 안내의 후속 항목입니다.
 
+- [관리자 매뉴얼 (화면 사용법)](docs/ADMIN_MANUAL.md)
 - [개발용 Spring·NLP·프록시 실행](infra/README.md)
 - [운영 측 배포·검증 인계](infra/OPERATOR_HANDOFF.md)
 - [Spring 백엔드·환경변수·메모리](docs/SPRING_BACKEND.md)
