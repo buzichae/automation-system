@@ -128,6 +128,43 @@ docker compose --env-file .env.production up -d --build --wait --wait-timeout 65
 | [연동 API](docs/SPRING_API.md#8-연동-api-integration) | 서비스 토큰 발급·폐기, 과정 요약, 호출 기록 |
 | [물어보기·문서](docs/SPRING_API.md#9-물어보기문서-nlp로-넘김-ask) | 질문, 문서 업로드·열람, 지식 관리 (NLP로 전달) |
 
+## 클라우드 산출물
+
+담당: **이동제**. Docker Compose 통합 실행, 배포·백업·복구, HTTPS 프록시 구성, CI, 운영 관찰과 보안 점검을 맡았습니다. 명세의 클라우드 제출 산출물인 **배포 가이드·백업 스크립트·보안 점검 결과**와 운영 인계 자료는 아래에서 확인할 수 있습니다.
+
+| 산출물 | 파일 | 내용 |
+|---|---|---|
+| 통합 실행 구성 | [루트 Compose](compose.yaml), [운영 Compose](infra/compose.production.yaml) | PostgreSQL·Spring·NLP·Nginx 프론트 네 서비스를 함께 실행. 호스트 일반 폴더에 데이터 저장, 서비스별 메모리 상한·헬스체크·재시작 정책 설정 |
+| 배포 가이드 | [운영 구성·환경변수](infra/PRODUCTION_GUIDE.md), [Mac·HTTPS 연결](infra/MAC_HTTPS_GUIDE.md) | 최초 준비, 실행·정지, 포트·메모리 설정, TLS 프록시 뒤 동작과 쿠키·인증 점검 |
+| 백업 스크립트·복구 절차 | [통합 백업 스크립트](infra/scripts/backup-spring-portal.sh), [백업·복구 가이드](infra/BACKUP_RESTORE_GUIDE.md), [Mac 일일 예약](infra/MAC_BACKUP_GUIDE.md) | PostgreSQL 덤프·NLP SQLite·등록 PDF 통합 암호화 백업, 실패 시 기존 백업 보존, 별도 빈 대상 복구와 매일 09:30 예약 설정 |
+| 보안 점검 결과 | [통합 보안 점검 보고서](infra/SECURITY_REVIEW.md) | OWASP Top 10 대응표와 인증·세션·권한·업로드·비밀값·네트워크 등 17개 점검 항목의 근거와 남은 조치 |
+| 운영 관찰 | [서비스 로그 14일 보관](infra/LOG_RETENTION_GUIDE.md), [Mac/Linux 디스크·Slack 경고](infra/README.md#maclinux-디스크-사용량-검사) | 네 서비스 로그의 호스트 수집·조회·보관 정리, 디스크 경고 기준·반복 억제·Mac 자동 실행 설정 |
+| 재시작 복구 | [Mac 로그인 후 포털 복구](infra/MAC_STARTUP_GUIDE.md) | 승인된 Docker context의 기존 네 컨테이너 시작과 healthy 대기, 실행 상태·마지막 성공 시각 기록 |
+| 장비 이전·업데이트 | [이전 절차서](infra/MIGRATION_GUIDE.md), [데이터 보존 업데이트](infra/UPGRADE_GUIDE.md) | 기존 데이터 백업, 별도 대상 복구·비교·전환, 버전 갱신과 실패 시 복귀 절차 |
+| CI·의존성 검사 | [CI 워크플로](.github/workflows/ci.yml), [Spring 테스트·빌드](.github/workflows/spring-backend.yml), [의존성 검사 안내](infra/DEPENDENCY_AUDIT_GUIDE.md) | 프론트 lint·빌드·audit, NLP 테스트·패키지, Compose·운영 스크립트 검사, Spring 테스트·빌드, Spring 의존성과 NLP ARM64·x64 의존성 취약점 검사 |
+| 운영 측 인계 | [운영 배포와 검증 인계](infra/OPERATOR_HANDOFF.md) | 운영 입력값·설정 시작값·적용 순서·담당자와 실제 장비 검증 결과 기록표 |
+
+### 백업과 디스크 경고 설정
+
+아래 항목은 **호스트 스크립트·예약 작업용 설정**입니다. 위 서비스 환경변수 표의 Compose `--env-file`만으로 호스트 작업에 자동 전달되지 않습니다. 실제 경로·공개키 지문·Webhook은 각 가이드에 따라 비공개 실행 환경에서 준비합니다.
+
+| 설정 | 용도·기본값 |
+|---|---|
+| `BACKUP_DIR` | 백업 전용 폴더의 절대 경로. 운영은 Mac의 Drive 동기화 폴더, 로컬 시험은 별도 일반 폴더 |
+| `BACKUP_GPG_RECIPIENT` | 운영 측과 대조한 백업 암호화용 공개키의 전체 지문 |
+| `BACKUP_RETENTION_DAYS` | 기본 `14`일. 새 백업 성공 후 이 도구가 만든 기한 지난 백업만 정리 |
+| `DISK_ALERT_SLACK_WEBHOOK_URL` | 디스크 경고 전용 호스트 환경변수. 업무 알림용 `ALERT_WEBHOOK_URL`과 별도이며 저장소에 기록하지 않음 |
+| 디스크 검사 `--path`, `--threshold`, `--cooldown-hours` | 실제 데이터 파일시스템 경로, 기본 사용률 `80`%, 반복 경고 억제 `6`시간 |
+
+09:30·백업 보관 14일·디스크 80%는 팀이 정한 설정값이며 명세가 지정한 숫자는 아닙니다. 서비스 로그 최소 14일 보관은 별도의 로그 수집기로 처리합니다. Drive에는 생성된 백업 파일을 동기화하며 실행 중인 DB·NLP 원본 폴더를 직접 동기화하지 않습니다.
+
+### 검증 결과와 운영 인계 범위
+
+- **통합 실행·데이터 보존**: 2026-11-25 Windows Docker Desktop의 Linux 컨테이너에서 루트 Compose의 네 서비스 healthy, 로그인·할 일 목록·문서 업로드·PDF 열람을 확인했습니다. 네 컨테이너 재생성 후 DB·NLP·PDF와 로그인 세션 유지도 확인했습니다 ([실행 기록](infra/PRODUCTION_GUIDE.md#루트-compose-실제-기동-재검증--2026-11-25)).
+- **HTTPS·백업 및 복구**: 2026-11-23 격리 환경에서 TLS 프록시 뒤 인증·쿠키·CSRF·PDF 접근 통제를 확인했고, 암호화 백업을 별도 빈 대상에 복구해 PostgreSQL 35개·NLP 5개 테이블과 PDF를 비교했습니다 ([HTTPS 가이드](infra/MAC_HTTPS_GUIDE.md), [복구 기록](infra/BACKUP_RESTORE_GUIDE.md#실제-암호화복구-리허설--2026-11-23)).
+- **보안 점검**: 2026-11-25 보고서 기준 17개 항목 중 확인 7개·부분 확인 9개·보완 필요 1개입니다. 같은 날짜 기록의 Git 비밀값 패턴 검사와 Spring/NLP 의존성 취약점 검사는 탐지 0건이며, 검사 범위와 한계는 보고서를 따릅니다.
+- **운영 측 적용 대기**: 실제 M1·8GB Mac의 CI 동시 부하, 외부 도메인·HTTPS, Colima 준비·재부팅 복구, 상시 로그 수집·14일 보관, 디스크 경고 수신, 09:30 예약·Drive 장비 밖 복사와 빈 Mac 전체 복구 시간은 운영 측 확인 항목입니다. Mac 예약·기동 도구는 생성기·실행기와 가이드를 준비한 상태이며 실제 Mac 설치·검증 완료를 뜻하지 않습니다 ([운영 결과 기록표](infra/OPERATOR_HANDOFF.md#운영-결과-기록표)).
+
 ## AI 활용 기록
 
 | 직무 | 도구 | 활용 |
@@ -135,6 +172,7 @@ docker compose --env-file .env.production up -d --build --wait --wait-timeout 65
 | 백엔드 | Claude Code | 팀 기준 문서(명세서·질의응답·업무 규칙)를 `backend/CLAUDE.md`에 정리해 같은 규칙으로 작업. 명세서에 없는 동작은 임의로 정하지 않고 표시한 뒤 확인. 결과는 테스트와 코드 리뷰로 확인 |
 | 프론트엔드 | Claude Code | 작업마다 요청·한 일·검증·실수를 개인 작업 기록(AI_LOG)에 남김. 결과는 목 모드와 실제 도커 환경에서 화면별로 확인 |
 | NLP | Aside AI | 코드 검토, 테스트 작성, 실제 로컬 모델 결과 대조. 서비스 답변 생성에는 쓰지 않음 |
+| 클라우드 · 이동제 | Codex | Compose·CI·백업 및 운영 스크립트 작성, 코드 검토, 보안 점검과 배포·복구·운영 인계 문서 정리. 결과는 격리 Docker 실행·회귀 검사·CI로 확인하고 실제 Mac 적용·미검증 항목은 운영 인계 기록으로 구분 |
 
 ## 남은 이슈
 
