@@ -1,0 +1,98 @@
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    name: Frontend lint, build and audit
+    runs-on: [self-hosted, linux, itlab-fast]
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+      - name: Check dependencies for high and critical vulnerabilities
+        run: npm audit --audit-level=high
+
+  nlp:
+    name: NLP offline tests and package build
+    runs-on: [self-hosted, linux, itlab-fast]
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: nlp
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install build
+      - run: python -m pip install -e ".[test]"
+      - run: python -m portal_nlp validate
+      - run: python -B -m unittest discover -s tests -v
+      - run: python -m build
+
+  compose:
+    name: Compose configuration
+    runs-on: [self-hosted, linux, itlab]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Validate default Spring Compose with example values
+        run: docker compose --env-file .env.example config --quiet
+      - name: Validate explicitly selected legacy FastAPI Compose
+        run: docker compose --env-file .env.example -f compose.fastapi.yaml config --quiet
+      - name: Validate NLP evaluation Compose
+        run: docker compose -f nlp/compose.yaml config --quiet
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Check production Compose boundaries without starting services
+        run: python -B -m unittest discover -s infra/tests -p 'test_production_compose.py' -v
+
+  infra-shell:
+    name: Infrastructure Shell syntax
+    runs-on: [self-hosted, linux, itlab-fast]
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - name: Parse all operational Shell scripts
+        run: |
+          for script in infra/scripts/*.sh; do
+            case "$(head -n 1 "$script")" in
+              '#!/usr/bin/env bash'|'#!/bin/bash') bash -n "$script" ;;
+              *) sh -n "$script" ;;
+            esac
+          done
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Test Unix disk alerts without network calls
+        run: python -B -m unittest discover -s infra/tests -p 'test_unix_*.py' -v
+      - name: Test backup target selection and failed archive publication
+        run: python -B -m unittest discover -s infra/tests -p 'test_portal_backup.py' -v
+      - name: Check HTTPS diagnostic CLI loads without contacting services
+        run: python -B infra/scripts/check-https-portal.py --help
+      - name: Test service log archives, replay and fourteen-day retention offline
+        run: python -B -m unittest discover -s infra/tests -p 'test_portal_logs.py' -v
+      - name: Test scanner integrity checks and audit failure handling offline
+        run: python -B -m unittest discover -s infra/tests -p 'test_dependency_audit.py' -v

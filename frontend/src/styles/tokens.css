@@ -1,0 +1,199 @@
+@theme {
+  /* 색 · 스타일 가이드 (2026-11-22 최신, Figma 변수 값) */
+  --color-brand-orange:    #FF6000;   /* Primary · VIBRANT ORANGE */
+  --color-brand-black:     #1C1C1C;   /* LION BLACK */
+  --color-brand-warning:   #DF6C68;   /* Warning */
+  --color-brand-line:      #D8DADE;   /* LINE GREY */
+  --color-brand-bg-light:  #F2F2F2;   /* Light Mode BackGround */
+  --color-brand-bg-dark:   #18191C;   /* Dark Mode BackGround (가이드 글자는 #FFE066이지만 변수 값은 이것) */
+  --color-brand-dark-card: #3E4146;   /* DARK CARD · 다크 모드 위쪽 바·본문 카드 */
+
+  /* 회색 단계 · Figma 변수 GreyScale/50~900 (300은 LINE GREY와 같다) */
+  --color-greyscale-50:  #F7F9FD;
+  --color-greyscale-100: #F0F2F7;
+  --color-greyscale-200: #E8EAEE;
+  --color-greyscale-300: #D8DADE;
+  --color-greyscale-400: #B4B6BA;
+  --color-greyscale-500: #95979A;
+  --color-greyscale-600: #6C6E72;
+  --color-greyscale-700: #595B5E;
+  --color-greyscale-800: #3A3C3F;
+  --color-greyscale-900: #1A1C1E;
+
+  /* 이전 가이드에만 있던 색. 새 가이드에서 빠졌는지 확인 전까지 둔다(코드에서 쓰는 곳 없음)
+     BASE GREY는 가이드 표에는 없지만 새 시안의 위쪽 바 드롭다운 배경으로 쓰인다 */
+  --color-brand-layer:  #F9F9F9;   /* Secondary · LAYER WHITE */
+  --color-brand-grey:   #F2EDE6;   /* BASE GREY */
+  --color-brand-yellow: #FFE066;   /* UTILITY YELLOW */
+
+  /*
+   * 예전 Figma 코드는 가장 가까운 Tailwind 색 이름으로 나왔으므로, 그 이름의 값을 가이드 HEX로 덮어쓴다.
+   * 시안 코드를 그대로 옮겨도 가이드 색이 나온다. (지금 Figma 코드는 HEX로 나오므로 위 이름을 쓴다)
+   */
+  --color-orange-600: #FF6000;   /* Primary */
+  --color-zinc-900:   #1C1C1C;   /* LION BLACK */
+  --color-red-400:    #DF6C68;   /* Warning */
+  --color-gray-300:   #D8DADE;   /* LINE GREY */
+  --color-zinc-100:   #F2F2F2;   /* Light Mode BackGround */
+
+  /* 글꼴 */
+  --font-title-ko: "SUITE", "Pretendard", system-ui, sans-serif;
+  --font-body-ko:  "Pretendard", system-ui, sans-serif;
+  --font-en:       "Gotham", "Pretendard", system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------
+   shadcn/ui 테마 변수 (npx shadcn init 결과를 옮겨 와 값을 우리 토큰에 맞춤)
+   index.css가 아니라 여기에 두어야 import 순서와 상관없이 우리 값이 유지된다.
+   ------------------------------------------------------------------ */
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Pretendard", system-ui, sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  /* 모서리: Figma 코드가 Tailwind 기본값(sm 4px · md 6px · lg 8px · xl 12px · 2xl 16px · 3xl 24px)을 쓰므로 그 값으로 둔다.
+     shadcn 기본(--radius 비율)로 두면 rounded-sm이 4.8px, rounded-3xl이 17.6px가 되어 시안과 달라진다 */
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: var(--radius);
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-3xl: 1.5rem;
+  --radius-4xl: 2rem;
+}
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: #FF6000;               /* Primary · VIBRANT ORANGE */
+  --primary-foreground: #FAFAF9;    /* text-stone-50 */
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: #FF6000;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --radius: 0.5rem;
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
+}
+
+/* 다크 모드: 스타일 가이드 값(11/22). 화면은 대부분 dark: 클래스로 칠하고, 이 값은 shadcn 컴포넌트·body 바탕에 쓰인다 */
+.dark {
+  --background: #18191C;   /* Dark Mode BackGround */
+  --foreground: #F7F9FD;   /* GreyScale/50 */
+  --card: #3E4146;   /* DARK CARD */
+  --card-foreground: #F7F9FD;
+  --popover: #3E4146;
+  --popover-foreground: #F7F9FD;
+  --primary: #FF6000;
+  --primary-foreground: #FAFAF9;
+  --secondary: #3A3C3F;   /* GreyScale/800 */
+  --secondary-foreground: #F7F9FD;
+  --muted: #3A3C3F;
+  --muted-foreground: #B4B6BA;   /* GreyScale/400 */
+  --accent: #3A3C3F;
+  --accent-foreground: #F7F9FD;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: #595B5E;   /* GreyScale/700 */
+  --input: #595B5E;
+  --ring: #FF6000;
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.488 0.243 264.376);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
+}
+
+/*
+ * 글자 스타일 · 스타일 가이드 「Styles」 (2026-11-22 최신). 지금 시안은 이 스타일을 쓴다.
+ * 자간 -1.3은 % 단위다(Figma 코드에서 18px → -0.234px). 그래서 em으로 적는다.
+ */
+@utility text-head-bold-1      { font-family: var(--font-body-ko); font-size: 18px; font-weight: 700; line-height: 150%; letter-spacing: -0.013em; }
+@utility text-head-medium-1    { font-family: var(--font-body-ko); font-size: 18px; font-weight: 500; line-height: 150%; letter-spacing: -0.013em; }
+@utility text-body-semibold-1  { font-family: var(--font-body-ko); font-size: 13px; font-weight: 600; line-height: 140%; letter-spacing: -0.013em; }
+@utility text-body-semibold-2  { font-family: var(--font-body-ko); font-size: 12px; font-weight: 600; line-height: 140%; letter-spacing: -0.013em; }
+@utility text-body-medium-1    { font-family: var(--font-body-ko); font-size: 13px; font-weight: 500; line-height: 140%; letter-spacing: -0.013em; }
+@utility text-body-medium-2    { font-family: var(--font-body-ko); font-size: 12px; font-weight: 500; line-height: 140%; letter-spacing: -0.013em; }
+@utility text-body-caption     { font-family: var(--font-body-ko); font-size: 11px; font-weight: 500; line-height: 130%; letter-spacing: -0.013em; }
+@utility text-body-card        { font-family: var(--font-body-ko); font-size: 10px; font-weight: 500; line-height: 140%; letter-spacing: -0.013em; }
+
+/* 이전 가이드의 글자 스타일. 새 가이드에서 빠졌는지 확인 전까지 둔다(코드에서 쓰는 곳 없음) */
+
+/* 국문 제목 · SUITE */
+@utility text-kh1{ font-family: var(--font-title-ko); font-size: 44px; font-weight: 700; line-height: 125%; letter-spacing: -0.013em; }
+@utility text-kh2 { font-family: var(--font-title-ko); font-size: 32px; font-weight: 600; line-height: 130%; letter-spacing: -0.013em; }
+@utility text-kh3 { font-family: var(--font-title-ko); font-size: 24px; font-weight: 600; line-height: 135%; letter-spacing: -0.013em; }
+@utility text-kh4 { font-family: var(--font-title-ko); font-size: 20px; font-weight: 500; line-height: 140%; letter-spacing: -0.013em; }
+
+/* 국문 본문 · Pretendard */
+@utility text-k-body-large { font-family: var(--font-body-ko); font-size: 18px; font-weight: 400; line-height: 160%; letter-spacing: -0.013em; }
+@utility text-k-body-base  { font-family: var(--font-body-ko); font-size: 16px; font-weight: 400; line-height: 155%; letter-spacing: -0.013em; }
+@utility text-k-body-small { font-family: var(--font-body-ko); font-size: 14px; font-weight: 400; line-height: 150%; letter-spacing: -0.013em; }
+@utility text-k-caption    { font-family: var(--font-body-ko); font-size: 12px; font-weight: 400; line-height: 140%; letter-spacing: -0.013em; }
+
+/* 영문 · Gotham */
+@utility text-eh1 { font-family: var(--font-en); font-size: 44px; font-weight: 700; line-height: 125%; letter-spacing: -0.013em; }
+@utility text-eh2 { font-family: var(--font-en); font-size: 32px; font-weight: 600; line-height: 130%; letter-spacing: -0.013em; }
+@utility text-eh3 { font-family: var(--font-en); font-size: 24px; font-weight: 600; line-height: 135%; letter-spacing: -0.013em; }
+@utility text-eh4 { font-family: var(--font-en); font-size: 20px; font-weight: 500; line-height: 140%; letter-spacing: -0.013em; }
+@utility text-e-body-large { font-family: var(--font-en); font-size: 18px; font-weight: 400; line-height: 160%; letter-spacing: -0.013em; }
+@utility text-e-body-base  { font-family: var(--font-en); font-size: 16px; font-weight: 400; line-height: 155%; letter-spacing: -0.013em; }
+@utility text-e-body-small { font-family: var(--font-en); font-size: 14px; font-weight: 400; line-height: 150%; letter-spacing: -0.013em; }
+@utility text-e-caption    { font-family: var(--font-en); font-size: 12px; font-weight: 400; line-height: 140%; letter-spacing: -0.013em; }

@@ -1,0 +1,78 @@
+spring:
+  application:
+    name: portal
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:portal}
+    username: ${DB_USER:portal}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+  servlet:
+    multipart:
+      # 업로드 한도 (PDF 20MB). CSV 5MB 는 가져오기 서비스에서 따로 확인
+      max-file-size: 20MB
+      max-request-size: 21MB
+  session:
+    jdbc:
+      # 세션 테이블은 Flyway(V2__spring_session.sql)로만 관리한다
+      initialize-schema: never
+  config:
+    import:
+      - optional:file:.env[.properties]
+      - optional:file:../.env[.properties]
+
+server:
+  port: ${SERVER_PORT:8080}
+  servlet:
+    # 접속 하위 경로 (프록시 뒤에서도 동작하도록 설정값으로)
+    context-path: ${BASE_PATH:/portal}
+    session:
+      # 미사용 기준 세션 만료 시간 (질의응답 41번: 마지막 사용 뒤 4시간). 예: 4h, 30m
+      timeout: ${SESSION_TIMEOUT:4h}
+      cookie:
+        http-only: true
+        same-site: lax
+        # HTTPS(프록시 뒤 포함)로 운영할 때 true
+        secure: ${SESSION_COOKIE_SECURE:false}
+
+auth:
+  # 로그인 방식. 해커톤은 test(시험용 로그인)만 (질의응답 40번)
+  mode: ${AUTH_MODE:test}
+  # 시험용 로그인 공통 비밀번호. 비어 있으면 모든 로그인 거부 (.env 에만, 저장소에 넣지 않음)
+  test-password: ${TEST_LOGIN_PASSWORD:}
+  # 로그인 최대 유지 시간. 계속 사용해도 지나면 다시 로그인 (질의응답 41번: 최대 12시간)
+  session-max-age: ${SESSION_MAX_AGE:12h}
+
+alert:
+  # 메신저 알림 채널 DISCORD(해커톤) · SLACK(운영) (질의응답 30번)
+  channel: ${ALERT_CHANNEL:DISCORD}
+  # 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음 (.env 에만, 저장소·로그에 남기지 않음)
+  webhook-url: ${ALERT_WEBHOOK_URL:}
+  scheduler:
+    # 하루 1회 알림 스케줄러 (영업일, 설정 alert_send_time 이후 1회). 같은 채널을 쓰는 서버가 여럿이면 하나만 켤 것
+    enabled: ${ALERT_SCHEDULER_ENABLED:true}
+  # 마감 임박을 매 영업일 보낼지(true, 운영 측 답변 11/17) · 할 일마다 한 번만 보낼지(false)
+  due-soon-daily: ${ALERT_DUE_SOON_DAILY:true}
+
+holiday:
+  # 공공데이터포털 특일 정보 API 키 (.env 에만, 운영 키는 운영 측 발급). 비어 있으면 자동 갱신 안 함, 수동 갱신은 502
+  api-key: ${HOLIDAY_API_KEY:}
+  sync:
+    # 공휴일 자동 갱신 (하루 1번, 실패하면 1시간 뒤 다시). 키가 없으면 돌지 않는다
+    enabled: ${HOLIDAY_SYNC_ENABLED:true}
+
+nlp:
+  # 물어보기·문서 NLP 서비스 주소 (compose 안에서는 http://nlp:8765). 비어 있으면 물어보기·문서 API 는 503 NLP_UNAVAILABLE
+  url: ${AI_SERVER_URL:}
+  # NLP 서버 간 인증 토큰 (NLP 와 같은 값, .env 에만). 로그·응답에 남기지 않는다
+  service-token: ${NLP_SERVICE_TOKEN:}
+  # NLP 응답(헤더)을 기다리는 최대 시간. 넘으면 504 NLP_TIMEOUT
+  timeout: ${NLP_TIMEOUT:30s}
+
+seed:
+  # 예시 데이터(공용 더미 팩) 폴더. 기본값은 backend 폴더 기준 저장소 루트의 seed/
+  path: ${SEED_PATH:../seed}

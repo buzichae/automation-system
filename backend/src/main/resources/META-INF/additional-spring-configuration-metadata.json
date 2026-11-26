@@ -1,0 +1,72 @@
+{
+  "properties": [
+    {
+      "name": "alert.channel",
+      "type": "java.lang.String",
+      "description": "메신저 알림 채널 DISCORD(해커톤) 또는 SLACK(운영). 환경변수 ALERT_CHANNEL.",
+      "defaultValue": "DISCORD"
+    },
+    {
+      "name": "alert.webhook-url",
+      "type": "java.lang.String",
+      "description": "알림 채널 웹훅 주소. 비어 있으면 알림을 보내지 않음. 환경변수 ALERT_WEBHOOK_URL (.env 에만)."
+    },
+    {
+      "name": "holiday.api-key",
+      "type": "java.lang.String",
+      "description": "공공데이터포털 특일 정보 API 서비스 키 (인코딩·디코딩 키 모두 가능). 비어 있으면 자동 갱신 안 함, 수동 갱신(POST /api/admin/holidays/sync)은 502. 환경변수 HOLIDAY_API_KEY (.env 에만)."
+    },
+    {
+      "name": "alert.scheduler.enabled",
+      "type": "java.lang.Boolean",
+      "description": "하루 1회 알림 스케줄러 켜기·끄기. 같은 웹훅을 쓰는 서버가 여럿이면 한 곳만 true. 환경변수 ALERT_SCHEDULER_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "alert.due-soon-daily",
+      "type": "java.lang.Boolean",
+      "description": "마감 임박 알림을 매 영업일 보냄(true, 운영 측 답변 11/17). false 면 할 일마다 한 번만. 환경변수 ALERT_DUE_SOON_DAILY.",
+      "defaultValue": true
+    },
+    {
+      "name": "holiday.api-url",
+      "type": "java.lang.String",
+      "description": "특일 정보 API 주소 (getRestDeInfo). 테스트에서 가짜 서버로 바꿀 때만 씀.",
+      "defaultValue": "https://apis.data.go.kr/B090041/openapi/service/SpcdeInfoService/getRestDeInfo"
+    },
+    {
+      "name": "holiday.sync.enabled",
+      "type": "java.lang.Boolean",
+      "description": "공휴일 자동 갱신 켜기·끄기 (1시간마다 확인, 하루 1번 갱신). 환경변수 HOLIDAY_SYNC_ENABLED.",
+      "defaultValue": true
+    },
+    {
+      "name": "holiday.sync.interval",
+      "type": "java.time.Duration",
+      "description": "자동 갱신이 성공한 뒤 다음 갱신까지 간격.",
+      "defaultValue": "P1D"
+    },
+    {
+      "name": "holiday.sync.retry-after",
+      "type": "java.time.Duration",
+      "description": "자동·수동 갱신이 실패한 뒤 자동으로 다시 시도할 때까지 간격.",
+      "defaultValue": "PT1H"
+    },
+    {
+      "name": "nlp.url",
+      "type": "java.lang.String",
+      "description": "물어보기·문서 NLP 서비스 주소 (compose 안에서는 http://nlp:8765). 비어 있으면 503 NLP_UNAVAILABLE. 환경변수 AI_SERVER_URL."
+    },
+    {
+      "name": "nlp.service-token",
+      "type": "java.lang.String",
+      "description": "NLP 서버 간 인증 토큰 (NLP 와 같은 값, Authorization: Bearer). 환경변수 NLP_SERVICE_TOKEN (.env 에만)."
+    },
+    {
+      "name": "nlp.timeout",
+      "type": "java.time.Duration",
+      "description": "NLP 응답(헤더)을 기다리는 최대 시간. 넘으면 504 NLP_TIMEOUT. 환경변수 NLP_TIMEOUT.",
+      "defaultValue": "30s"
+    }
+  ]
+}

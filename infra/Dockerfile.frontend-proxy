@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+FROM node:22-bookworm-slim AS build
+WORKDIR /app
+RUN chown node:node /app
+USER node
+COPY --chown=node:node frontend/package.json frontend/package-lock.json frontend/.npmrc ./
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000,sharing=locked \
+    npm ci --no-audit --no-fund
+COPY frontend/index.html frontend/vite.config.ts frontend/tsconfig*.json ./
+COPY frontend/src/ ./src/
+COPY frontend/public/ ./public/
+
+ARG BASE_PATH=/portal
+ENV VITE_BASE_PATH=${BASE_PATH} VITE_USE_MOCK=false
+RUN node -e 'if (!/^(\/[a-zA-Z0-9_-]+)+$/.test(process.env.VITE_BASE_PATH)) throw new Error("BASE_PATH must be a non-root path such as /portal, without a trailing slash")' \
+    && npm run build -- --base="${BASE_PATH}/" \
+    && mkdir -p "/app/site${BASE_PATH%/*}" \
+    && mv dist "/app/site${BASE_PATH}"
+
+FROM nginx:stable-alpine
+ARG BASE_PATH=/portal
+ENV BASE_PATH=${BASE_PATH} NGINX_ENVSUBST_FILTER=^BASE_PATH$
+COPY --from=build /app/site/ /srv/portal/
+COPY infra/nginx/portal.conf.template /etc/nginx/templates/default.conf.template
+EXPOSE 8080

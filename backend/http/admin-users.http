@@ -1,0 +1,377 @@
+# 가입 승인·역할 부여 API 확인 (IntelliJ HTTP Client)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 사용자 ID 는 시드 users.csv 순서입니다: admin01=1, lead01=2, user01=6, new01=20(승인 대기), new02=21(승인 대기)
+# 시드를 넣은 직후 기준이라, 한 번 승인한 뒤 다시 확인하려면 ./gradlew reseed 로 되돌리세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 리더 로그인 (lead01: 조직 단위 1 리더 + 영역 2 리더)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 2-1. 조직 단위 목록 (승인 화면 드롭다운용) → 200, order 순
+GET {{baseUrl}}/api/org-units
+
+> save-xsrf.js
+
+
+### 2-2. 영역 목록 → 200, canViewOtherAreas·delegationEnabled 포함
+GET {{baseUrl}}/api/areas
+
+> save-xsrf.js
+
+
+### 2-3. 리더의 사용자 목록 → 승인 대기만 (new01, new02)
+GET {{baseUrl}}/api/admin/users
+
+> save-xsrf.js
+
+
+### 2-4. 리더가 활성 사용자 목록 요청 → 403 FORBIDDEN 「승인 대기 목록만 볼 수 있습니다.」
+GET {{baseUrl}}/api/admin/users?status=ACTIVE
+
+> save-xsrf.js
+
+
+### 3. 리더가 다른 조직 단위 소속으로 승인 → 403 OUT_OF_SCOPE (질의응답 12번)
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름",
+  "orgUnit": "조직 단위 2",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 4. 리더가 관리자 역할 지정 → 403 ROLE_NOT_ALLOWED
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름",
+  "orgUnit": "조직 단위 1",
+  "roles": [{ "role": "ADMIN", "scopeType": "ALL", "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 5. 리더가 자기 조직 단위 소속 담당자로 승인 → 200, linkedCourseCount = 같은 이메일로 연결된 과정 담당 자리 수
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름",
+  "orgUnit": "조직 단위 1",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 6. 같은 사용자를 다시 승인 → 409 USER_NOT_PENDING
+POST {{baseUrl}}/api/admin/users/20/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름",
+  "orgUnit": "조직 단위 1",
+  "roles": [{ "role": "ASSIGNEE" }]
+}
+
+> save-xsrf.js
+
+
+### 7. 리더가 자기 조직 단위 담당자(user01)에게 조직 단위 1 리더 역할 추가 → 200
+PUT {{baseUrl}}/api/admin/users/6/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": [
+    { "role": "ASSIGNEE", "scopeType": null, "scopeValue": null },
+    { "role": "LEADER", "scopeType": "ORG_UNIT", "scopeValue": "조직 단위 1" }
+  ]
+}
+
+> save-xsrf.js
+
+
+### 8. 리더가 관리자(admin01) 역할 변경 → 403 OUT_OF_SCOPE
+PUT {{baseUrl}}/api/admin/users/1/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": []
+}
+
+> save-xsrf.js
+
+
+### 9. 관리자 로그인 (admin01)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 10. 관리자는 다른 조직 단위로도 승인 (new02 → 조직 단위 2 리더) → 200
+POST {{baseUrl}}/api/admin/users/21/approve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름",
+  "orgUnit": "조직 단위 2",
+  "roles": [{ "role": "LEADER", "scopeType": "ORG_UNIT", "scopeValue": "조직 단위 2" }]
+}
+
+> save-xsrf.js
+
+
+### 10-1. 관리자의 사용자 목록: 이름·이메일 검색, 페이지 → { items, page, size, total }
+GET {{baseUrl}}/api/admin/users?q=user&page=1&size=5
+
+> save-xsrf.js
+
+
+### 10-2. 가입 거절 (비활성) — 앞에서 new01·new02 를 승인했다면 409 USER_NOT_PENDING, reseed 직후면 200
+POST {{baseUrl}}/api/admin/users/21/reject
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "reason": "외부 인원"
+}
+
+> save-xsrf.js
+
+
+### 11. 마지막 관리자가 자기 관리자 역할 빼기 → 422 LAST_ADMIN
+PUT {{baseUrl}}/api/admin/users/1/roles
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "roles": []
+}
+
+> save-xsrf.js
+
+
+### 12. 사용자 수정: 이름·영역 (바뀐 필드만) → 200 { user }
+PATCH {{baseUrl}}/api/admin/users/6
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "담당자 이름 수정",
+  "areas": ["영역 2"]
+}
+
+> save-xsrf.js
+
+
+### 12-1. 사용자 비활성 → 200. 그 사람의 세션은 다음 요청부터 403 ACCOUNT_INACTIVE
+PATCH {{baseUrl}}/api/admin/users/6
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "status": "INACTIVE"
+}
+
+> save-xsrf.js
+
+
+### 12-2. 다시 활성 → 200
+PATCH {{baseUrl}}/api/admin/users/6
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "status": "ACTIVE"
+}
+
+> save-xsrf.js
+
+
+### 12-3. 마지막 관리자 비활성 → 422 LAST_ADMIN 「마지막 관리자는 비활성화할 수 없습니다.」
+PATCH {{baseUrl}}/api/admin/users/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "status": "INACTIVE"
+}
+
+> save-xsrf.js
+
+
+### 12-4. 승인 대기 사용자 수정 → 409 USER_PENDING (reseed 직후 new01)
+PATCH {{baseUrl}}/api/admin/users/20
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "대기 이름"
+}
+
+> save-xsrf.js
+
+### 12-5. 사용자 미리 등록 (관리자 전용) → 201 { user, linkedCourseCount }, 바로 ACTIVE.
+###      있는 이메일 409 EMAIL_DUPLICATE, 승인 대기 이메일 409 USER_PENDING, 허용 도메인 밖 403 DOMAIN_NOT_ALLOWED
+POST {{baseUrl}}/api/admin/users
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "pre01@example.com",
+  "name": "미리 등록한 담당자",
+  "orgUnit": "조직 단위 1",
+  "areas": ["영역 1"],
+  "roles": [{ "role": "ASSIGNEE", "scopeType": null, "scopeValue": null }]
+}
+
+> save-xsrf.js
+
+
+### 13. 사업 등록 → 201 (순서 없으면 맨 뒤, active 기본 true). 같은 이름 다시 → 409 NAME_DUPLICATE
+POST {{baseUrl}}/api/admin/businesses
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "사업 9"
+}
+
+> save-xsrf.js
+
+
+### 13-1. 사업 수정 (id 는 13번 응답의 id, reseed 직후 3) → 200. 삭제 대신 active=false
+PATCH {{baseUrl}}/api/admin/businesses/3
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "active": false
+}
+
+> save-xsrf.js
+
+
+### 14. 영역 등록 → 201. code 는 영문 소문자로 시작, 소문자·숫자·_ 30자 이하 (가져오기 열 assignee_<code>)
+POST {{baseUrl}}/api/admin/areas
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "code": "area9",
+  "name": "영역 9",
+  "canViewOtherAreas": false,
+  "delegationEnabled": true
+}
+
+> save-xsrf.js
+
+
+### 14-1. 영역 code 변경 시도 (id 는 14번 응답의 id, reseed 직후 4) → 400 「영역 코드는 바꿀 수 없습니다.」
+PATCH {{baseUrl}}/api/admin/areas/4
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "code": "area10"
+}
+
+> save-xsrf.js
+
+
+### 15. 조직 단위 등록 → 201 (isPublic 기본 false)
+POST {{baseUrl}}/api/admin/org-units
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "조직 단위 9"
+}
+
+> save-xsrf.js
+
+
+### 15-1. 조직 단위 전체 공개(폐쇄된 조직)로 (id 는 15번 응답의 id, reseed 직후 5) → 200
+PATCH {{baseUrl}}/api/admin/org-units/5
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "isPublic": true
+}
+
+> save-xsrf.js
+
+
+### 16. 휴무일 영향 미리보기 → 200 { date, holiday, affectedTasks } (저장 안 함)
+GET {{baseUrl}}/api/admin/holidays/impact?date=2026-12-24
+
+
+### 16-1. 회사 휴무일 추가 → 201, recalculatedTasks = 마감을 다시 계산한 미완료 할 일 수. 같은 날짜 다시 → 409 HOLIDAY_DUPLICATE
+POST {{baseUrl}}/api/admin/holidays
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "date": "2026-12-24",
+  "name": "회사 휴무일"
+}
+
+> save-xsrf.js
+
+
+### 16-2. 회사 휴무일 삭제 (id 는 16-1 응답의 id) → 200 { id, date, recalculatedTasks }. 공휴일(API) id 면 403 HOLIDAY_READONLY
+DELETE {{baseUrl}}/api/admin/holidays/1
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 16-3. 공휴일 갱신 (특일 정보 API, 올해·내년) → 200 { result, added, removed, ranAt, recalculatedTasks }. HOLIDAY_API_KEY 가 없거나 API 실패면 502 HOLIDAY_SYNC_FAILED (기존 목록 유지)
+POST {{baseUrl}}/api/admin/holidays/sync
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 16-4. 공휴일 갱신 상태 → 200 { lastRunAt, result, message, keyConfigured }
+GET {{baseUrl}}/api/admin/holidays/sync-status

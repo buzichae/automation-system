@@ -1,0 +1,98 @@
+import org.springframework.boot.gradle.tasks.run.BootRun
+
+plugins {
+	id 'java'
+	id 'org.springframework.boot' version '4.1.2'
+	id 'io.spring.dependency-management' version '1.1.7'
+	// 테스트 커버리지 (업무 규칙 모듈 90% 이상 목표)
+	id 'jacoco'
+}
+
+group = 'com.rocket'
+version = '0.0.1-SNAPSHOT'
+
+java {
+	toolchain {
+		languageVersion = JavaLanguageVersion.of(21)
+	}
+}
+
+repositories {
+	mavenCentral()
+}
+
+dependencies {
+	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+	implementation 'org.springframework.boot:spring-boot-starter-flyway'
+	// 인증·인가, CSRF
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	// 세션을 DB(PostgreSQL)에 저장 — 서버 재시작 후에도 로그인 유지
+	implementation 'org.springframework.boot:spring-boot-starter-session-jdbc'
+	implementation 'org.springframework.boot:spring-boot-starter-validation'
+	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+	implementation 'org.flywaydb:flyway-database-postgresql'
+	compileOnly 'org.projectlombok:lombok'
+	runtimeOnly 'org.postgresql:postgresql'
+	annotationProcessor 'org.projectlombok:lombok'
+	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-flyway-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
+	// DB 테스트는 실제 PostgreSQL + pgvector 를 테스트마다 잠깐 띄워서 한다 (개발 DB 를 건드리지 않음, Docker 필요)
+	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testCompileOnly 'org.projectlombok:lombok'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+	testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+tasks.named('test') {
+	useJUnitPlatform {
+		// 성능 측정(대용량 데이터)은 오래 걸려 일반 테스트에서 뺀다 → ./gradlew perfTest
+		excludeTags 'perf'
+	}
+	finalizedBy 'jacocoTestReport'
+}
+
+// 성능 측정: 대용량 예시 데이터(과정 300개·할 일 약 2만 건)에서 주요 API p95 (목표 0.5초 이하)
+// 결과는 build/reports/perf/result.md. 테스트용 DB(Testcontainers)에서만 돌고 개발 DB 는 건드리지 않는다
+tasks.register('perfTest', Test) {
+	group = 'verification'
+	description = '대용량 데이터 성능 측정 (주요 API p95)'
+	testClassesDirs = sourceSets.test.output.classesDirs
+	classpath = sourceSets.test.runtimeClasspath
+	useJUnitPlatform {
+		includeTags 'perf'
+	}
+	outputs.upToDateWhen { false }
+	testLogging {
+		showStandardStreams = true
+	}
+}
+
+// 커버리지 보고서: build/reports/jacoco/test/html/index.html
+tasks.named('jacocoTestReport') {
+	reports {
+		xml.required = true
+		html.required = true
+	}
+}
+
+// 예시 데이터(저장소 루트 seed/) 넣기·지우기. 일반 실행(bootRun)에서는 시드가 들어가지 않는다.
+def seedTask = { String name, String desc, List<String> seedArgs ->
+	tasks.register(name, BootRun) {
+		group = 'seed'
+		description = desc
+		classpath = sourceSets.main.runtimeClasspath
+		mainClass = 'com.rocket.portal.PortalApplication'
+		args seedArgs
+	}
+}
+seedTask('seed', '예시 데이터 넣기 (DB가 비어 있어야 함)', ['--seed'])
+seedTask('seedReset', '예시 데이터 지우기 — 업무 테이블 전체 비움, 개발·시연 환경 전용', ['--seed-reset'])
+seedTask('reseed', '예시 데이터 지우고 다시 넣기', ['--seed-reset', '--seed'])
+// 성능 시험용: 과정 300개 · 할 일 약 2만 건 (기본 예시 데이터 위에 더함, 지우기는 seedReset)
+seedTask('seedLarge', '대용량 예시 데이터 더하기 — 과정 300개·할 일 약 2만 건 (기본 예시 데이터가 먼저 있어야 함)', ['--seed-large'])
+seedTask('reseedLarge', '예시 데이터 지우고 기본 + 대용량 다시 넣기', ['--seed-reset', '--seed', '--seed-large'])

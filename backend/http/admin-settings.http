@@ -1,0 +1,73 @@
+# 관리자 설정 API 확인 (IntelliJ HTTP Client, 08-admin-system.md)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 알림 테스트는 .env 의 ALERT_WEBHOOK_URL(팀 디스코드 채널 웹훅)로 실제 메시지를 보냅니다. 없으면 502.
+# 변경은 실제 설정을 바꾸므로, 되돌리려면 같은 요청으로 원래 값을 보내거나 ./gradlew reseed 하세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 관리자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 설정 조회 → 웹훅은 webhookConfigured(true/false)만
+GET {{baseUrl}}/api/admin/settings
+
+
+### 4. 설정 변경 (보낸 항목만) → 200 바뀐 전체 설정
+PATCH {{baseUrl}}/api/admin/settings
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "dueSoonBusinessDays": 2,
+  "alertSendTime": "08:30"
+}
+
+> save-xsrf.js
+
+
+### 4-1. 원래 값으로 되돌리기 (시드 기본값)
+PATCH {{baseUrl}}/api/admin/settings
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "dueSoonBusinessDays": 3,
+  "alertSendTime": "09:00"
+}
+
+> save-xsrf.js
+
+
+### 4-2. 읽기 전용 항목 → 400 VALIDATION_FAILED
+PATCH {{baseUrl}}/api/admin/settings
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "alertChannel": "SLACK"
+}
+
+> save-xsrf.js
+
+
+### 5. 알림 테스트 → 200 { sent: true }. 웹훅이 없거나 메신저가 거부하면 502 ALERT_SEND_FAILED
+POST {{baseUrl}}/api/admin/settings/alert-test
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js

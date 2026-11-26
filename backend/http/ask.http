@@ -1,0 +1,101 @@
+# 물어보기 · 문서 API 확인 (IntelliJ HTTP Client, 명세서 v4 04-ask-documents.md · 07-admin-content.md)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# Spring 이 로그인·권한을 확인한 뒤 같은 경로로 NLP 에 넘깁니다. 응답은 NLP 그대로(snake_case).
+# .env 에 AI_SERVER_URL(호스트에서 bootRun 하면 NLP 포트를 연 주소, 예: http://localhost:8765)과
+# NLP 와 같은 NLP_SERVICE_TOKEN 이 있어야 합니다. 없거나 NLP 가 꺼져 있으면 503 NLP_UNAVAILABLE.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 관리자 로그인 (04 는 담당자·리더로 로그인해도 됨, 07 은 관리자만)
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 예시 질문 → 200 { examples: [{ label, question }] }
+GET {{baseUrl}}/api/examples?business=사업 1
+
+
+### 4. 질문 → 200 { kind: answer | candidates | screen | no_answer | privacy_warning, message, log_id, ... }
+POST {{baseUrl}}/api/ask
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "question": "연차는 어떻게 신청하나요",
+  "business": "사업 1"
+}
+
+> save-xsrf.js
+
+
+### 5. 문서 목록 → 200 { documents: [{ id, title, business, page_count, status }] }
+GET {{baseUrl}}/api/documents?business=사업 1
+
+
+### 6. 문서 쪽 텍스트 (id 는 5 의 응답) → 200 { document_id, title, page, page_count, text, status }
+GET {{baseUrl}}/api/documents/doc-1/pages/1?business=사업 1
+
+
+### 7. PDF 원본 앞부분만 (Range) → 206 Content-Range
+GET {{baseUrl}}/api/documents/doc-1/file?business=사업 1
+Range: bytes=0-1023
+
+
+### 8. (관리자) 지식 전체 → 200 { documents, intents, examples, qa, ... }
+GET {{baseUrl}}/api/admin/knowledge
+
+
+### 9. (관리자) 답 없음 질문 목록
+GET {{baseUrl}}/api/admin/questions
+
+
+### 10. (관리자) 물어보기 기준값 변경 → NLP PATCH /api/admin/settings 로 넘어감, 202 { job_id }
+# 바꿀 값만 보냄 (명세서 07: answer_threshold, no_answer_threshold, minimum_margin, qa_min_score …).
+# 없는 항목이면 NLP 가 400 invalid_request. 0.92 는 기본값이라 보내도 결과가 바뀌지 않음
+PATCH {{baseUrl}}/api/admin/ask-settings
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "answer_threshold": 0.92
+}
+
+> save-xsrf.js
+
+
+### 11. (관리자) 작업 상태 (job_id 는 10 의 응답) → 200 { status: queued | running | done | failed, ... }
+GET {{baseUrl}}/api/admin/jobs/e0829e9e86774f298524f01e836af08f
+
+
+### 12. 원하는 답 없음 (log_id 는 4 의 응답, 질문한 본인만. 아니면 404) → 200 { ok: true }
+POST {{baseUrl}}/api/ask/1/no-answer
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{}
+
+> save-xsrf.js
+
+
+### 13. (관리자) 답 없음 질문 처리 완료 (id 는 12 뒤 9 의 응답) → 200 { ok: true }, 9 목록에서 빠짐
+POST {{baseUrl}}/api/admin/questions/1/resolve
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{}
+
+> save-xsrf.js

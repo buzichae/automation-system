@@ -4,3 +4,13 @@
 **/__pycache__
 reports
 *.zip
+
+var/
+runtime-data/
+.env
+.env.*
+!*.example
+**/__pycache__/
+**/*.pyc
+**/*.safetensors
+**/*.onnx

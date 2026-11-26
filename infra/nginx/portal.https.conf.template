@@ -1,0 +1,38 @@
+server {
+    listen 8080;
+    absolute_redirect off;
+    root /srv/portal;
+
+    location = ${BASE_PATH} {
+        return 308 ${BASE_PATH}/$is_args$args;
+    }
+
+    location ~ ^${BASE_PATH}/api(?:/|$) {
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $spring_upstream spring:8080;
+        proxy_pass http://$spring_upstream;
+
+        # Reconstruct the approved external origin; never trust client headers.
+        proxy_set_header Host ${PORTAL_PUBLIC_HOST};
+        proxy_set_header X-Forwarded-Host ${PORTAL_PUBLIC_HOST};
+        proxy_set_header X-Forwarded-Port ${PORTAL_HTTPS_PORT};
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Forwarded-Prefix "";
+        proxy_set_header X-Forwarded-Ssl "";
+        client_max_body_size 21m;
+    }
+
+    location ${BASE_PATH}/assets/ {
+        try_files $uri =404;
+    }
+
+    location ${BASE_PATH}/ {
+        try_files $uri $uri/ ${BASE_PATH}/index.html;
+    }
+
+    location / {
+        return 404;
+    }
+}

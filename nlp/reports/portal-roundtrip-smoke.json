@@ -1,0 +1,88 @@
+{
+  "created_at_utc": "2026-11-05T00:40:42.996701+00:00",
+  "auth_mode": "development_synthetic",
+  "backend_transport": "in_process_ASGI_TestClient",
+  "nlp_transport": "real_loopback_HTTP",
+  "model": "intfloat/multilingual-e5-small",
+  "model_revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+  "google_sso_verified": false,
+  "browser_ui_verified": false,
+  "docker_verified": false,
+  "production_database_used": false,
+  "cases": [
+    {
+      "case": "anonymous_is_blocked",
+      "passed": true,
+      "status": 401
+    },
+    {
+      "case": "pending_user_is_blocked",
+      "passed": true,
+      "status": 403
+    },
+    {
+      "case": "approved_member_reaches_real_nlp",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "case": "registered_annual_leave_answer",
+      "passed": true,
+      "kind": "answer",
+      "qa_key": "QA-01"
+    },
+    {
+      "case": "registered_source_page",
+      "passed": true,
+      "page": 1
+    },
+    {
+      "case": "authorized_pdf_range",
+      "passed": true,
+      "status": 206,
+      "bytes": 4
+    },
+    {
+      "case": "other_business_is_blocked",
+      "passed": true,
+      "status": 403
+    },
+    {
+      "case": "member_cannot_use_admin",
+      "passed": true,
+      "status": 403
+    },
+    {
+      "case": "privacy_not_echoed",
+      "passed": true,
+      "status": 200,
+      "kind": "privacy_warning"
+    },
+    {
+      "case": "db_allowlist_reaches_nlp",
+      "passed": true,
+      "status": 200,
+      "kind": "no_answer"
+    },
+    {
+      "case": "restricted_pdf_is_blocked",
+      "passed": true,
+      "status": 404
+    },
+    {
+      "case": "logout_succeeds",
+      "passed": true,
+      "status": 200
+    },
+    {
+      "case": "logout_revokes_access",
+      "passed": true,
+      "status": 401
+    }
+  ],
+  "nlp_startup_seconds": 210.102,
+  "successful": true,
+  "total_seconds": 216.736,
+  "passed": 13,
+  "total": 13
+}

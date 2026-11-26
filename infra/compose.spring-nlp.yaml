@@ -1,0 +1,17 @@
+services:
+  spring:
+    environment:
+      AI_SERVER_URL: http://nlp:8765/
+      NLP_SERVICE_TOKEN: ${NLP_SERVICE_TOKEN:?Set NLP_SERVICE_TOKEN in the Compose environment file}
+    networks: [edge, data, nlp-backend]
+
+  nlp:
+    extends:
+      file: ../nlp/compose.service.yaml
+      service: nlp
+    networks: [nlp-backend]
+    volumes:
+      - ../local-data/spring-nlp:/data
+
+networks:
+  nlp-backend:

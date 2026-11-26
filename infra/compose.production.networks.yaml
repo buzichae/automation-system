@@ -1,0 +1,7 @@
+# Included by compose.production.yaml. Add co-hosted services to edge as needed.
+networks:
+  edge:
+  data:
+    internal: true
+  nlp-backend:
+    # NLP needs outbound access on first use to download the pinned local model.

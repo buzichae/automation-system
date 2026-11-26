@@ -1,0 +1,45 @@
+// Audit-only init script: resolve actual selected versions without changing build.gradle.
+// No database, tests, application startup, extra plugin or dependency is needed.
+import groovy.json.JsonOutput
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+
+gradle.projectsEvaluated {
+    rootProject.tasks.register('exportAuditDependencies') {
+        group = 'verification'
+        description = 'Export resolved Spring production, compiler and test dependencies for OSV'
+        doLast {
+            def selected = new TreeMap<String, Map>()
+            ['runtimeClasspath', 'compileClasspath', 'testRuntimeClasspath',
+             'annotationProcessor', 'testAnnotationProcessor'].each { name ->
+                def configuration = rootProject.configurations.getByName(name)
+                if (!configuration.canBeResolved) {
+                    throw new GradleException("Audit configuration is not resolvable: ${name}")
+                }
+                def resolution = configuration.incoming.resolutionResult
+                def failures = resolution.allDependencies.findAll { it instanceof UnresolvedDependencyResult }
+                if (!failures.isEmpty()) {
+                    throw new GradleException("Unresolved audit dependencies in ${name}")
+                }
+                resolution.allComponents.each { component ->
+                    if (component.id instanceof ModuleComponentIdentifier) {
+                        def id = component.id
+                        def coordinate = "${id.group}:${id.module}:${id.version}".toString()
+                        selected[coordinate] = [package: [ecosystem: 'Maven',
+                            name: "${id.group}:${id.module}".toString(), version: id.version]]
+                    }
+                }
+            }
+            if (selected.isEmpty()) {
+                throw new GradleException('Audit dependency inventory is empty')
+            }
+            def destination = rootProject.file(rootProject.findProperty('auditOutput') ?:
+                'build/reports/dependency-audit/spring.osv-scanner.json')
+            destination.parentFile.mkdirs()
+            destination.setText(JsonOutput.prettyPrint(JsonOutput.toJson([
+                results: [[packages: selected.values().toList()]]
+            ])), 'UTF-8')
+            logger.lifecycle("Exported ${selected.size()} resolved Maven packages to ${destination}")
+        }
+    }
+}

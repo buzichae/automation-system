@@ -1,0 +1,112 @@
+# 관리 · 시스템 API 확인 (IntelliJ HTTP Client, 08-admin-system.md)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 감사 로그는 앱에서 한 처리(완료·승인·과정 등록 등)만 쌓입니다. 시드로 넣은 처리 기록은 감사 로그에 없습니다.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 관리자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 감사 로그 (최신순) → { items: [{ id, at, actor, action, targetType, targetId, detail, changes }], page, size, total }
+GET {{baseUrl}}/api/admin/audit
+
+
+### 3-1. 거르기: 기간(KST 날짜, 양 끝 포함) · 처리한 사람 이메일 · 동작
+GET {{baseUrl}}/api/admin/audit?from=2026-11-01&to=2026-11-30&user=admin01@example.com&action=COURSE_CREATE&page=1&size=20
+
+
+### 3-2. 할 일 처리만 (TASK_COMPLETE · TASK_CANCEL · TASK_REVIEW · TASK_REVIEW_CANCEL · TASK_MEMO)
+GET {{baseUrl}}/api/admin/audit?action=TASK_COMPLETE
+
+
+### 3-3. 모르는 동작 → 400 VALIDATION_FAILED
+GET {{baseUrl}}/api/admin/audit?action=NOT_AN_ACTION
+
+
+### 4. 설정 내보내기 (kind = templates · lists · settings) → JSON 파일. 웹훅·비밀번호·읽기 전용 설정은 없음
+# 받은 파일을 build/ 에 저장해 5번에서 그대로 올린다
+GET {{baseUrl}}/api/admin/export?kind=settings
+
+>>! ../build/portal-settings.json
+
+
+### 5. 설정 가져오기 미리보기 → { jobId, kind, changes: [{ target, add, change, same, missing, error }], rows }
+# 템플릿이 쓰는 사업·영역이 서버에 없으면 그 줄은 오류(UNKNOWN_BUSINESS·UNKNOWN_AREA) → lists 를 먼저 가져오기
+# 파일에 없는 항목은 MISSING 으로만 알리고 바꾸지 않음
+POST {{baseUrl}}/api/admin/import?kind=settings&dryRun=true
+Content-Type: multipart/form-data; boundary=PortalBoundary
+X-XSRF-TOKEN: {{xsrf}}
+
+--PortalBoundary
+Content-Disposition: form-data; name="file"; filename="portal-settings.json"
+Content-Type: application/json
+
+< ../build/portal-settings.json
+--PortalBoundary--
+
+> {% client.global.set("configJobId", response.body.jobId); %}
+
+
+### 6. 적용 (과정 가져오기와 같은 API) → { added, changed, recalculatedTasks }. 오류가 있으면 422 IMPORT_HAS_ERRORS
+POST {{baseUrl}}/api/admin/imports/{{configJobId}}/apply
+X-XSRF-TOKEN: {{xsrf}}
+
+
+### 7. 서비스 토큰 발급 → 201, token(원문)은 이 응답에서 한 번만. 다음 요청을 위해 변수에 저장
+POST {{baseUrl}}/api/admin/api-clients
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "현황판 연동",
+  "scope": "READ",
+  "businesses": ["사업 1"]
+}
+
+> {%
+    client.global.set("serviceToken", response.body.token);
+    client.global.set("apiClientId", response.body.id);
+%}
+
+
+### 8. 서비스 토큰 목록 (원문 없음, 폐기한 토큰은 REVOKED)
+GET {{baseUrl}}/api/admin/api-clients
+
+
+### 9. 연동 API: 과정 하나 요약 (Bearer 토큰만, 세션 쿠키 불필요). 허용 밖 사업·보관 과정은 404
+GET {{baseUrl}}/api/integration/courses/C-0001~3/summary
+Authorization: Bearer {{serviceToken}}
+
+
+### 10. 연동 API: 여러 과정 요약 (from = 그날 이후 끝나는 과정)
+GET {{baseUrl}}/api/integration/courses/summary?from=2026-11-01
+Authorization: Bearer {{serviceToken}}
+
+
+### 11. 토큰 없이 연동 API → 401 INVALID_TOKEN
+GET {{baseUrl}}/api/integration/courses/summary
+
+
+### 12. 호출 기록 (최신순, 토큰 없음·틀림 호출도 남음)
+GET {{baseUrl}}/api/admin/api-clients/logs?clientId={{apiClientId}}
+
+
+### 13. 토큰 폐기 → 204. 그 뒤 9번을 다시 부르면 401 (P04)
+DELETE {{baseUrl}}/api/admin/api-clients/{{apiClientId}}
+X-XSRF-TOKEN: {{xsrf}}

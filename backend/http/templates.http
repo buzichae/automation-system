@@ -1,0 +1,145 @@
+# 할 일 템플릿 API 확인 (IntelliJ HTTP Client)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 템플릿 ID 는 시드 task_templates.csv 순서입니다 (사업 1 의 T1-01 = 1).
+# 등록·수정은 실제 할 일을 만들고 바꾸므로, 다시 확인하려면 ./gradlew reseed 로 되돌리세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 관리자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "admin01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 2-1. 사업 목록 (사업 고르기용) → 200, order 순
+GET {{baseUrl}}/api/businesses
+
+> save-xsrf.js
+
+
+### 2-2. 공휴일·휴무일 목록 (마감 계산에 쓰는 쉬는 날) → 200, 날짜순. year 없으면 올해
+GET {{baseUrl}}/api/holidays?year=2026
+
+> save-xsrf.js
+
+
+### 3. 사업 1 템플릿 목록 → 200, 화면 순서대로
+GET {{baseUrl}}/api/admin/templates?business=사업 1
+
+> save-xsrf.js
+
+
+### 4. 마감 미리보기 (저장 안 함) → 11-14(토) 가 11-13 으로 당겨지고 사유 「토요일」
+POST {{baseUrl}}/api/admin/templates/preview
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "baseDate": "END_DATE",
+  "offsets": { "default": 1, "long": 3, "short": null },
+  "sampleDate": "2026-11-13"
+}
+
+> save-xsrf.js
+
+
+### 5. 템플릿 등록 → 201, 종료되지 않은 사업 1 과정에 할 일 생성
+POST {{baseUrl}}/api/admin/templates
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "business": "사업 1",
+  "templateKey": "T1-99",
+  "name": "새 할 일 (확인용)",
+  "stage": "운영",
+  "area": "영역 1",
+  "tags": ["확인용"],
+  "baseDate": "END_DATE",
+  "offsets": { "default": -3, "long": null, "short": null },
+  "needsReview": false,
+  "documentId": null,
+  "performer": "담당자",
+  "system": null
+}
+
+> save-xsrf.js
+
+
+### 6. 같은 키로 다시 등록 → 409 KEY_DUPLICATE
+POST {{baseUrl}}/api/admin/templates
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "business": "사업 1",
+  "templateKey": "T1-99",
+  "name": "중복",
+  "stage": "운영",
+  "area": "영역 1",
+  "baseDate": "END_DATE",
+  "offsets": { "default": -3 }
+}
+
+> save-xsrf.js
+
+
+### 7. 템플릿 수정 (오프셋만) → 200, affected 에 재계산·확인 필요 건수 (질의응답 23번)
+PATCH {{baseUrl}}/api/admin/templates/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "offsets": { "default": -40, "long": -50, "short": -30 }
+}
+
+> save-xsrf.js
+
+
+### 8. 없는 템플릿 수정 → 404 NOT_FOUND
+PATCH {{baseUrl}}/api/admin/templates/99999
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "name": "없음"
+}
+
+> save-xsrf.js
+
+
+### 9. 템플릿 사용 안 함 → 200, active=false. 미완료 할 일은 사라지고(OBSOLETE) 완료 건은 확인 필요
+PATCH {{baseUrl}}/api/admin/templates/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "active": false
+}
+
+> save-xsrf.js
+
+
+### 10. 다시 사용 → 200, 끝나지 않은 과정에만 할 일이 다시 생김
+PATCH {{baseUrl}}/api/admin/templates/1
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "active": true
+}
+
+> save-xsrf.js

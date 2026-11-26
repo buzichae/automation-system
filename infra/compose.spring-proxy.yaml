@@ -1,0 +1,37 @@
+name: ax-portal-spring-proxy
+
+services:
+  db:
+    networks: [data]
+
+  spring:
+    environment:
+      BASE_PATH: ${BASE_PATH:-/portal}
+    ports: !reset []
+    networks: [edge, data]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - test "$$(curl -s -o /dev/null -w '%{http_code}' --max-time 3 "http://127.0.0.1:8080$${BASE_PATH}/api/me")" = 401
+
+  frontend:
+    build:
+      dockerfile: infra/Dockerfile.frontend-proxy
+      args:
+        BASE_PATH: ${BASE_PATH:-/portal}
+    environment: !reset {}
+    ports: !override
+      - "127.0.0.1:${SPRING_LOCAL_PROXY_PORT:-3080}:8080"
+    networks: [edge]
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null -T 3 "http://127.0.0.1:8080$${BASE_PATH}/login" &&
+          wget -S -O /dev/null -T 3 "http://127.0.0.1:8080$${BASE_PATH}/api/me" 2>&1 | grep -q 'HTTP/1.1 401'
+      timeout: 8s
+
+networks:
+  edge:
+  data:
+    internal: true

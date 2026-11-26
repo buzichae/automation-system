@@ -1,0 +1,34 @@
+services:
+  ask:
+    build:
+      context: .
+      dockerfile: Dockerfile.service
+    user: "${NLP_UID:-1000}:${NLP_GID:-1000}"
+    environment:
+      NLP_PORT: ${NLP_PORT:-8765}
+    command:
+      - --demo
+      - --host
+      - 0.0.0.0
+      - --port
+      - "${NLP_PORT:-8765}"
+      - --model
+      - intfloat/multilingual-e5-small
+      - --revision
+      - 614241f622f53c4eeff9890bdc4f31cfecc418b3
+      - --allow-model-download
+      - --data-dir
+      - /data
+      - --cache-dir
+      - /data/vectors
+    ports:
+      - "127.0.0.1:${NLP_PORT:-8765}:${NLP_PORT:-8765}"
+    volumes:
+      - ./runtime-data:/data
+    tmpfs:
+      - /tmp:size=1g,mode=1777
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped

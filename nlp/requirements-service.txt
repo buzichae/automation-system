@@ -1,0 +1,11 @@
+# Tested core versions on Windows / Python 3.13.
+# Portable version pins, not the Windows-only wheel hash file.
+# Linux/Apple Silicon installation and latency require separate verification.
+numpy==2.5.4
+sentence-transformers==5.7.0
+torch==2.15.0
+transformers==5.22.1
+huggingface_hub==2.4.0
+tokenizers==0.23.3
+safetensors==0.8.0
+pypdf==6.21.4

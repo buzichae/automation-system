@@ -1,0 +1,178 @@
+# 할 일 API 확인 (IntelliJ HTTP Client)
+#
+# 준비는 auth.http 와 같습니다 (private env 에 비밀번호, 시드 넣은 DB 로 bootRun, 실행 환경 local).
+# 할 일 ID 는 시드에서 만든 순서입니다. 다른 ID 로 바꿔 가며 상태·버튼(permissions)을 확인하세요.
+# 완료·취소는 실제 데이터를 바꾸므로, 다시 확인하려면 ./gradlew reseed 로 되돌리세요.
+
+
+### 1. XSRF-TOKEN 쿠키 받기
+GET {{baseUrl}}/api/me
+
+> save-xsrf.js
+
+
+### 2. 담당자 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 3. 할 일 상세 → 200 (내 영역), 403 OUT_OF_SCOPE (볼 수 없는 할 일), 404 (없거나 없어진 할 일)
+GET {{baseUrl}}/api/tasks/1
+
+> save-xsrf.js
+
+
+### 4. 없는 할 일 → 404 NOT_FOUND
+GET {{baseUrl}}/api/tasks/999999
+
+> save-xsrf.js
+
+
+### 5. 완료 → 200, logs 에 COMPLETE. 다시 보내면 409 TASK_ALREADY_DONE
+POST {{baseUrl}}/api/tasks/1/complete
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "memo": "자료 첨부함"
+}
+
+> save-xsrf.js
+
+
+### 6. 담당자가 완료 취소 → 403 (한 단계 위 역할만 취소)
+POST {{baseUrl}}/api/tasks/1/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 7. 리더 로그인
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "lead01@example.com",
+  "password": "{{password}}"
+}
+
+> save-xsrf.js
+
+
+### 8. 리더가 완료 취소 → 200, 미완료로 돌아가고 logs 에 CANCEL (리더 범위 밖이면 403)
+POST {{baseUrl}}/api/tasks/1/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 9. 리더 대신 완료 → 200, logs 에 COMPLETE (actorRole LEADER, onBehalfOf 원 담당자)
+POST {{baseUrl}}/api/tasks/1/complete
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 10. 리더 확인 → 200, isConfirmed true. 확인 대상이 아니거나 이미 확인이면 409 TASK_NOT_CONFIRMABLE
+POST {{baseUrl}}/api/tasks/1/review
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 11. 리더 확인 일괄 → 항상 200, succeeded·failed 로 나눠서
+POST {{baseUrl}}/api/tasks/review
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "taskIds": [1, 2, 3]
+}
+
+> save-xsrf.js
+
+
+### 12. 리더가 확인 취소 → 403 (관리자만)
+POST {{baseUrl}}/api/tasks/1/review/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+
+### 13. 상시 업무 메모 → 200, logs 에 MEMO. 상시 업무가 아니면 409 TASK_NOT_ALWAYS (ID 는 상시 업무 할 일로 바꾸세요)
+POST {{baseUrl}}/api/tasks/1/memo
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "memo": "11/3 주간 공지 확인함"
+}
+
+> save-xsrf.js
+
+
+### 14. 내 할 일 (담당자로 로그인한 뒤) → 마감순, 상시 업무는 맨 뒤
+GET {{baseUrl}}/api/tasks/my
+
+### 15. 내 할 일 필터 → status 는 쉼표로 여러 개, scope=all 은 내 영역이 다른 영역 열람 허용(Y)일 때만 넓어짐
+GET {{baseUrl}}/api/tasks/my?scope=all&status=OVERDUE,DUE_SOON&sort=dueDate,asc&page=1&size=20
+
+### 16. 내 할 일을 다른 날짜 기준 상태로 → date 기준으로 OVERDUE·DUE_SOON 등을 다시 계산
+GET {{baseUrl}}/api/tasks/my?date=2026-11-20&done=false
+
+
+### 17. 할 일 목록 (리더로 로그인한 뒤) → 내 리더 범위 (자기 조직 과정 + 모든 조직의 자기 영역 + 폐쇄된 조직)
+GET {{baseUrl}}/api/tasks?scope=leader
+
+### 18. 리더 확인 대기 목록 → 각 줄 canConfirm 가 false 면 보기만 (영역 리더의 같은 조직 다른 영역, 16번)
+GET {{baseUrl}}/api/tasks?scope=leader&status=AWAITING_REVIEW
+
+### 19. 전체 할 일 (관리자만, 리더는 403 FORBIDDEN)
+GET {{baseUrl}}/api/tasks?scope=all&done=false&sort=dueDate,asc
+
+
+### 20. 담당자 홈 (담당자로 로그인한 뒤) → counts·month·past·nextTask·week(이번 주 월~금)
+GET {{baseUrl}}/api/home/assignee
+
+### 21. 담당자 홈 사업별
+GET {{baseUrl}}/api/home/assignee?business=사업 1
+
+
+### 22. 리더 홈 (리더로 로그인한 뒤) → scopes·publicOrgUnits·awaitingReview·overdueTrend(6주)·courseProgress·feed
+GET {{baseUrl}}/api/home/leader
+
+### 23. 리더 홈 처리 기록 피드 (최신순, 기본 12건)
+GET {{baseUrl}}/api/home/leader/feed?page=1&size=12
+
+### 24. 공통 업무 내가 맡기 (영역 없는 할 일, 그 과정 담당자) → 200, owner 가 나. 다른 사람이 맡았으면 409 TASK_ALREADY_CLAIMED,
+###     영역 있는 할 일이면 409 TASK_NOT_COMMON (ID 는 영역 없는 할 일로 바꾸세요)
+POST {{baseUrl}}/api/tasks/1/claim
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+### 25. 맡기 취소 → 200, owner null (맡은 본인 또는 확인 범위 리더·관리자, 아니면 403)
+POST {{baseUrl}}/api/tasks/1/claim/cancel
+X-XSRF-TOKEN: {{xsrf}}
+
+> save-xsrf.js
+
+### 26. 맡을 사람 지정 (리더·관리자로 로그인한 뒤) → 200. 과정 담당자가 아니면 422 OWNER_NOT_ASSIGNEE, "email": null 이면 비움
+PUT {{baseUrl}}/api/tasks/1/owner
+Content-Type: application/json
+X-XSRF-TOKEN: {{xsrf}}
+
+{
+  "email": "user01@example.com"
+}
+
+> save-xsrf.js
