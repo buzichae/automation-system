@@ -61,7 +61,7 @@ ax-portal-team2/
 - **테스트**: JUnit 5, `spring-boot-starter-*-test`
 - **보안**: Spring Security 7 (세션 + CSRF), Spring Session JDBC
 - **DB 테스트**: Testcontainers (`pgvector/pgvector:pg16`, Docker 필요)
-- **아직 추가 안 된 것(필요 시 추가)**: springdoc-openapi(API 문서, 관리자만 열람)
+- **적용하지 않은 것**: springdoc-openapi(자동 API 문서, 관리자만 열람). 대신 코드와 대조한 정리본 `docs/SPRING_API.md`를 씀 (보안 점검 S15 보완 필요). 추가하면 아래 보안 규칙대로 관리자만 열람
 - **외부 연동**: NLP 서비스(HTTP, `AI_SERVER_URL`), 공공데이터포털 특일 API, Discord Webhook(해커톤) → Slack(운영)
 - **유료 외부 AI API 금지**
 

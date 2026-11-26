@@ -2,6 +2,41 @@
 
 IT Lab AX 해커톤 2팀 저장소.
 
+교육 운영 업무관리 포털입니다. 과정을 등록하면 해야 할 일이 마감일과 함께 자동으로 생기고, 담당자 완료 → 리더 확인 → 메신저 알림까지 한 흐름으로 이어집니다. 업무 기준은 장비 안에서 실행되는 물어보기(PDF·등록 답변 검색)로 찾습니다.
+
+## 기능 목록
+
+기능 번호는 운영 측 요구사항 명세서 기준입니다.
+
+| 번호 | 기능 | 구현 내용 |
+|---|---|---|
+| F01 | 로그인·승인 대기 | 시험용 로그인, 처음 보는 이메일은 승인 대기, 비활성 계정 거부, 허용 도메인 검사 |
+| F02 | 역할·권한 | 담당자·리더·관리자, 서버 서비스 계층에서 권한 검사 |
+| F03 | 과정 등록·담당 배정 | 과정 등록 시 할 일 생성, 영역별 담당자 배정, 삭제 시 처리 기록이 있으면 보관 |
+| F04 | 할 일 템플릿 | 기준일 4종(시작일·종료일·월 주기 끝·상시), 장기·단기 오프셋 |
+| F05 | 할 일 자동 생성·영업일 마감 | 쉬는 날이면 앞 영업일로 당기고 사유 표시 |
+| F06 | 완료·메모·취소 | 완료(메모), 상시 업무 메모, 한 단계 위 역할만 완료 취소 |
+| F07 | 리더 확인 | 단건·일괄 확인, 확인 범위 판정 |
+| F08 | 담당자 홈 | 기한 지남·임박·확인 대기·확인 필요 건수와 할 일 목록 |
+| F09 | 리더 홈 | 확인 대기, 과정별 진행률, 처리 기록 |
+| F10 | 물어보기 1차 | 등록 답변 또는 후보 3개, 답 없음 표시 |
+| F11 | 안드로이드 앱 | 운영 측 답변으로 제외 (API는 웹·앱 공용) |
+| F12 | 월 주기·재계산 | 일정 변경 시 미완료만 재계산, 완료 건은 「확인 필요」 표시 |
+| F13 | 공휴일 갱신 | 특일 정보 API로 올해·내년 자동 갱신, 회사 휴무일 관리 |
+| F14 | 메신저 묶음 알림 | 사람마다 하루 1통, 디스코드·슬랙 웹훅 |
+| F15 | 문서 업로드·뷰어 | PDF 업로드(16MB 이하), 사이트 안에서 열람 |
+| F16 | 문서 구절 검색 | 문서명·쪽과 함께 구절 제시 |
+| F17 | 물어보기 관리 | 의도·예시 질문·답변 관리, 답 없는 질문 처리 |
+| F18 | 사업 전환 | 사업을 골라 그 사업의 과정·할 일만 보기 |
+| F19 | 감사 로그·백업 | 주요 처리 감사 로그, 암호화 백업·복구 스크립트 |
+| F22 | 개인정보 경고 | 질문 속 개인정보 번호 패턴 차단과 경고 |
+| F24 | 과정 일괄 가져오기 | CSV 미리보기 → 적용, 줄별 오류·변경 내역 |
+| F25 | 연동 API·서비스 토큰 | 토큰 발급·폐기, 과정 요약 API, 호출 기록 |
+| F26 | 설정 내보내기·가져오기 | 기준 정보·템플릿·설정을 JSON으로 옮기기 |
+| F27 | 리더 범위 유형·전체 공개 조직 | 조직 단위 리더·영역 리더, 전체 공개 조직 |
+
+화면 사용법은 관리자 매뉴얼(`docs/ADMIN_MANUAL.md`)에 정리합니다.
+
 ## Spring 통합 서비스 실행
 
 루트 `compose.yaml`이 `infra/compose.production.yaml`을 불러옵니다. 루트에서 기본 Compose 명령을 실행하면 프론트·Nginx·Spring·NLP·PostgreSQL이 선택됩니다. 두 진입점은 같은 `ax-portal-production` 프로젝트와 데이터 경로를 사용합니다. Docker Compose 2.24.4 이상이 필요합니다.
@@ -34,6 +69,82 @@ docker compose --env-file .env.production up -d --build --wait --wait-timeout 65
 - [Spring 백엔드 의존성 라이선스](docs/SPRING_DEPENDENCIES.md)
 - [Spring·NLP 의존성 취약점 CI와 수동 검사](infra/DEPENDENCY_AUDIT_GUIDE.md)
 - [NLP 모듈·검색 검증](nlp/README.md)
+
+## 사용 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| 백엔드 | Spring Boot 4.1.2, Java 21, Gradle, Spring Security, Spring Data JPA, spring-session-jdbc, Flyway |
+| 프론트엔드 | React 19, TypeScript, Vite, Tailwind CSS 4, shadcn/ui(Radix UI), TanStack Query, Zustand, React Router, MSW, oxlint |
+| NLP | Python, intfloat/multilingual-e5-small(장비 안에서 실행, 외부 AI API 없음), SQLite |
+| 인프라 | Docker Compose, Nginx, PostgreSQL 16 + pgvector, GitHub Actions, OSV-Scanner, GnuPG(백업 암호화) |
+| 테스트 | JUnit 5, Testcontainers, JaCoCo, k6(부하 시험), Python unittest |
+| 외부 연동 | 공공데이터포털 특일 정보 API(공휴일), 디스코드·슬랙 웹훅(알림) |
+
+```
+브라우저 → Nginx(웹 화면 + /portal 프록시) → Spring → PostgreSQL
+                                           └→ NLP(물어보기·문서, 서비스 토큰으로 호출)
+```
+
+## 환경변수
+
+`infra/production.env.example`을 `.env`로 복사해 씁니다. 실제 값은 Git에 올리지 않습니다. 전체 목록과 기본값은 [운영 환경변수 안내](infra/PRODUCTION_GUIDE.md), Spring 설정은 [Spring 백엔드 안내](docs/SPRING_BACKEND.md)에 있습니다.
+
+| 변수 | 필수 | 설명 |
+|---|---|---|
+| `DB_PASSWORD` | 필수 | PostgreSQL 비밀번호 |
+| `NLP_SERVICE_TOKEN` | 필수 | Spring이 NLP를 호출할 때 쓰는 내부 토큰 |
+| `TEST_LOGIN_PASSWORD` | 필수 (`AUTH_MODE=test`) | 시험용 로그인 공용 비밀번호 |
+| `PORTAL_DATA_DIR` | 선택 | DB·PDF·NLP 데이터 폴더. 기본 `../local-data/production` (`infra/` 기준) |
+| `PORTAL_HTTP_PORT` | 선택 | 호스트에 여는 포트. 기본 3080 (127.0.0.1) |
+| `BASE_PATH` | 선택 | 접속 경로. 기본 `/portal` |
+| `DB_NAME`, `DB_USER` | 선택 | DB 이름·계정. 기본 `portal_spring` |
+| `AUTH_MODE` | 선택 | 로그인 방식. 기본 `test` |
+| `SESSION_TIMEOUT`, `SESSION_MAX_AGE` | 선택 | 로그인 유지 시간. 기본 4h, 12h |
+| `SESSION_COOKIE_SECURE` | 선택 | HTTPS에서 `true` |
+| `NLP_TIMEOUT` | 선택 | NLP 호출 제한 시간. 기본 30s |
+| `PORTAL_PUBLIC_HOST`, `PORTAL_HTTPS_PORT` | 선택 | HTTPS 구성 시 주소와 포트 |
+| `DB_MEMORY_LIMIT`, `SPRING_MEMORY_LIMIT`, `NLP_MEMORY_LIMIT`, `FRONTEND_MEMORY_LIMIT` | 선택 | 서비스별 메모리 상한. 기본 1g, 1g, 3g, 256m |
+| `ALERT_CHANNEL` | 선택 | 알림 채널 `DISCORD` 또는 `SLACK` |
+| `ALERT_WEBHOOK_URL` | 선택 | 알림 웹훅 주소. 비우면 알림을 보내지 않음 |
+| `ALERT_SCHEDULER_ENABLED` | 선택 | 하루 한 번 알림 실행 |
+| `ALERT_DUE_SOON_DAILY` | 선택 | `true`면 임박 알림을 매 영업일, `false`면 할 일마다 한 번만 |
+| `HOLIDAY_API_KEY` | 선택 | 공공데이터포털 특일 정보 API 키. 비우면 공휴일 자동 갱신 안 함 |
+| `HOLIDAY_SYNC_ENABLED` | 선택 | 공휴일 자동 갱신 사용 |
+
+## API 목록
+
+엔드포인트 86개를 [Spring 백엔드 API](docs/SPRING_API.md)에 정리했습니다. 모든 경로는 `/portal/api` 아래에 있습니다.
+
+| 묶음 | 내용 |
+|---|---|
+| [로그인](docs/SPRING_API.md#1-로그인-auth) | 로그인·로그아웃, 내 정보 |
+| [할 일](docs/SPRING_API.md#2-할-일-task) | 목록·상세, 완료·취소·메모, 리더 확인, 확인 필요 해결, 담당자·리더 홈 |
+| [과정](docs/SPRING_API.md#3-과정-course) | 조회, 등록·일정 변경·담당자 변경·삭제·복원, CSV 가져오기 |
+| [템플릿](docs/SPRING_API.md#4-템플릿-template) | 할 일 템플릿 등록·수정·사용 안 함 |
+| [사용자](docs/SPRING_API.md#5-사용자-user) | 가입 승인·거절, 등록, 활성·비활성 |
+| [기준 정보·공휴일](docs/SPRING_API.md#6-기준-정보공휴일-master) | 사업·영역·조직 단위, 휴무일 |
+| [관리자 설정](docs/SPRING_API.md#7-관리자-설정감사-로그설정-이전-admin-importer) | 설정, 테스트 알림, 감사 로그, 설정 내보내기·가져오기 |
+| [연동 API](docs/SPRING_API.md#8-연동-api-integration) | 서비스 토큰 발급·폐기, 과정 요약, 호출 기록 |
+| [물어보기·문서](docs/SPRING_API.md#9-물어보기문서-nlp로-넘김-ask) | 질문, 문서 업로드·열람, 지식 관리 (NLP로 전달) |
+
+## AI 활용 기록
+
+| 직무 | 도구 | 활용 |
+|---|---|---|
+| 백엔드 | Claude Code | 팀 기준 문서(명세서·질의응답·업무 규칙)를 `backend/CLAUDE.md`에 정리해 같은 규칙으로 작업. 명세서에 없는 동작은 임의로 정하지 않고 표시한 뒤 확인. 결과는 테스트와 코드 리뷰로 확인 |
+| 프론트엔드 | Claude Code | 작업마다 요청·한 일·검증·실수를 개인 작업 기록(AI_LOG)에 남김. 결과는 목 모드와 실제 도커 환경에서 화면별로 확인 |
+| NLP | Aside AI | 코드 검토, 테스트 작성, 실제 로컬 모델 결과 대조. 서비스 답변 생성에는 쓰지 않음 |
+
+## 남은 이슈
+
+- **운영 장비 검증**: 성능, HTTPS, 자동 기동, 로그 보관, 복구 시간은 개발 PC의 격리 환경에서 검증했습니다. 운영 Mac(Apple Silicon, 8GB)에서 다시 확인해야 합니다 ([운영 측 배포·검증 인계](infra/OPERATOR_HANDOFF.md)).
+- **로그인**: 시험용 로그인만 있습니다. Google 로그인은 운영 측이 로그인 모듈을 바꿔 끼워 연결합니다.
+- **API 자동 문서**: springdoc 자동 문서와 관리자 전용 열람은 적용하지 않았고, 코드와 대조한 정리본으로 대신했습니다 ([보안 점검](infra/SECURITY_REVIEW.md) S15).
+- **물어보기**: 스캔 PDF는 OCR하지 않아 구절 검색에서 빠지고, 개인정보 탐지는 일부 번호 형식만 다룹니다. 업무 담당자 검수 뒤 검수용 30문항 평가와 운영 Mac 응답 속도 측정이 남았습니다.
+- **프론트 테스트**: 단위·E2E 자동 테스트가 없어 화면 흐름은 수동 점검에 의존합니다.
+- **권장 기능**: 필수 기능에 집중해 권장 기능은 대부분 구현하지 않았습니다. 공지 화면은 준비 중입니다.
+- **문서 삭제**: 업로드한 PDF를 지우는 기능이 없습니다.
 
 ## 기존 FastAPI 물어보기 포털
 
