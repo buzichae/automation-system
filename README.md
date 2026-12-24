@@ -1,6 +1,9 @@
-# ax-portal-team2
+# 업무 자동화 시스템
 
-IT Lab AX 해커톤 2팀 저장소.
+인턴십에서 진행한 5인 팀 프로젝트를 포트폴리오용으로 복사한 저장소입니다.
+
+- 담당: Spring Boot 백엔드 (`backend/src`), API 81개 개발
+- 제 커밋: `dev` 브랜치의 `buzichae`
 
 교육 운영 업무관리 포털입니다. 과정을 등록하면 해야 할 일이 마감일과 함께 자동으로 생기고, 담당자 완료 → 리더 확인 → 메신저 알림까지 한 흐름으로 이어집니다. 업무 기준은 장비 안에서 실행되는 물어보기(PDF·등록 답변 검색)로 찾습니다.
 
@@ -39,7 +42,7 @@ IT Lab AX 해커톤 2팀 저장소.
 
 ## Spring 통합 서비스 실행
 
-루트 `compose.yaml`이 `infra/compose.production.yaml`을 불러옵니다. 루트에서 기본 Compose 명령을 실행하면 프론트·Nginx·Spring·NLP·PostgreSQL이 선택됩니다. 두 진입점은 같은 `ax-portal-production` 프로젝트와 데이터 경로를 사용합니다. Docker Compose 2.24.4 이상이 필요합니다.
+루트 `compose.yaml`이 `infra/compose.production.yaml`을 불러옵니다. 루트에서 기본 Compose 명령을 실행하면 프론트·Nginx·Spring·NLP·PostgreSQL이 선택됩니다. 두 진입점은 같은 Compose 프로젝트와 데이터 경로를 사용합니다. Docker Compose 2.24.4 이상이 필요합니다.
 
 최초 준비 시 `.env`가 없다면 `infra/production.env.example`을 `.env`로 복사하고 `local-data/production/postgres`, `local-data/production/nlp` 폴더를 만듭니다. `.env`의 `DB_PASSWORD`, `NLP_SERVICE_TOKEN`, `TEST_LOGIN_PASSWORD`를 설정한 뒤 저장소 루트에서 실행합니다. 실제 값은 Git에 올리지 않습니다.
 
